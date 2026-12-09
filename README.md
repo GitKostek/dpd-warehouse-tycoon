@@ -34,7 +34,7 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 2. Source: **Deploy from a branch**, branch `main`, folder `/ (root)`. Save.
 3. After a minute the site is live at `https://<your-name>.github.io/<repo-name>/`.
 
-To update the site, replace `index.html`, `styles.css`, `game.js` and `assets/favicon.svg` in the repository with the new versions and commit.
+To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
 ## Live warehouse update 1.3
 
@@ -122,7 +122,10 @@ dpd-warehouse-tycoon/
 ├── game.js
 ├── README.md
 └── assets/
-    └── favicon.svg
+    ├── icon-32.png          (browser tab icon)
+    ├── icon-192.png         (Android / large icon)
+    ├── apple-touch-icon.png (iPhone home screen)
+    └── avatar.png           (round avatar in the top bar)
 ```
 
 ## Branding note

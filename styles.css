@@ -82,7 +82,8 @@ kbd { font: 700 10px var(--sans); border: 1px solid #4a5559; border-bottom-width
 .icon-btn { width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid #3b4549; background: #202629; color: #e8ecea; border-radius: 7px; font-size: 18px; transition: border-color .2s, background .2s, color .2s; }
 .icon-btn:hover { border-color: var(--red); background: #302326; }
 .icon-btn[aria-pressed="true"] { color: var(--yellow); border-color: #7a6232; }
-.avatar { height: 36px; width: 36px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(145deg, #58666a, #293235); color: white; font-weight: 800; border: 1px solid #748084; margin-left: 4px; }
+.avatar { height: 36px; width: 36px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(145deg, #58666a, #293235); color: white; font-weight: 800; border: 1px solid #748084; margin-left: 4px; overflow: hidden; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 /* ---------- Layout ---------- */
 .shell { position: relative; z-index: 1; max-width: 1500px; margin: auto; padding: 25px 28px 20px; display: grid; grid-template-columns: 178px minmax(0, 1fr); column-gap: 22px; }
