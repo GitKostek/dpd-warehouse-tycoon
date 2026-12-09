@@ -151,7 +151,7 @@
   function bossSVG(id, portrait = false) {
     const L = BOSS_LOOKS[id] || BOSS_LOOKS.norbid;
     const tall = L.legs - 32;                          // Kacper выше остальных
-    const tx = L.slim ? 14 : 12, tw = L.slim ? 20 : 24;  // Norwid худощавый
+    const tx = L.slim ? 14 : 12, tw = L.slim ? 20 : 24;  // Norbid худощавый
     const al = L.slim ? 8 : 6, ar = L.slim ? 34 : 35, aw = L.slim ? 6 : 7;
     const hl = al + aw / 2, hr = ar + aw / 2;
     const torsoExtra = {
@@ -233,7 +233,7 @@
   // Начальство. Реплики: польские словечки + русский, как на настоящем складе.
   const BOSSES = [
     {
-      id: "norbid", name: "Norwid", title: "Начальник смены", mech: null,
+      id: "norbid", name: "Norbid", title: "Начальник смены", mech: null,
       trait: "Давит темпом и придирается. Просто отчитывайся быстрее, чем он успевает ворчать.",
       lines: {
         intro: ["Szybciej, {name}! Это что за темп?", "Так, {name}. Посмотрим на твои цифры."],
@@ -289,8 +289,8 @@
     { id: "p1k", name: "Поток не остановить", desc: "Обработать 1 000 посылок", icon: "express", goal: 1000, value: s => s.parcels },
     { id: "m10k", name: "Маленький бизнес", desc: "Заработать 10 000 zł", icon: "coins", goal: 10000, value: s => s.totalEarned },
     { id: "shift1", name: "Первая смена", desc: "Отработать полную смену", icon: "moon", goal: 1, value: s => s.shiftsDone },
-    { id: "boss1", name: "Norwid доволен", desc: "Пройти проверку Norwid", icon: "idcard", goal: 1, value: s => s.bossWins },
-    { id: "boss3", name: "Вся верхушка", desc: "Победить Norwid, Kacper и Marcin", icon: "trophy", goal: 3, value: s => s.bossWins },
+    { id: "boss1", name: "Norbid доволен", desc: "Пройти проверку Norbid", icon: "idcard", goal: 1, value: s => s.bossWins },
+    { id: "boss3", name: "Вся верхушка", desc: "Победить Norbid, Kacper и Marcin", icon: "trophy", goal: 3, value: s => s.bossWins },
     { id: "combo", name: "В потоке", desc: "Набрать комбо 50", icon: "flame", goal: 50, value: s => s.bestCombo },
     { id: "rush10", name: "Ловкие руки", desc: "Поймать 10 срочных посылок", icon: "siren", goal: 10, value: s => s.rushCaught },
     { id: "sort500", name: "Сортировщик года", desc: "Бригада рассортировала 500 посылок", icon: "sorter", goal: 500, value: s => s.sorted },
@@ -1009,7 +1009,7 @@
   }
 
   /* ======================================================================
-   * Boss fight: Norwid, Kacper, Marcin
+   * Boss fight: Norbid, Kacper, Marcin
    * ==================================================================== */
   const bossDamage = () => Math.max(1, D.clickPower * 3);
   let actorBossId = null;

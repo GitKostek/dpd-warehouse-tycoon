@@ -36,6 +36,10 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
+## Patch 1.6.1
+
+- The shift boss is called **Norbid** again (everywhere, both languages).
+
 ## Languages 1.6.0
 
 - **Polski / Русский.** RU | PL switch in the top bar, in the intro (top-left corner) and in Settings. The choice is remembered on the device; on the first visit the language follows the browser (Polish browser → Polish).
