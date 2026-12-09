@@ -2,47 +2,63 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#17191b">
-  <meta name="description" content="DPD Warehouse Tycoon — управляй ночной сменой, сортируй посылки и развивай склад.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d1012">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="DPD Warehouse Tycoon — фанатский кликер про ночную смену на складе: сортируй посылки, нанимай бригаду, проходи проверки начальника.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="DPD Warehouse Tycoon — ночная смена">
+  <meta property="og:description" content="Сортируй посылки, нанимай бригаду и переживи проверку начальника. Фанатская браузерная игра.">
   <title>DPD Warehouse Tycoon</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="noise"></div>
+  <a class="skip-link" href="#production">К сортировочной линии</a>
+  <div class="noise" aria-hidden="true"></div>
+
   <header class="topbar">
-    <a class="brand" href="#" aria-label="DPD Warehouse Tycoon">
+    <a class="brand" href="#overview" aria-label="DPD Warehouse Tycoon — наверх">
       <span class="brand-mark">DPD</span>
       <span><b>WAREHOUSE</b><small>TYCOON / NIGHT SHIFT</small></span>
     </a>
-    <div class="top-status"><span class="live-dot"></span> СКЛАД АКТИВЕН <i></i><span id="clock">00:00</span></div>
+    <div class="top-status">
+      <span class="live-dot" id="liveDot"></span><span id="lineStatus">СКЛАД АКТИВЕН</span>
+      <i></i><span class="ic-wrap" data-icon="moon"></span><span>НА СКЛАДЕ <b id="gameClock">22:00</b></span>
+      <i></i><span id="clock">00:00</span>
+    </div>
     <div class="top-actions">
-      <button class="icon-btn" id="soundBtn" title="Звук" aria-label="Звук">♫</button>
-      <button class="icon-btn" id="saveBtn" title="Сохранить" aria-label="Сохранить">▣</button>
-      <div class="avatar">K</div>
+      <button type="button" class="icon-btn" id="soundBtn" aria-label="Звук" aria-pressed="false" title="Звук"></button>
+      <button type="button" class="icon-btn" id="saveBtn" aria-label="Сохранить" title="Сохранить" data-icon="save"></button>
+      <button type="button" class="icon-btn" id="settingsBtn" aria-label="Настройки и сохранения" title="Настройки" data-icon="sliders"></button>
+      <div class="avatar" id="avatar" title="Стажёр">K</div>
     </div>
   </header>
 
   <main class="shell">
     <nav class="section-nav" aria-label="Навигация по складу">
-      <a class="nav-item active" href="#overview"><span>▦</span> ОБЗОР</a>
-      <a class="nav-item" href="#production"><span>▤</span> ПРОИЗВОДСТВО</a>
-      <a class="nav-item" href="#upgrades"><span>⚙</span> МОДЕРНИЗАЦИЯ</a>
-      <a class="nav-item" href="#performance"><span>⌁</span> ПОКАЗАТЕЛИ</a>
+      <a class="nav-item active" href="#overview"><span data-icon="grid"></span> ОБЗОР</a>
+      <a class="nav-item" href="#production"><span data-icon="line"></span> ПРОИЗВОДСТВО</a>
+      <a class="nav-item" href="#upgrades"><span data-icon="gear"></span> МОДЕРНИЗАЦИЯ</a>
+      <a class="nav-item" href="#goals"><span data-icon="target"></span> ЦЕЛИ</a>
+      <a class="nav-item" href="#performance"><span data-icon="chart"></span> ПОКАЗАТЕЛИ</a>
       <div class="nav-spacer"></div>
-      <div class="nav-shift"><span class="live-dot"></span><b>SHIFT 03</b><small>Ночная смена</small></div>
+      <div class="nav-shift"><span class="live-dot"></span><b id="shiftNo">SHIFT 01</b><small>Ночная смена</small></div>
     </nav>
+
     <section class="hero-strip" id="overview">
       <div>
-        <div class="eyebrow">LOGISTICS MANAGEMENT SIMULATOR <span>BUILD 1.1.0 · VISUAL UPDATE</span></div>
+        <div class="eyebrow">LOGISTICS MANAGEMENT SIMULATOR <span>BUILD 1.2.0 · GAMEPLAY UPDATE</span></div>
         <h1>DPD <em>WAREHOUSE</em> <span>TYCOON</span></h1>
         <p>Ночная смена. Сотни посылок. Один очень уставший начальник.</p>
       </div>
       <div class="hero-stamp"><b>24/7</b><small>ALWAYS<br>ON SHIFT</small></div>
     </section>
 
-    <section class="stats-grid">
+    <section class="stats-grid" aria-label="Основные показатели">
       <article class="stat-card money-card">
         <div class="stat-label">БАЛАНС СКЛАДА <span>PLN</span></div>
         <div class="stat-value" id="money">0 <small>zł</small></div>
@@ -56,7 +72,7 @@
       <article class="stat-card">
         <div class="stat-label">УРОВЕНЬ СКЛАДА</div>
         <div class="stat-value"><span id="level">01</span><small class="level-tag" id="rank">СТАЖЁР</small></div>
-        <div class="progress"><span id="xpBar"></span></div>
+        <div class="progress" role="progressbar" aria-label="Опыт" aria-valuemin="0" aria-valuemax="100" id="xpProgress"><span id="xpBar"></span></div>
         <div class="stat-foot" id="xpText">0 / 100 XP</div>
       </article>
       <article class="stat-card">
@@ -73,43 +89,66 @@
             <div><div class="eyebrow">ОСНОВНАЯ ЗОНА / A-01</div><h2>Сортировочная линия</h2></div>
             <div class="shift-pill"><span class="live-dot"></span> НОЧНАЯ СМЕНА</div>
           </div>
-          <div class="warehouse-scene">
-            <div class="scene-grid"></div>
-            <div class="belt belt-back"></div>
-            <div class="belt belt-front"></div>
-            <div class="belt-rollers"></div>
-            <div class="shelf shelf-left"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-            <div class="shelf shelf-right"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-            <div class="worker">👷</div>
-            <div class="package package-one">📦</div>
-            <div class="package package-two">📦</div>
-            <div class="package package-three">🧰</div>
+
+          <div class="warehouse-scene" id="scene">
+            <div class="scene-wall" aria-hidden="true">
+              <div class="dock"><span>D1</span><i class="dock-light"></i></div>
+              <div class="dock dock-open"><span>D2</span><i class="dock-light on"></i></div>
+              <div class="dock"><span>D3</span><i class="dock-light"></i></div>
+            </div>
+            <div class="scene-lamps" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div class="shelf shelf-left" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="shelf shelf-right" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="scene-floor" aria-hidden="true"></div>
+            <div class="crew" id="crew" aria-hidden="true"></div>
+            <div class="conveyor" aria-hidden="true">
+              <div class="box-lane" id="boxLane"></div>
+              <div class="belt"></div>
+              <div class="belt-legs"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
+            <div class="scanner-gate" aria-hidden="true"><span>SCAN</span><i class="scan-beam" id="scanBeam"></i></div>
+            <div class="scene-chip" id="sceneChip" hidden></div>
+            <button type="button" class="rush-parcel" id="rushParcel" hidden aria-label="Поймать срочную посылку">
+              <span class="rush-box"></span><b>СРОЧНО!</b><i class="rush-timer"><span id="rushBar"></span></i>
+            </button>
             <div class="scene-label label-left">INBOUND<br><b>ЗОНА ПРИЁМА</b></div>
             <div class="scene-label label-right">OUTBOUND<br><b>ОТГРУЗКА</b></div>
             <div class="scene-code">LINE 04 · BAY 12 · PL-BB</div>
           </div>
+
           <div class="work-controls">
             <div class="current-parcel">
-              <div class="parcel-icon" id="parcelIcon">📦</div>
+              <div class="parcel-icon" id="parcelIcon"></div>
               <div><small>ТЕКУЩЕЕ ЗАДАНИЕ</small><b id="parcelName">Стандартная посылка</b><span id="parcelInfo">Сканируй и отправляй дальше</span></div>
             </div>
-            <button class="work-btn" id="workBtn"><span>СКАНИРОВАТЬ ПОСЫЛКУ</span><b id="clickReward">+1 zł</b></button>
+            <div class="combo" id="combo" aria-live="off"><small>КОМБО</small><b id="comboMult">×1.00</b><span id="comboCount">0</span></div>
+            <div class="work-wrap">
+              <button type="button" class="work-btn" id="workBtn"><span>СКАНИРОВАТЬ ПОСЫЛКУ</span><b id="clickReward">+1 zł</b></button>
+              <small class="key-hint">Можно жать <kbd>Пробел</kbd></small>
+            </div>
           </div>
+
           <div class="shift-footer">
-            <span>ПРОГРЕСС СМЕНЫ</span><div class="shift-track"><span id="shiftBar"></span></div><b id="shiftTime">00:00 / 08:00</b>
+            <span>ПРОГРЕСС СМЕНЫ</span>
+            <div class="shift-track"><span id="shiftBar"></span></div>
+            <b id="shiftTime">00:00 / 08:00</b>
           </div>
         </article>
 
-        <article class="panel event-panel">
+        <article class="panel event-panel" id="eventPanel" data-kind="ok">
           <div class="panel-heading">
             <div><div class="eyebrow">СИСТЕМНЫЕ ОПОВЕЩЕНИЯ</div><h2>Ситуация на складе</h2></div>
             <span class="tiny-status" id="eventStatus">НОРМА</span>
           </div>
           <div class="event-box">
-            <div class="event-icon" id="eventIcon">✓</div>
-            <div><b id="eventTitle">Все линии работают штатно</b><p id="eventDesc">Пока что никто не уронил палету. Наслаждайся моментом.</p></div>
-            <div class="event-count" id="eventTimer">—</div>
+            <div class="event-icon" id="eventIcon"></div>
+            <div class="event-text"><b id="eventTitle">Все линии работают штатно</b><p id="eventDesc">Пока что никто не уронил палету. Наслаждайся моментом.</p></div>
+            <div class="event-side">
+              <div class="event-count" id="eventTimer">—</div>
+              <button type="button" class="repair-btn" id="repairBtn" hidden>ПОЧИНИТЬ <b id="repairLeft">8</b></button>
+            </div>
           </div>
+          <div class="event-track"><span id="eventBar"></span></div>
         </article>
 
         <article class="panel" id="performance">
@@ -117,40 +156,70 @@
             <div><div class="eyebrow">ПРОИЗВОДСТВЕННЫЕ ПОКАЗАТЕЛИ</div><h2>Журнал смены</h2></div>
             <span class="tiny-status">LIVE DATA</span>
           </div>
-          <div class="log-list" id="logList"><div class="log-row"><time>00:00</time><span>Смена началась. Терминал готов к работе.</span><b class="log-ok">OK</b></div></div>
+          <div class="shift-stats">
+            <div><small>ЭТА СМЕНА</small><b id="shiftParcels">0</b><span>посылок</span></div>
+            <div><small>ЗАРАБОТАНО ЗА СМЕНУ</small><b id="shiftEarned">0 zł</b><span>премия в конце: <em id="shiftBonus">0 zł</em></span></div>
+            <div><small>ЛУЧШАЯ СМЕНА</small><b id="bestShift">0</b><span>посылок</span></div>
+          </div>
+          <div class="log-list" id="logList" aria-live="polite"></div>
         </article>
       </section>
 
       <aside class="right-column">
-        <article class="panel">
-          <div class="panel-heading"><div><div class="eyebrow">РАЗВИТИЕ</div><h2>Модернизация</h2></div><span class="panel-icon">⚙</span></div>
+        <article class="panel" id="upgrades">
+          <div class="panel-heading">
+            <div><div class="eyebrow">РАЗВИТИЕ</div><h2>Модернизация</h2></div>
+            <div class="buy-mode" role="group" aria-label="Сколько покупать">
+              <button type="button" data-buy="1" class="active">×1</button><button type="button" data-buy="10">×10</button><button type="button" data-buy="max">MAX</button>
+            </div>
+          </div>
           <div class="upgrade-list" id="upgradeList"></div>
         </article>
-        <article class="panel boss-panel">
-          <div class="panel-heading"><div><div class="eyebrow">ПРОВЕРКА ПРОИЗВОДИТЕЛЬНОСТИ</div><h2>Начальник смены</h2></div><span class="boss-face">😠</span></div>
-          <p class="boss-copy">Он считает, что ты работаешь недостаточно быстро. Докажи обратное.</p>
+
+        <article class="panel boss-panel" id="bossPanel">
+          <div class="panel-heading"><div><div class="eyebrow">ПРОВЕРКА ПРОИЗВОДИТЕЛЬНОСТИ</div><h2>Начальник смены</h2></div><span class="boss-face" data-icon="idcard"></span></div>
+          <p class="boss-copy" id="bossCopy">Он считает, что ты работаешь недостаточно быстро. У тебя будет 30 секунд, чтобы доказать обратное.</p>
           <div class="boss-name"><b id="bossName">Проверяющий №1</b><span id="bossHp">100 / 100 HP</span></div>
           <div class="boss-bar"><span id="bossBar"></span></div>
-          <button class="secondary-btn" id="bossBtn">⚡ ПРОЙТИ ПРОВЕРКУ</button>
-          <small class="muted" id="bossHint">Победа приносит премию и опыт.</small>
+          <div class="boss-time" id="bossTimeWrap" hidden><span id="bossTimeBar"></span></div>
+          <button type="button" class="secondary-btn" id="bossBtn">НАЧАТЬ ПРОВЕРКУ</button>
+          <small class="muted" id="bossHint">Победа приносит премию и опыт. Автоматика тоже помогает.</small>
         </article>
-        <article class="panel achievement-panel">
-          <div class="panel-heading"><div><div class="eyebrow">ЦЕЛИ И ДОСТИЖЕНИЯ</div><h2>План на смену</h2></div><span class="panel-icon">◇</span></div>
+
+        <article class="panel achievement-panel" id="goals">
+          <div class="panel-heading"><div><div class="eyebrow">ЦЕЛИ И ДОСТИЖЕНИЯ</div><h2>План на смену</h2></div><span class="tiny-status neutral" id="achCount">0 / 0</span></div>
           <div id="achievementList" class="achievement-list"></div>
         </article>
+
         <article class="panel leaderboard-panel">
-          <div class="panel-heading"><div><div class="eyebrow">ЛОКАЛЬНЫЙ РЕЙТИНГ</div><h2>Лучший результат</h2></div><span class="panel-icon">♜</span></div>
-          <div class="record-row"><span>Твой рекорд</span><b id="record">0 посылок</b></div>
+          <div class="panel-heading"><div><div class="eyebrow">ЛОКАЛЬНЫЙ РЕЙТИНГ</div><h2>Личные рекорды</h2></div><span class="panel-icon" data-icon="trophy"></span></div>
+          <div class="record-row"><span>Рекорд посылок</span><b id="record">0</b></div>
           <div class="record-row"><span>Заработано всего</span><b id="totalEarned">0 zł</b></div>
-          <div class="record-row"><span>Улучшения куплены</span><b id="upgradeCount">0</b></div>
-          <p class="muted note">Рейтинг пока хранится только на этом устройстве.</p>
+          <div class="record-row"><span>Улучшений куплено</span><b id="upgradeCount">0</b></div>
+          <div class="record-row"><span>Смен отработано</span><b id="shiftsDone">0</b></div>
+          <div class="record-row"><span>Проверок пройдено</span><b id="bossWins">0</b></div>
+          <div class="record-row"><span>Лучшее комбо</span><b id="bestCombo">0</b></div>
+          <div class="record-row"><span>Время в игре</span><b id="playTime">0 мин</b></div>
+          <p class="muted note">Рекорды хранятся на этом устройстве. Перенести прогресс можно через код сохранения в настройках.</p>
         </article>
       </aside>
     </div>
 
-    <footer><span>DPD WAREHOUSE TYCOON <b>© 2026</b></span><span>FAN-MADE GAME · NOT AN OFFICIAL DPD PRODUCT</span><button id="resetBtn">СБРОСИТЬ ПРОГРЕСС</button></footer>
+    <footer>
+      <span>DPD WAREHOUSE TYCOON <b>© 2026</b></span>
+      <span>FAN-MADE GAME · NOT AN OFFICIAL DPD PRODUCT</span>
+      <button type="button" id="resetBtn">СБРОСИТЬ ПРОГРЕСС</button>
+    </footer>
   </main>
-  <div class="toast" id="toast"></div>
+
+  <dialog class="modal" id="modal" aria-labelledby="modalTitle">
+    <div class="modal-head"><span class="modal-icon" id="modalIcon"></span><div><div class="eyebrow" id="modalEyebrow"></div><h3 id="modalTitle"></h3></div></div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-actions" id="modalActions"></div>
+  </dialog>
+
+  <div class="float-layer" id="floatLayer" aria-hidden="true"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="game.js"></script>
 </body>
 </html>

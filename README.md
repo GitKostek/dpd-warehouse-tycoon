@@ -28,6 +28,46 @@ Then open `http://localhost:8000`.
 
 Whenever you update the files in GitHub, Vercel automatically redeploys the site.
 
+## Publish with GitHub Pages
+
+1. Open your repository on GitHub → **Settings → Pages**.
+2. Source: **Deploy from a branch**, branch `main`, folder `/ (root)`. Save.
+3. After a minute the site is live at `https://<your-name>.github.io/<repo-name>/`.
+
+To update the site, replace `index.html`, `styles.css`, `game.js` and `assets/favicon.svg` in the repository with the new versions and commit.
+
+## Gameplay update 1.2
+
+Gameplay:
+- **Shifts.** One real second = one minute in the warehouse; a night shift (22:00–06:00) lasts 8 real minutes and ends with a report and a 10% shift bonus.
+- **Timed supervisor check.** The boss now gives you 30 seconds; automation chips away at his HP too. Fail and he comes back in 20 seconds. Six named bosses, then endless auditors.
+- **Combo.** Fast clicking builds a combo of up to +50% pay.
+- **Rush parcels.** Every 40–85 seconds an urgent parcel pops up on the scene — catch it within 7 seconds for a big bonus.
+- **Conveyor breakdown** can now be repaired by hand (8 clicks) instead of just waiting.
+- **4 new upgrades** unlocked by level: forklift (lvl 5), ring scanner (lvl 6), experienced foreman +10% automation (lvl 8), palletizing robot (lvl 12).
+- **Buy ×1 / ×10 / MAX.**
+- **Offline income:** while you are away the crew keeps working at 50% speed, up to 4 hours.
+- 14 achievements with progress bars (was 4), a new event "Black Friday", more personal records.
+- **Save code:** export/import progress between devices in Settings.
+- Real sound effects (Web Audio, off by default).
+- Space / Enter scans a parcel.
+
+Visual:
+- Animated warehouse scene: boxes ride the belt, the scanner flashes on every scan, crew grows as you hire workers, the belt stops during a breakdown.
+- Hand-drawn line icons instead of emoji.
+- Larger, more readable text; floating "+zł" numbers; modal windows instead of browser `confirm()`.
+- On phones the upgrades panel now sits right under the sorting line.
+- New favicon (the old file was empty).
+
+Fixes:
+- The "Модернизация" menu link pointed to a missing anchor.
+- Upgrade buttons were rebuilt every 5 seconds, which could swallow clicks; they also enabled late when money arrived.
+- After buying an upgrade, pressing Space no longer buys it again.
+- Income no longer stops when the browser tab is in the background.
+- Horizontal scrolling on narrow phones removed.
+
+Saves from 1.0–1.1 are migrated automatically (same `localStorage` key).
+
 ## Visual update 1.1
 
 - Added a compact warehouse navigation rail.
@@ -41,17 +81,18 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 - Click-to-sort gameplay and random parcel types.
 - Upgrade shop and automatic production.
 - XP, levels and employee ranks.
-- Random warehouse events.
-- Supervisor challenge / boss rewards.
+- Random warehouse events, rush parcels and click combos.
+- Timed supervisor challenge / boss rewards.
+- 8-minute shifts with end-of-shift reports.
 - Achievements and local records.
-- Browser-based autosave.
+- Browser-based autosave, offline income and a save code for moving between devices.
 
 ## Important limitations
 
 This is a complete playable **single-player MVP**, not yet a multi-user online game:
 - Save data lives in the current browser on the current device.
 - The leaderboard is local, not global.
-- There is no account registration or cloud sync yet.
+- There is no account registration or cloud sync yet (the save code is a manual workaround).
 - No game server is required for this version.
 
 For accounts, cross-device saves and a global leaderboard, connect a backend such as Supabase. Do not put service-role keys or private secrets in browser JavaScript. Use only a public anon/publishable key with Row Level Security enabled, and validate important rewards server-side (for example with Supabase Edge Functions) before launching a competitive leaderboard.
