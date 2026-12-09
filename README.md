@@ -36,6 +36,11 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
+## Patch 1.5.1
+
+- **Sound on phones fixed.** The intro and the game now share one audio channel, it is unlocked on the first tap, and on iPhone the page switches to "playback" mode so sound works even with the silent switch on. (If you had sound off before 1.4, turn it on with the speaker button in the top bar.)
+- **Own warehouse mark** — "NIGHT SHIFT · SORTOWNIA PL-BB": a red badge with an open parcel. It is on the wall, on parcels on the belt, shelves, pallets, roll cages, carried boxes, forklift loads and in the intro.
+
 ## Sorting update 1.5
 
 - Three roll cages on the warehouse floor: **KRAKÓW**, **KATOWICE**, **WROCŁAW**, each with its own colour.

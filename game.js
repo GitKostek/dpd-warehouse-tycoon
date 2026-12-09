@@ -1,4 +1,4 @@
-/* DPD Warehouse Tycoon — game logic (build 1.5.0)
+/* DPD Warehouse Tycoon — game logic (build 1.5.1)
  * Fan-made, unofficial. Single static file, no dependencies.
  * Save key is unchanged since 1.0, old saves are migrated automatically.
  */
@@ -91,7 +91,7 @@
       <circle cx="20" cy="14.5" r="6.3" fill="${skin}"/>
       <circle cx="17.8" cy="15.4" r=".8" fill="#1c1f20"/><circle cx="22.2" cy="15.4" r=".8" fill="#1c1f20"/>
       <path d="M12.6 13a7.4 7.4 0 0 1 14.8 0z" fill="${helmet}"/><rect x="11" y="12" width="18" height="2.4" rx="1.2" fill="${helmet}"/>
-      <g class="w-box"><rect x="9" y="27" width="22" height="15" rx="1" fill="#b5793f" stroke="#7c4f27" stroke-width=".8"/><rect x="18" y="27" width="4" height="15" fill="#d6a467"/><rect x="24" y="36" width="5" height="3.5" fill="#eef0ea"/><rect x="10" y="27.5" width="7" height="4" style="fill: var(--tag, #eef0ea)"/></g>
+      <g class="w-box"><rect x="9" y="27" width="22" height="15" rx="1" fill="#b5793f" stroke="#7c4f27" stroke-width=".8"/><rect x="18" y="27" width="4" height="15" fill="#d6a467"/><rect x="24" y="36" width="5" height="3.5" fill="#eef0ea"/><rect x="10" y="27.5" width="7" height="4" style="fill: var(--tag, #eef0ea)"/><rect x="11" y="34" width="5" height="5" rx="1" fill="#d8293a"/><path d="M12 36.2h3v2h-3z" fill="none" stroke="#fff" stroke-width=".6"/></g>
     </svg>`;
   }
 
@@ -145,7 +145,7 @@
   }
 
   const forkliftSVG = () => `<svg viewBox="0 0 84 54" aria-hidden="true">
-    <g class="fk-load"><rect x="54" y="33" width="27" height="4" fill="#9b6a3a"/><rect x="56" y="17" width="11" height="16" fill="#b5793f" stroke="#7c4f27" stroke-width=".8"/><rect x="68" y="22" width="11" height="11" fill="#8d5a2b" stroke="#5e3a1b" stroke-width=".8"/></g>
+    <g class="fk-load"><rect x="54" y="33" width="27" height="4" fill="#9b6a3a"/><rect x="56" y="17" width="11" height="16" fill="#b5793f" stroke="#7c4f27" stroke-width=".8"/><rect x="58" y="19" width="4" height="4" rx=".8" fill="#d8293a"/><rect x="68" y="22" width="11" height="11" fill="#8d5a2b" stroke="#5e3a1b" stroke-width=".8"/></g>
     <rect x="50" y="4" width="4" height="40" fill="#3a4248"/><rect x="54" y="37" width="27" height="3" fill="#3a4248"/>
     <rect x="4" y="22" width="12" height="18" rx="2" fill="#c8961f"/><rect x="10" y="24" width="38" height="16" rx="3" fill="#e8b23a"/>
     <path d="M16 24V6h24l6 18" fill="none" stroke="#2b3236" stroke-width="2.6"/><rect x="14" y="4" width="28" height="3" rx="1" fill="#2b3236"/>
@@ -362,6 +362,7 @@
    * ==================================================================== */
   let actx = null;
   function audio() {
+    if (window.DPDAudio) return window.DPDAudio.ctx();   // общий канал с вступлением (важно для iPhone)
     if (!actx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
@@ -1816,7 +1817,8 @@
   $("resetBtn").addEventListener("click", confirmReset);
   $("soundBtn").addEventListener("click", () => {
     state.sound = !state.sound;
-    if (state.sound) { audio(); sfx("buy"); }
+    if (state.sound) { if (window.DPDAudio) window.DPDAudio.unlock(); audio(); sfx("buy"); }
+    else if (window.DPDAudio) window.DPDAudio.stop();
     toast(state.sound ? "Звук включён" : "Звук выключен");
     requestRender();
     save(false);
@@ -1870,6 +1872,7 @@
   updateNavFromScroll();
   setInterval(loop, 250);
 
+  if (window.DPDAudio) window.DPDAudio.wanted = () => introActive || state.sound;
   function runIntro() {
     if (introActive) return;
     if (!window.DPDIntro) { state.introDone = true; save(false); return; }

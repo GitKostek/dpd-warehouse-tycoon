@@ -1,4 +1,4 @@
-/* DPD Warehouse Tycoon — intro cutscene (build 1.4.0)
+/* DPD Warehouse Tycoon — intro cutscene (build 1.5.1)
  * Звонок в дверь → посылка на коврике → письмо о приёме на работу → имя.
  * Все звуки синтезируются Web Audio, файлов нет.
  * API: window.DPDIntro.play({ name, sound, shiftNo }) → Promise<{ name, sound }>
@@ -7,7 +7,11 @@
   "use strict";
 
   /* ---------------- Sound ---------------- */
-  let ctx = null, master = null, noiseBuf = null;
+  // Один общий аудиоканал для вступления и игры + «разблокировка» звука на телефонах.
+  // iPhone не играет Web Audio, пока его не запустили прямо из нажатия, и глушит его
+  // переключателем «без звука». Тихий <audio> переводит страницу в режим «воспроизведение».
+  const SILENT = "data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";
+  let ctx = null, master = null, noiseBuf = null, silentEl = null;
   function ac() {
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -17,9 +21,32 @@
       master.gain.value = 0.9;
       master.connect(ctx.destination);
     }
-    if (ctx.state === "suspended") ctx.resume();
+    if (ctx.state !== "running") { try { ctx.resume(); } catch (e) { /* ignore */ } }
     return ctx;
   }
+  function unlock() {
+    const api = window.DPDAudio;
+    if (api.wanted && !api.wanted()) return;
+    const c = ac();
+    if (!c) return;
+    if (c.state === "running" && silentEl && !silentEl.paused) return;
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { /* Safari 16.4+ */ }
+    if (!silentEl) {
+      silentEl = new Audio(SILENT);
+      silentEl.setAttribute("playsinline", "");
+      silentEl.loop = true;
+    }
+    const pr = silentEl.play();
+    if (pr && pr.catch) pr.catch(() => {});
+    try {
+      const b = c.createBuffer(1, 1, 22050), src = c.createBufferSource();
+      src.buffer = b; src.connect(c.destination); src.start(0);
+    } catch (e) { /* ignore */ }
+  }
+  function stop() { if (silentEl) silentEl.pause(); }
+  window.DPDAudio = { ctx: ac, unlock, stop, wanted: null };
+  ["pointerdown", "touchend", "keydown", "click"].forEach(ev => window.addEventListener(ev, unlock, { capture: true, passive: true }));
+  document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
   function noise() {
     if (!noiseBuf) {
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
