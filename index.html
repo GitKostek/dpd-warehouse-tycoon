@@ -25,9 +25,17 @@
   </header>
 
   <main class="shell">
-    <section class="hero-strip">
+    <nav class="section-nav" aria-label="Навигация по складу">
+      <a class="nav-item active" href="#overview"><span>▦</span> ОБЗОР</a>
+      <a class="nav-item" href="#production"><span>▤</span> ПРОИЗВОДСТВО</a>
+      <a class="nav-item" href="#upgrades"><span>⚙</span> МОДЕРНИЗАЦИЯ</a>
+      <a class="nav-item" href="#performance"><span>⌁</span> ПОКАЗАТЕЛИ</a>
+      <div class="nav-spacer"></div>
+      <div class="nav-shift"><span class="live-dot"></span><b>SHIFT 03</b><small>Ночная смена</small></div>
+    </nav>
+    <section class="hero-strip" id="overview">
       <div>
-        <div class="eyebrow">LOGISTICS MANAGEMENT SIMULATOR <span>BUILD 1.0.0</span></div>
+        <div class="eyebrow">LOGISTICS MANAGEMENT SIMULATOR <span>BUILD 1.1.0 · VISUAL UPDATE</span></div>
         <h1>DPD <em>WAREHOUSE</em> <span>TYCOON</span></h1>
         <p>Ночная смена. Сотни посылок. Один очень уставший начальник.</p>
       </div>
@@ -60,7 +68,7 @@
 
     <div class="main-grid">
       <section class="left-column">
-        <article class="panel shift-panel">
+        <article class="panel shift-panel" id="production">
           <div class="panel-heading">
             <div><div class="eyebrow">ОСНОВНАЯ ЗОНА / A-01</div><h2>Сортировочная линия</h2></div>
             <div class="shift-pill"><span class="live-dot"></span> НОЧНАЯ СМЕНА</div>
@@ -104,7 +112,7 @@
           </div>
         </article>
 
-        <article class="panel">
+        <article class="panel" id="performance">
           <div class="panel-heading">
             <div><div class="eyebrow">ПРОИЗВОДСТВЕННЫЕ ПОКАЗАТЕЛИ</div><h2>Журнал смены</h2></div>
             <span class="tiny-status">LIVE DATA</span>

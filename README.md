@@ -28,6 +28,13 @@ Then open `http://localhost:8000`.
 
 Whenever you update the files in GitHub, Vercel automatically redeploys the site.
 
+## Visual update 1.1
+
+- Added a compact warehouse navigation rail.
+- Refined the industrial dark theme, lighting, panels, controls and responsive layout.
+- Improved warehouse scene depth and visual hierarchy.
+- Kept the existing game mechanics and browser save format.
+
 ## What works in this version
 
 - Responsive industrial warehouse interface.
