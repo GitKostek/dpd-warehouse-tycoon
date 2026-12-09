@@ -1,6 +1,6 @@
-/* DPD Warehouse Tycoon — game logic (build 1.2.0)
+/* DPD Warehouse Tycoon — game logic (build 1.3.0)
  * Fan-made, unofficial. Single static file, no dependencies.
- * Save key is unchanged from 1.1, old saves are migrated automatically.
+ * Save key is unchanged since 1.0, old saves are migrated automatically.
  */
 (() => {
   "use strict";
@@ -10,7 +10,7 @@
    * ==================================================================== */
   const $ = id => document.getElementById(id);
   const SAVE_KEY = "dpd-warehouse-tycoon-v1";
-  const SAVE_VERSION = 2;
+  const SAVE_VERSION = 3;
   const CODE_PREFIX = "DPDWT2:";
   const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
   const SHIFT_START = 22 * 60;    // смена начинается в 22:00
@@ -19,11 +19,15 @@
   const OFFLINE_RATE = 0.5;       // ...и на половине обычной скорости
   const BOSS_TIME = 30;           // секунд на проверку начальника
   const BOSS_PASSIVE = 0.25;      // доля автоматики, которая идёт в урон по начальнику
+  const TASK_LIFETIME = 2600;     // сколько живёт задание Kacper
+  const SHIELD_TIME = 2600;       // длина кофе-паузы Marcin
   const REPAIR_CLICKS = 8;
   const COMBO_WINDOW = 1400;      // мс между кликами, чтобы комбо не сбросилось
   const COMBO_CAP = 50;           // максимум +50%
   const RUSH_LIFETIME = 7000;
   const MAX_BOXES = 18;
+  const MAX_BOTS = 6;             // сколько нанятых работников видно на сцене
+  const PALLET_SIZE = 9;
   const reduceMotion = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /* ======================================================================
@@ -68,14 +72,97 @@
   };
   const icon = name => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ""}</svg>`;
 
-  const workerSVG = helmet => `<svg viewBox="0 0 40 72" aria-hidden="true">
-    <rect x="13" y="44" width="6" height="23" rx="2" fill="#2a3134"/><rect x="21" y="44" width="6" height="23" rx="2" fill="#2a3134"/>
-    <rect x="5" y="24" width="6" height="18" rx="3" fill="#3b4549"/><rect x="29" y="24" width="6" height="18" rx="3" fill="#3b4549"/>
-    <rect x="10" y="22" width="20" height="25" rx="5" fill="#3b4549"/>
-    <path d="M12 24h16v21H12z" fill="#e9c548"/><path d="M18.5 24h3v21h-3z" fill="#c9a63a"/>
-    <rect x="12" y="33" width="16" height="2.4" fill="#dfe5e6"/><rect x="12" y="39" width="16" height="2.4" fill="#dfe5e6"/>
-    <circle cx="20" cy="14.5" r="6.3" fill="#d6a37c"/>
-    <path d="M12.6 13a7.4 7.4 0 0 1 14.8 0z" fill="${helmet}"/><rect x="11" y="12" width="18" height="2.4" rx="1.2" fill="${helmet}"/>
+
+  /* ======================================================================
+   * Scene art (flat SVG, no gradients or gloss)
+   * ==================================================================== */
+  function workerSVG({ helmet = "#e8ecea", vest = "#e9c548", vestDark = "#c9a63a", skin = "#d6a37c", tool = "" } = {}) {
+    const scanner = tool === "scanner" ? '<g class="w-tool"><rect x="2" y="41.5" width="8" height="4" rx="1" fill="#1e2427"/><rect x="2" y="42.2" width="2" height="2.6" fill="#e52b3c"/></g>' : "";
+    const board = tool === "clipboard" ? '<g class="w-tool"><rect x="1" y="36" width="9" height="11" rx="1" fill="#b68a52"/><rect x="2.4" y="38" width="6.2" height="8" fill="#f2f2ee"/></g>' : "";
+    return `<svg viewBox="0 0 40 72" aria-hidden="true">
+      <g class="w-leg w-leg-l"><rect x="13" y="44" width="6" height="23" rx="2" fill="#2a3134"/><rect x="12" y="65" width="8" height="4" rx="1.5" fill="#151a1c"/></g>
+      <g class="w-leg w-leg-r"><rect x="21" y="44" width="6" height="23" rx="2" fill="#2a3134"/><rect x="20" y="65" width="8" height="4" rx="1.5" fill="#151a1c"/></g>
+      <rect x="10" y="22" width="20" height="25" rx="5" fill="#3b4549"/>
+      <path d="M12 24h16v21H12z" fill="${vest}"/><path d="M18.5 24h3v21h-3z" fill="${vestDark}"/>
+      <rect x="12" y="33" width="16" height="2.4" fill="#dfe5e6"/><rect x="12" y="39" width="16" height="2.4" fill="#dfe5e6"/>
+      <g class="w-arm w-arm-l"><rect x="5" y="24" width="6" height="18" rx="3" fill="#3b4549"/><circle cx="8" cy="42.5" r="2.6" fill="${skin}"/>${scanner}${board}</g>
+      <g class="w-arm w-arm-r"><rect x="29" y="24" width="6" height="18" rx="3" fill="#3b4549"/><circle cx="32" cy="42.5" r="2.6" fill="${skin}"/>
+        <g class="w-can"><rect x="30" y="40" width="4.5" height="7" rx="1" fill="#3a7bd5"/><rect x="30" y="42" width="4.5" height="1.5" fill="#e9c548"/></g></g>
+      <circle cx="20" cy="14.5" r="6.3" fill="${skin}"/>
+      <circle cx="17.8" cy="15.4" r=".8" fill="#1c1f20"/><circle cx="22.2" cy="15.4" r=".8" fill="#1c1f20"/>
+      <path d="M12.6 13a7.4 7.4 0 0 1 14.8 0z" fill="${helmet}"/><rect x="11" y="12" width="18" height="2.4" rx="1.2" fill="${helmet}"/>
+      <g class="w-box"><rect x="9" y="27" width="22" height="15" rx="1" fill="#b5793f" stroke="#7c4f27" stroke-width=".8"/><rect x="18" y="27" width="4" height="15" fill="#d6a467"/><rect x="24" y="36" width="5" height="3.5" fill="#eef0ea"/></g>
+    </svg>`;
+  }
+
+  const BOSS_LOOKS = {
+    norbid: { skin: "#d9a47e", hair: "#4a3426", top: "#3a4248", sleeve: "#3a4248", head: "helmet", face: "mustache" },
+    kacper: { skin: "#e3b48f", hair: "#d8b357", top: "#4d5d6b", sleeve: "#4d5d6b", head: "spiky", face: "glasses", hold: "clipboard" },
+    marcin: { skin: "#c99673", hair: "#2c2420", top: "#e7eaea", sleeve: "#e7eaea", head: "side", face: "beard", hold: "mug" }
+  };
+  function bossSVG(id, portrait = false) {
+    const L = BOSS_LOOKS[id] || BOSS_LOOKS.norbid;
+    const brow = L.head === "spiky" ? "#a88838" : "#2a201b";
+    const head = {
+      helmet: '<path d="M14.6 13.8a9.4 9.4 0 0 1 18.8 0z" fill="#eceff0"/><rect x="13" y="12.6" width="22" height="2.4" rx="1.2" fill="#cfd6d8"/><rect x="23" y="4.6" width="2" height="8" fill="#e52b3c"/>',
+      spiky: `<path d="M14.8 15.5l1.4-5.5 2.6 3 1.6-5.5 2.6 4 1.6-5.5 2.4 4.5 2-4 1 5 1.6 4.5q-8.8-3.6-17.4-.5z" fill="${L.hair}"/>`,
+      side: `<path d="M15 16q-.5-9.5 9-9.5q9.5 0 9 9q-3-4-10-4q-5 .5-8 4.5z" fill="${L.hair}"/>`
+    }[L.head];
+    const face = {
+      mustache: `<path d="M19.4 21.4q2.3-1.6 4.6-.4q2.3-1.2 4.6.4q-2.3 1.4-4.6.5q-2.3.9-4.6-.5z" fill="${L.hair}"/>`,
+      glasses: '<g fill="none" stroke="#1f2426" stroke-width="1"><rect x="17.8" y="16.6" width="5.6" height="4" rx="1.2"/><rect x="24.6" y="16.6" width="5.6" height="4" rx="1.2"/><path d="M23.4 18.2h1.2"/></g>',
+      beard: `<path d="M15.4 19.5q.6 9 8.6 9.6q8-.6 8.6-9.6q-1.6 6-8.6 6.2q-7-.2-8.6-6.2z" fill="${L.hair}"/>`
+    }[L.face];
+    const torsoExtra = {
+      norbid: '<path d="M16 28h16l-3 4h-10z" fill="#c62535"/><rect x="27" y="36" width="6" height="4" rx="1" fill="#eef0ea"/><rect x="15" y="44" width="18" height="2" fill="#c62535"/>',
+      kacper: '<path d="M13 30h8v27h-8zM27 30h8v27h-8z" fill="#ee8a2c"/><rect x="13" y="45" width="8" height="2.4" fill="#e8ecea"/><rect x="27" y="45" width="8" height="2.4" fill="#e8ecea"/>',
+      marcin: '<path d="M20 28l4 4 4-4" fill="none" stroke="#c9d0d2" stroke-width="1.2"/><path d="M22.5 30h3l1 3-1.5 14-1.5 2-1.5-2-1.5-14z" fill="#9b1f2b"/>'
+    }[id] || "";
+    const hold = {
+      clipboard: '<g class="b-hold"><rect x="34" y="47" width="10" height="13" rx="1" fill="#b68a52"/><rect x="35.5" y="49.5" width="7" height="9" fill="#f2f2ee"/><path d="M36.5 52h5M36.5 54.5h5M36.5 57h3" stroke="#9aa2a4" stroke-width=".8"/></g>',
+      mug: '<g class="b-hold"><rect x="34.5" y="51" width="7.5" height="8.5" rx="1.2" fill="#f1f1ec"/><path d="M42 53.2h1.6a2 2 0 0 1 0 4H42" fill="none" stroke="#f1f1ec" stroke-width="1.3"/><rect x="34.5" y="53.5" width="7.5" height="2" fill="#9b1f2b"/></g>'
+    }[L.hold] || "";
+    const vb = portrait ? "8 3 32 34" : "0 0 48 96";
+    return `<svg class="boss-svg" data-mood="angry" viewBox="${vb}" aria-hidden="true"><g class="b-body">
+      <g class="b-leg b-leg-l"><rect x="15" y="56" width="8" height="32" rx="2.5" fill="#2b3236"/><rect x="13" y="86" width="11" height="5" rx="2" fill="#151a1c"/></g>
+      <g class="b-leg b-leg-r"><rect x="25" y="56" width="8" height="32" rx="2.5" fill="#2b3236"/><rect x="24" y="86" width="11" height="5" rx="2" fill="#151a1c"/></g>
+      <g class="b-arm b-arm-l"><rect x="6" y="29" width="7" height="25" rx="3.5" fill="${L.sleeve}"/><circle cx="9.5" cy="55" r="3.2" fill="${L.skin}"/></g>
+      <rect x="12" y="27" width="24" height="31" rx="6" fill="${L.top}"/>${torsoExtra}
+      <g class="b-arm b-arm-r"><rect x="35" y="29" width="7" height="25" rx="3.5" fill="${L.sleeve}"/><circle cx="38.5" cy="55" r="3.2" fill="${L.skin}"/>${hold}</g>
+      <rect x="21" y="23" width="6" height="6" fill="${L.skin}"/>
+      <circle cx="15.2" cy="18.5" r="2" fill="${L.skin}"/><circle cx="32.8" cy="18.5" r="2" fill="${L.skin}"/>
+      <circle cx="24" cy="17" r="9" fill="${L.skin}"/>${head}
+      <circle cx="20.6" cy="18.6" r="1.15" fill="#1c1f20"/><circle cx="27.4" cy="18.6" r="1.15" fill="#1c1f20"/>
+      <path class="m m-angry m-smug" d="M17.6 15.2 22 16.7M30.4 15.2 26 16.7" stroke="${brow}" stroke-width="1.6" stroke-linecap="round"/>
+      <path class="m m-worried m-beaten" d="M18 16.6 22 15.2M30 16.6 26 15.2" stroke="${brow}" stroke-width="1.6" stroke-linecap="round"/>
+      ${face}
+      <g fill="none" stroke="#3a2420" stroke-width="1.3" stroke-linecap="round">
+        <path class="m m-angry" d="M21 24q3-2 6 0"/><path class="m m-worried" d="M20.8 23.6q1.6-1.2 3.2 0t3.2 0"/>
+        <path class="m m-smug" d="M21 23q3 2.2 6 0"/></g>
+      <ellipse class="m m-beaten" cx="24" cy="23.8" rx="1.5" ry="1.2" fill="#3a2420"/>
+      <path class="m m-worried m-beaten" d="M32.6 10.5q1.6 2.6 0 3.4q-1.6-.8 0-3.4z" fill="#8fd0ff"/>
+    </g></svg>`;
+  }
+
+  const forkliftSVG = () => `<svg viewBox="0 0 84 54" aria-hidden="true">
+    <g class="fk-load"><rect x="54" y="33" width="27" height="4" fill="#9b6a3a"/><rect x="56" y="17" width="11" height="16" fill="#b5793f" stroke="#7c4f27" stroke-width=".8"/><rect x="68" y="22" width="11" height="11" fill="#8d5a2b" stroke="#5e3a1b" stroke-width=".8"/></g>
+    <rect x="50" y="4" width="4" height="40" fill="#3a4248"/><rect x="54" y="37" width="27" height="3" fill="#3a4248"/>
+    <rect x="4" y="22" width="12" height="18" rx="2" fill="#c8961f"/><rect x="10" y="24" width="38" height="16" rx="3" fill="#e8b23a"/>
+    <path d="M16 24V6h24l6 18" fill="none" stroke="#2b3236" stroke-width="2.6"/><rect x="14" y="4" width="28" height="3" rx="1" fill="#2b3236"/>
+    <circle cx="28" cy="15" r="4" fill="#d6a37c"/><path d="M23.6 14a4.4 4.4 0 0 1 8.8 0z" fill="#e8ecea"/><rect x="24" y="19" width="8" height="6" rx="1.5" fill="#e9c548"/>
+    <rect x="12" y="30" width="8" height="2" fill="#1b2225"/>
+    <g class="fk-wheel"><circle cx="18" cy="43" r="7" fill="#1d2326"/><circle cx="18" cy="43" r="2.5" fill="#6b777b"/><rect x="17.2" y="36.5" width="1.6" height="3" fill="#6b777b"/></g>
+    <g class="fk-wheel"><circle cx="42" cy="44" r="6" fill="#1d2326"/><circle cx="42" cy="44" r="2.2" fill="#6b777b"/><rect x="41.2" y="38.5" width="1.6" height="2.6" fill="#6b777b"/></g>
+  </svg>`;
+
+  const robotSVG = () => `<svg viewBox="0 0 64 92" aria-hidden="true">
+    <rect x="20" y="80" width="24" height="12" rx="2" fill="#4b575b"/><rect x="26" y="74" width="12" height="8" fill="#3a4248"/>
+    <rect x="22" y="84" width="20" height="2" fill="#e9c548"/>
+    <g class="r-arm1"><rect x="28.5" y="44" width="7" height="36" rx="3" fill="#e07b2a"/>
+      <g class="r-arm2"><rect x="29" y="16" width="6" height="32" rx="3" fill="#e8b23a"/><circle cx="32" cy="46" r="4.2" fill="#2b3236"/>
+        <path d="M27 16h10M28 16v-5M36 16v-5" stroke="#2b3236" stroke-width="2.4" fill="none"/>
+        <rect class="r-box" x="26" y="0" width="12" height="10" fill="#b5793f" stroke="#7c4f27" stroke-width=".8"/></g>
+      <circle cx="32" cy="78" r="5" fill="#2b3236"/></g>
   </svg>`;
 
   /* ======================================================================
@@ -91,16 +178,18 @@
 
   // Порядок первых пяти улучшений менять нельзя: он совпадает с форматом сохранений 1.0–1.1.
   const UPGRADES = [
-    { id: "scanner", name: "Профессиональный сканер", desc: "Увеличивает оплату за ручную сортировку", icon: "scanner", base: 35, growth: 1.62, click: 1, effect: "+1 zł за клик" },
-    { id: "belt", name: "Конвейерная лента", desc: "Автоматически обрабатывает посылки", icon: "line", base: 90, growth: 1.62, auto: 1, effect: "+1 посылка / сек" },
-    { id: "worker", name: "Сотрудник на линии", desc: "Нанять ещё одного работника склада", icon: "helmet", base: 190, growth: 1.62, auto: 3, workers: 1, effect: "+3 посылки / сек" },
-    { id: "energy", name: "Энергетик XXL", desc: "Сомнительная, но эффективная мотивация", icon: "can", base: 350, growth: 1.62, click: 5, effect: "+5 zł за клик" },
-    { id: "sorter", name: "Автоматический сортировщик", desc: "Промышленная система сортировки", icon: "sorter", base: 700, growth: 1.62, auto: 8, effect: "+8 посылок / сек" },
-    { id: "forklift", name: "Погрузчик", desc: "Паллеты переезжают сами. Почти.", icon: "forklift", base: 2500, growth: 1.55, auto: 20, req: 5, effect: "+20 посылок / сек" },
-    { id: "ring", name: "Кольцевой сканер", desc: "Сканер на пальце: руки свободны, темп выше", icon: "barcode", base: 3200, growth: 1.6, click: 20, req: 6, effect: "+20 zł за клик" },
-    { id: "brigadier", name: "Опытный бригадир", desc: "Раздаёт задачи так, что линия не простаивает", icon: "clipboard", base: 6000, growth: 1.9, autoMult: 0.1, req: 8, effect: "+10% к автоматике" },
-    { id: "robot", name: "Робот-паллетайзер", desc: "Не устаёт, не опаздывает, не просит отпуск", icon: "robot", base: 15000, growth: 1.55, auto: 60, req: 12, effect: "+60 посылок / сек" }
+    { id: "scanner", name: "Профессиональный сканер", desc: "Увеличивает оплату за ручную сортировку", icon: "scanner", base: 35, growth: 1.62, click: 1, effect: "+1 zł за клик", scene: "Табло на воротах сканера" },
+    { id: "belt", name: "Конвейерная лента", desc: "Автоматически обрабатывает посылки", icon: "line", base: 90, growth: 1.62, auto: 1, effect: "+1 посылка / сек", scene: "Лента крутится быстрее" },
+    { id: "worker", name: "Сотрудник на линии", desc: "Нанять ещё одного работника склада", icon: "helmet", base: 190, growth: 1.62, auto: 3, workers: 1, effect: "+3 посылки / сек", scene: "Новый человек на складе" },
+    { id: "energy", name: "Энергетик XXL", desc: "Сомнительная, но эффективная мотивация", icon: "can", base: 350, growth: 1.62, click: 5, effect: "+5 zł за клик", scene: "Холодильник, бригада бегает быстрее" },
+    { id: "sorter", name: "Автоматический сортировщик", desc: "Промышленная система сортировки", icon: "sorter", base: 700, growth: 1.62, auto: 8, effect: "+8 посылок / сек", scene: "Машина на ленте" },
+    { id: "forklift", name: "Погрузчик", desc: "Паллеты переезжают сами. Почти.", icon: "forklift", base: 2500, growth: 1.55, auto: 20, req: 5, effect: "+20 посылок / сек", scene: "Ездит по складу" },
+    { id: "ring", name: "Кольцевой сканер", desc: "Сканер на пальце: руки свободны, темп выше", icon: "barcode", base: 3200, growth: 1.6, click: 20, req: 6, effect: "+20 zł за клик", scene: "Двойной луч сканера" },
+    { id: "brigadier", name: "Опытный бригадир", desc: "Раздаёт задачи так, что линия не простаивает", icon: "clipboard", base: 6000, growth: 1.9, autoMult: 0.1, req: 8, effect: "+10% к автоматике", scene: "Командует сменой" },
+    { id: "robot", name: "Робот-паллетайзер", desc: "Не устаёт, не опаздывает, не просит отпуск", icon: "robot", base: 15000, growth: 1.55, auto: 60, req: 12, effect: "+60 посылок / сек", scene: "Грузит паллеты" }
   ];
+  const upgradeIndex = id => UPGRADES.findIndex(u => u.id === id);
+  const lvlOf = id => state.upgrades[upgradeIndex(id)] || 0;
 
   const EVENTS = [
     { id: "truck", title: "Прибыла дополнительная фура!", desc: "Поток заказов вырос. Доход увеличен вдвое.", icon: "truck", duration: 20, multiplier: 2, kind: "good" },
@@ -110,7 +199,58 @@
     { id: "peak", title: "Чёрная пятница", desc: "Объёмы как в сезон распродаж. Доход ×1,5.", icon: "pallet", duration: 30, multiplier: 1.5, kind: "good" }
   ];
 
-  const BOSSES = ["Проверяющий №1", "Региональный менеджер", "Директор логистики", "Главный аудитор", "Комиссия из центрального хаба", "Тайный покупатель"];
+  // Начальство. Реплики: польские словечки + русский, как на настоящем складе.
+  const BOSSES = [
+    {
+      id: "norbid", name: "Norbid", title: "Начальник смены", mech: null,
+      trait: "Давит темпом и придирается. Просто отчитывайся быстрее, чем он успевает ворчать.",
+      lines: {
+        intro: ["Szybciej! Это что за темп?", "Так. Посмотрим на твои цифры."],
+        idle: ["Я в твои годы по 200 посылок в час делал.", "Gdzie są paczki?", "Сканер не греется? Значит, мало работаешь.", "Быстрее, быстрее!", "Кто так сканирует?"],
+        low: ["Hmm… ну допустим.", "Ладно, ладно. Вижу."],
+        lose: ["No dobra. Премию заслужил.", "Хм. Неплохо для ночной смены."],
+        win: ["Premii nie będzie!", "Завтра поговорим."]
+      }
+    },
+    {
+      id: "kacper", name: "Kacper", title: "Региональный менеджер", mech: "tasks",
+      trait: "Кидает срочные задания. Лови их кликом: +2 сек и двойной урон. Пропустишь — минус 3 секунды.",
+      lines: {
+        intro: ["Держи пачку заданий!", "У меня для тебя кое-что срочное."],
+        idle: ["Отчёт к утру!", "Kto to zostawił?!", "Это тоже срочно. И это.", "Почему таблица пустая?"],
+        low: ["Кто тебя учил так быстро?", "Ok, ok, не торопись так."],
+        lose: ["Ok… zaliczone.", "Ладно, справился. Пока что."],
+        win: ["Задания сами себя не закроют!", "Jutro to samo."],
+        task: ["Лови задание!", "Срочно!", "Ещё одно!"],
+        miss: ["Не успел!", "Минус время!"]
+      }
+    },
+    {
+      id: "marcin", name: "Marcin", title: "Директор логистики", mech: "shield",
+      trait: "Уходит на кофе-паузу: пока пьёт кофе, отчёты не засчитываются. Жди и бей после.",
+      lines: {
+        intro: ["Сначала кофе. Потом цифры.", "Excel не врёт. Покажи результат."],
+        idle: ["Excel не врёт!", "Я слежу за KPI.", "Где сводная таблица?", "Хм…"],
+        low: ["Кофе уже не помогает…", "Неожиданно эффективно."],
+        lose: ["Dobra robota. Серьёзно.", "Записываю в KPI: отлично."],
+        win: ["Jutro to samo.", "KPI не выполнен."],
+        shield: ["Перерыв на кофе!", "Минутку, я пью кофе.", "Не мешай, у меня перерыв."]
+      }
+    }
+  ];
+  const ROMAN = ["", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X"];
+  function bossInfo(level = state.bossLevel) {
+    const idx = (level - 1) % BOSSES.length;
+    const cycle = Math.floor((level - 1) / BOSSES.length);
+    const b = BOSSES[idx];
+    const mechs = [];
+    if (b.mech) mechs.push(b.mech);
+    if (cycle >= 1 && !mechs.includes("tasks")) mechs.push("tasks");
+    if (cycle >= 2 && !mechs.includes("shield")) mechs.push("shield");
+    let trait = b.trait;
+    if (cycle >= 1) trait += " Реванш: теперь " + (mechs.length > 1 ? "ещё и задания, и кофе-паузы." : "с заданиями.");
+    return { ...b, idx, cycle, mechs, trait, fullName: b.name + (ROMAN[cycle] ?? ` ${cycle + 1}`) };
+  }
 
   const ACHIEVEMENTS = [
     { id: "first", name: "Первая коробка", desc: "Обработать 1 посылку", icon: "box", goal: 1, value: s => s.parcels },
@@ -118,13 +258,15 @@
     { id: "p1k", name: "Поток не остановить", desc: "Обработать 1 000 посылок", icon: "express", goal: 1000, value: s => s.parcels },
     { id: "m10k", name: "Маленький бизнес", desc: "Заработать 10 000 zł", icon: "coins", goal: 10000, value: s => s.totalEarned },
     { id: "shift1", name: "Первая смена", desc: "Отработать полную смену", icon: "moon", goal: 1, value: s => s.shiftsDone },
-    { id: "boss1", name: "Проверка пройдена", desc: "Победить начальника смены", icon: "idcard", goal: 1, value: s => s.bossWins },
+    { id: "boss1", name: "Norbid доволен", desc: "Пройти проверку Norbid", icon: "idcard", goal: 1, value: s => s.bossWins },
+    { id: "boss3", name: "Вся верхушка", desc: "Победить Norbid, Kacper и Marcin", icon: "trophy", goal: 3, value: s => s.bossWins },
     { id: "combo", name: "В потоке", desc: "Набрать комбо 50", icon: "flame", goal: 50, value: s => s.bestCombo },
     { id: "rush10", name: "Ловкие руки", desc: "Поймать 10 срочных посылок", icon: "siren", goal: 10, value: s => s.rushCaught },
+    { id: "pallet25", name: "Паллетный мастер", desc: "Отгрузить 25 паллет", icon: "pallet", goal: 25, value: s => s.palletsShipped },
     { id: "crew10", name: "Своя бригада", desc: "Нанять 10 сотрудников", icon: "helmet", goal: 10, value: s => s.upgrades[2] || 0 },
     { id: "lvl10", name: "Карьерный рост", desc: "Достичь 10 уровня", icon: "chart", goal: 10, value: s => s.level },
     { id: "p10k", name: "Региональный хаб", desc: "Обработать 10 000 посылок", icon: "truck", goal: 10000, value: s => s.parcels },
-    { id: "boss5", name: "Гроза аудиторов", desc: "Пройти 5 проверок", icon: "trophy", goal: 5, value: s => s.bossWins },
+    { id: "boss6", name: "Реванш", desc: "Пройти 6 проверок", icon: "idcard", goal: 6, value: s => s.bossWins },
     { id: "m250k", name: "Серьёзный бизнес", desc: "Заработать 250 000 zł", icon: "coins", goal: 250000, value: s => s.totalEarned },
     { id: "p100k", name: "Логистическая империя", desc: "Обработать 100 000 посылок", icon: "pallet", goal: 100000, value: s => s.parcels }
   ];
@@ -132,7 +274,14 @@
   /* ======================================================================
    * State
    * ==================================================================== */
-  const bossMaxHp = level => Math.round(100 * Math.pow(level, 1.35));
+  // Здоровье начальника растёт и с номером проверки, и с силой игрока: бой всегда занимает ~16–40 отчётов.
+  function bossMaxHp(level = state.bossLevel) {
+    const base = 100 * Math.pow(level, 1.35);
+    const clicks = Math.min(16 + 2 * level, 40);
+    const scaled = Math.max(1, D.clickPower * 3) * clicks + D.auto * BOSS_PASSIVE * 14;
+    return Math.round(Math.max(base, scaled));
+  }
+  const bossReward = () => Math.round(Math.max(200 * Math.pow(state.bossLevel, 1.3), (D.auto + D.clickPower * 4) * 45));
 
   const fresh = () => ({
     version: SAVE_VERSION,
@@ -141,7 +290,7 @@
     bossLevel: 1, bossHp: 100, bossWins: 0,
     eventId: null, eventSeconds: 0, repairLeft: 0, nextEventIn: 40,
     shiftSeconds: 0, shiftsDone: 0, shiftParcels: 0, shiftEarned: 0, bestShift: 0,
-    clicks: 0, bestCombo: 0, rushCaught: 0, playSeconds: 0,
+    clicks: 0, bestCombo: 0, rushCaught: 0, playSeconds: 0, palletsShipped: 0, safeShifts: 0,
     ach: [], sound: false, buyMode: "1", lastSaved: Date.now()
   });
 
@@ -149,12 +298,12 @@
   let D = { clickPower: 1, auto: 0, autoMult: 1, workers: 0 };   // derived from upgrades
   let currentParcel = PARCELS[0];
   let combo = 0, lastClickAt = 0;
-  let boss = { active: false, endsAt: 0, cooldownUntil: 0 };
+  const newBossRun = () => ({ maxHp: 0, active: false, exiting: false, endsAt: 0, cooldownUntil: 0, shieldUntil: 0, nextMechAt: 0, nextTalkAt: 0, bubbleUntil: 0, saidLow: false, mechTurn: 0, tasks: [] });
+  let boss = newBossRun();
   let rush = { visible: false, endsAt: 0, nextAt: 0 };
   let nextAutoBoxAt = 0;
   let toastTimer = 0;
   let renderQueued = false;
-  let crewCount = -1;
   const boxes = [];
 
   /* ======================================================================
@@ -183,6 +332,7 @@
     const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60);
     return h > 0 ? `${h} ч ${m} мин` : m > 0 ? `${m} мин` : `${sec} сек`;
   }
+  const restartClass = (el, cls) => { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 
   const currentEvent = () => (state.eventId && state.eventSeconds > 0) ? EVENTS.find(e => e.id === state.eventId) || null : null;
   const eventMult = () => currentEvent()?.multiplier || 1;
@@ -201,6 +351,7 @@
     });
     D = { clickPower: click, auto: auto * mult, autoMult: mult, workers };
   }
+
 
   /* ======================================================================
    * Sound (WebAudio, no files)
@@ -238,6 +389,8 @@
     win: () => [392, 523, 659, 784].forEach((f, i) => tone(f, i * 0.1, 0.18, "triangle", 0.07)),
     fail: () => { tone(300, 0, 0.2, "sawtooth", 0.035, 150); tone(200, 0.18, 0.3, "sawtooth", 0.035, 90); },
     rush: () => { tone(988, 0, 0.07, "square", 0.035); tone(1319, 0.08, 0.09, "square", 0.035); },
+    throw: () => tone(640, 0, 0.08, "triangle", 0.05, 1100),
+    block: () => tone(520, 0, 0.12, "sine", 0.06, 260),
     achieve: () => { tone(784, 0, 0.1, "triangle", 0.07); tone(1175, 0.09, 0.18, "triangle", 0.07); }
   };
   function sfx(name) { if (!state.sound) return; try { SFX[name] && SFX[name](); } catch (e) { /* audio is optional */ } }
@@ -308,9 +461,45 @@
   });
   modal.addEventListener("click", e => { if (e.target === modal) modal.close(); });
 
+
   /* ======================================================================
-   * Warehouse scene: boxes on the belt, crew, scanner, rush parcel
+   * Scene helpers & effects
    * ==================================================================== */
+  const scene = $("scene");
+  const actor = $("bossActor");
+  const sceneRect = () => scene.getBoundingClientRect();
+  function scenePoint(el, fy = 0.5) {
+    const s = sceneRect(), r = el.getBoundingClientRect();
+    return { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height * fy };
+  }
+  function sceneFx(cls, text, x, y, ttl = 1800) {
+    const el = document.createElement("span");
+    el.className = cls;
+    if (text) el.textContent = text;
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    $("sceneFx").appendChild(el);
+    setTimeout(() => el.remove(), ttl);
+    return el;
+  }
+  const sceneNum = (text, x, y, kind = "") => sceneFx(`fx-num ${kind}`, text, x + rand(-10, 10), y, 1000);
+  function highlight(el, label) {
+    const s = sceneRect();
+    if (el && !el.hidden) {
+      const r = el.getBoundingClientRect();
+      if (r.width) {
+        const ring = sceneFx("fx-ring", "", r.left - s.left - 6, r.top - s.top - 6, 1000);
+        ring.style.width = `${r.width + 12}px`;
+        ring.style.height = `${r.height + 12}px`;
+        if (label) sceneFx("fx-label", label, clamp(r.left - s.left + r.width / 2, 70, s.width - 70), Math.max(26, r.top - s.top - 24), 1900);
+        return;
+      }
+    }
+    if (label) sceneFx("fx-label", label, s.width * 0.2, s.height * 0.42, 1900);
+  }
+
+  /* ---- Boxes & pallet ---- */
+  const boxSpeed = () => 0.11 * (1 + Math.min(lvlOf("belt"), 20) * 0.03);
   function spawnBox(type) {
     if (reduceMotion || document.hidden || autoPaused()) return;
     const lane = $("boxLane");
@@ -321,17 +510,22 @@
     el.className = `box box-${type}`;
     lane.appendChild(el);
     const bw = el.offsetWidth || 34;
-    const distance = w + bw + 8;
+    const endX = w - bw - 2;
     const anim = el.animate(
-      [{ transform: `translateX(${-bw - 4}px)` }, { transform: `translateX(${w + 4}px)` }],
-      { duration: distance / 0.12, easing: "linear" }
+      [{ transform: `translateX(${-bw - 4}px)` }, { transform: `translateX(${endX}px)` }],
+      { duration: (endX + bw + 4) / boxSpeed(), easing: "linear", fill: "forwards" }
     );
     const rec = { el, anim };
     boxes.push(rec);
-    anim.onfinish = () => { el.remove(); const i = boxes.indexOf(rec); if (i >= 0) boxes.splice(i, 1); };
+    anim.onfinish = () => {
+      el.remove();
+      const i = boxes.indexOf(rec);
+      if (i >= 0) boxes.splice(i, 1);
+      addPalletBox(type);
+    };
   }
   function setBeltPaused(paused) {
-    $("scene").classList.toggle("stopped", paused);
+    scene.classList.toggle("stopped", paused);
     boxes.forEach(b => paused ? b.anim.pause() : b.anim.play());
   }
   function randomBoxType() {
@@ -339,35 +533,191 @@
     return r < 0.55 ? "standard" : r < 0.7 ? "fragile" : r < 0.85 ? "heavy" : r < 0.95 ? "express" : "lost";
   }
   function flashScanner() {
-    const beam = $("scanBeam");
-    beam.classList.remove("flash");
-    void beam.offsetWidth;
-    beam.classList.add("flash");
+    restartClass($("scanBeam"), "flash");
+    restartClass($("gate"), "flash");
   }
 
-  const CREW_SPOTS = [57, 24, 69, 35, 80];
-  function renderCrew() {
-    const count = 1 + Math.min(D.workers, CREW_SPOTS.length - 1);
-    if (count === crewCount) return;
-    const crew = $("crew");
-    const prev = crewCount;
-    crewCount = count;
-    crew.innerHTML = "";
-    for (let i = 0; i < count; i++) {
-      const m = document.createElement("div");
-      m.className = "crew-member" + (prev >= 0 && i >= prev ? " enter" : "");
-      m.style.left = `${CREW_SPOTS[i]}%`;
-      m.style.animationDelay = `${-i * 0.45}s`;
-      m.innerHTML = workerSVG(i === 0 ? "#e52b3c" : "#e8ecea");
-      crew.appendChild(m);
+  let palletCount = 0, palletShipping = false;
+  function addPalletBox(type) {
+    if (palletShipping) return;
+    const b = document.createElement("i");
+    b.className = `pbox-${type}`;
+    $("palletStack").appendChild(b);
+    if (++palletCount < PALLET_SIZE) return;
+    palletShipping = true;
+    setTimeout(() => {
+      $("pallet").classList.add("shipping");
+      setTimeout(() => {
+        $("palletStack").innerHTML = "";
+        $("pallet").classList.remove("shipping");
+        palletCount = 0;
+        palletShipping = false;
+        state.palletsShipped++;
+        renderSceneInfo();
+        checkAchievements();
+      }, 700);
+    }, 350);
+  }
+  function clearPallet() {
+    $("palletStack").innerHTML = "";
+    $("pallet").classList.remove("shipping");
+    palletCount = 0;
+    palletShipping = false;
+  }
+
+  /* ---- Crew: player, foreman, hired workers that actually work ---- */
+  const crew = { player: null, foreman: null, bots: [] };
+  const HELMETS = ["#e8ecea", "#e9c548", "#4f8fd6", "#e8ecea", "#63c58b", "#f08a2b"];
+  const SKINS = ["#d6a37c", "#c08a64", "#e3b48f", "#a8714e", "#d9a47e", "#e8bd98"];
+  function makeMember(cls, svg) {
+    const m = document.createElement("div");
+    m.className = `crew-member ${cls}`;
+    m.innerHTML = `<div class="cm-inner">${svg}</div>`;
+    m.firstChild.style.animationDelay = `${-rand(0, 2.4).toFixed(2)}s`;
+    $("crew").appendChild(m);
+    return m;
+  }
+  function initCrew() {
+    crew.bots.forEach(b => { b.dead = true; clearTimeout(b.timer); });
+    $("crew").innerHTML = "";
+    crew.bots = [];
+    crew.foreman = null;
+    crew.player = makeMember("player", workerSVG({ helmet: "#e52b3c", tool: "scanner" }));
+  }
+  function syncCrew(fromDoor) {
+    const want = Math.min(D.workers, MAX_BOTS);
+    while (crew.bots.length < want) addBot(fromDoor);
+    while (crew.bots.length > want) { const b = crew.bots.pop(); b.dead = true; clearTimeout(b.timer); b.el.remove(); }
+    const hasForeman = lvlOf("brigadier") > 0;
+    if (hasForeman && !crew.foreman) crew.foreman = makeMember("foreman", workerSVG({ vest: "#ee8a2c", vestDark: "#c96f1c", tool: "clipboard" }));
+    if (!hasForeman && crew.foreman) { crew.foreman.remove(); crew.foreman = null; }
+  }
+  function addBot(fromDoor) {
+    const i = crew.bots.length;
+    const el = makeMember("bot" + (fromDoor ? " enter" : ""), workerSVG({ helmet: HELMETS[i % HELMETS.length], skin: SKINS[i % SKINS.length] }));
+    const bot = { el, x: fromDoor ? -6 : rand(24, 72), dead: false, timer: 0, repairing: false };
+    el.style.left = `${bot.x}%`;
+    crew.bots.push(bot);
+    if (reduceMotion) { el.style.left = `${24 + i * 9}%`; return bot; }
+    bot.timer = setTimeout(() => botThink(bot), fromDoor ? 60 : rand(100, 1500));
+    return bot;
+  }
+  const walkSpeed = () => 46 * (1 + Math.min(lvlOf("energy"), 10) * 0.07);   // px/сек — энергетик ускоряет бригаду
+  function botGo(bot, x, then) {
+    if (bot.dead) return;
+    const w = $("crew").clientWidth || 600;
+    const dur = Math.max(0.15, Math.abs(x - bot.x) / 100 * w / walkSpeed());
+    bot.el.classList.add("walking");
+    bot.el.style.transition = `left ${dur.toFixed(2)}s linear`;
+    bot.el.style.left = `${x}%`;
+    bot.x = x;
+    bot.timer = setTimeout(() => { if (bot.dead) return; bot.el.classList.remove("walking"); then(); }, dur * 1000);
+  }
+  function botWait(bot, ms, then) { bot.timer = setTimeout(() => { if (!bot.dead) then(); }, ms); }
+  function botBend(bot, then) {
+    restartClass(bot.el, "bend");
+    botWait(bot, 450, () => { bot.el.classList.remove("bend"); then(); });
+  }
+  function botThink(bot) {
+    if (bot.dead) return;
+    const el = bot.el;
+    const think = () => botThink(bot);
+    if (document.hidden) return botWait(bot, 1000, think);
+    if (autoPaused()) {                       // авария: бегут чинить ленту
+      if (bot.repairing) return botWait(bot, 800, think);
+      el.classList.remove("carrying", "drinking");
+      return botGo(bot, rand(28, 62), () => { bot.repairing = true; el.classList.add("repair"); botWait(bot, 800, think); });
     }
+    if (bot.repairing) { bot.repairing = false; el.classList.remove("repair"); }
+    if (boss.active) return botWait(bot, 600, think);   // проверка: все замерли
+    if (el.classList.contains("carrying")) {
+      const target = Math.random() < 0.45 ? rand(17, 21) : rand(79, 83);
+      return botGo(bot, target, () => botBend(bot, () => { el.classList.remove("carrying"); botWait(bot, rand(200, 900), think); }));
+    }
+    if (lvlOf("energy") > 0 && Math.random() < 0.1) {
+      return botGo(bot, rand(73, 76), () => {
+        el.classList.add("drinking");
+        botWait(bot, 1500, () => { el.classList.remove("drinking"); think(); });
+      });
+    }
+    botGo(bot, rand(24, 70), () => botBend(bot, () => { el.classList.add("carrying"); botWait(bot, 120, think); }));
+  }
+  function crewMembers() { return [crew.player, crew.foreman, ...crew.bots.map(b => b.el)].filter(Boolean); }
+  function crewCheer() {
+    const list = crewMembers();
+    list.forEach(el => restartClass(el, "cheer"));
+    setTimeout(() => list.forEach(el => el.classList.remove("cheer")), 1400);
+  }
+  function playerSwing() {
+    if (!crew.player) return;
+    restartClass(crew.player, "scan");
+    clearTimeout(playerSwing.t);
+    playerSwing.t = setTimeout(() => crew.player && crew.player.classList.remove("scan"), 170);
   }
 
+  /* ---- Machines that appear with upgrades ---- */
+  function syncForklifts() {
+    const lvl = lvlOf("forklift");
+    const want = lvl >= 8 ? 2 : lvl >= 1 ? 1 : 0;
+    const box = $("forklifts");
+    while (box.children.length < want) {
+      const f = document.createElement("div");
+      f.className = "forklift" + (box.children.length ? " second" : "");
+      f.innerHTML = `<div class="fk-inner">${forkliftSVG()}</div>`;
+      box.appendChild(f);
+    }
+    while (box.children.length > want) box.lastElementChild.remove();
+  }
+  function syncScene(fromDoor = false) {
+    const gate = $("gate");
+    gate.classList.toggle("t1", lvlOf("scanner") >= 1);
+    gate.classList.toggle("t2", lvlOf("scanner") >= 5);
+    gate.classList.toggle("ring", lvlOf("ring") >= 1);
+    const bl = lvlOf("belt");
+    scene.style.setProperty("--belt-dur", `${(1.3 / (1 + bl * 0.25)).toFixed(2)}s`);
+    $("belt").classList.toggle("pro", bl >= 5);
+    $("belt").classList.toggle("max", bl >= 15);
+    const en = lvlOf("energy");
+    $("fridge").hidden = en < 1;
+    const cans = Math.min(en * 2, 12), fc = $("fridgeCans");
+    if (fc.children.length !== cans) fc.innerHTML = "<i></i>".repeat(cans);
+    const so = lvlOf("sorter");
+    $("sorter").hidden = so < 1;
+    const lights = Math.min(so, 6), sl = $("sorterLights");
+    if (sl.children.length !== lights) sl.innerHTML = "<i></i>".repeat(lights);
+    const robot = $("robot");
+    robot.hidden = lvlOf("robot") < 1;
+    if (!robot.hidden && !robot.firstElementChild) robot.innerHTML = robotSVG();
+    syncForklifts();
+    syncCrew(fromDoor);
+    renderSceneInfo();
+  }
+  function renderSceneInfo() {
+    $("sceneCode").textContent = `LINE 04 · PL-BB · ПАЛЛЕТ: ${fmt(state.palletsShipped)}`;
+    $("safeShifts").textContent = state.safeShifts;
+  }
+  function announceUpgrade(id, lvl) {
+    const u = UPGRADES[upgradeIndex(id)];
+    const label = lvl > 1 ? `${u.name} · ур. ${lvl}` : `+ ${u.name}`;
+    const target = {
+      scanner: $("gate"), ring: $("gate"), belt: $("belt"), energy: $("fridge"), sorter: $("sorter"),
+      forklift: $("forklifts").lastElementChild, brigadier: crew.foreman, robot: $("robot")
+    }[id];
+    if (id === "worker") {
+      const s = sceneRect();
+      sceneFx("fx-label", lvlOf("worker") > MAX_BOTS ? `+ СОТРУДНИК · В БРИГАДЕ ${fmt(D.workers)}` : "+ НОВЫЙ СОТРУДНИК", s.width * 0.18, s.height * 0.38, 1900);
+      return;
+    }
+    // Погрузчик въезжает с опозданием на кадр — подождём, чтобы рамка попала по нему.
+    requestAnimationFrame(() => highlight(target, label));
+  }
+
+  /* ---- Rush parcel ---- */
   function scheduleRush(now) { rush.nextAt = now + rand(40000, 85000); }
   function showRush(now) {
     const btn = $("rushParcel");
-    btn.style.left = `${rand(14, 74)}%`;
-    btn.style.top = `${rand(14, 32)}%`;
+    btn.style.left = `${rand(14, 72)}%`;
+    btn.style.top = `${rand(14, 30)}%`;
     btn.hidden = false;
     rush.visible = true;
     rush.endsAt = now + RUSH_LIFETIME;
@@ -411,8 +761,7 @@
       earn(bonus);
       toast(`Новый уровень ${state.level}! Премия ${money(bonus)}`);
       log(`Получен уровень ${state.level}. Премия ${money(bonus)}`, "LVL");
-      const unlocked = UPGRADES.filter(u => u.req === state.level);
-      unlocked.forEach(u => log(`Открыто улучшение: ${u.name}`, "LVL"));
+      UPGRADES.filter(u => u.req === state.level).forEach(u => log(`Открыто улучшение: ${u.name}`, "LVL"));
       leveled = true;
     }
     if (leveled) sfx("level");
@@ -423,7 +772,7 @@
     const ic = $("parcelIcon");
     ic.innerHTML = icon(currentParcel.icon);
     ic.dataset.type = currentParcel.id;
-    ic.classList.remove("pop"); void ic.offsetWidth; ic.classList.add("pop");
+    restartClass(ic, "pop");
     $("parcelName").textContent = currentParcel.name;
     $("parcelInfo").textContent = currentParcel.info;
   }
@@ -431,6 +780,8 @@
   const clickReward = () => currentParcel.pay * D.clickPower * eventMult() * comboMult();
 
   function scan() {
+    if (boss.active) { attackBoss(); return; }
+    if (boss.exiting) return;
     const now = performance.now();
     combo = (now - lastClickAt < COMBO_WINDOW) ? combo + 1 : 1;
     lastClickAt = now;
@@ -448,6 +799,7 @@
 
     spawnBox(p.id);
     flashScanner();
+    playerSwing();
     floatText(`+${money(reward)}`, $("workBtn"), p.pay >= 10);
     sfx("scan");
     chooseParcel();
@@ -484,12 +836,12 @@
     state.upgrades[i] += plan.n;
     recompute();
     const label = plan.n > 1 ? `${u.name} ×${plan.n}` : u.name;
-    toast(`${label}: улучшение куплено`);
+    toast(`${label}: ${u.scene.toLowerCase()}`);
     log(`Куплено: ${label}`, "BUY");
     sfx("buy");
-    const row = upgradeRows[i].row;
-    row.classList.remove("bought"); void row.offsetWidth; row.classList.add("bought");
-    renderCrew();
+    restartClass(upgradeRows[i].row, "bought");
+    syncScene(true);
+    announceUpgrade(u.id, state.upgrades[i]);
     checkAchievements();
     requestRender();
     save(false);
@@ -503,7 +855,12 @@
     state.lastEventId = e.id;
     state.eventSeconds = e.duration;
     state.repairLeft = e.paused ? REPAIR_CLICKS : 0;
-    if (e.paused) setBeltPaused(true);
+    if (e.paused) {
+      setBeltPaused(true);
+      state.safeShifts = 0;
+      renderSceneInfo();
+      restartClass(document.querySelector(".safety-sign"), "reset");
+    }
     toast(e.title);
     log(`Событие: ${e.title}`, "EVENT");
     sfx(e.kind === "bad" ? "alarm" : "event");
@@ -528,61 +885,246 @@
       toast("Конвейер починен! +20 XP");
       sfx("win");
       endEvent("Конвейер починен вручную");
+      crewCheer();
       return;
     }
     requestRender();
   }
 
-  /* ---- Boss ---- */
-  const bossName = () => BOSSES[state.bossLevel - 1] || `Аудитор уровня ${state.bossLevel}`;
+  /* ======================================================================
+   * Boss fight: Norbid, Kacper, Marcin
+   * ==================================================================== */
   const bossDamage = () => Math.max(1, D.clickPower * 3);
-  function bossButton() {
+  let actorBossId = null;
+
+  function bossSay(text, ms = 2600) {
+    const b = $("bossBubble");
+    b.textContent = text;
+    b.hidden = false;
+    restartClass(b, "pop");
+    boss.bubbleUntil = performance.now() + ms;
+    restartClass(actor, "talking");
+  }
+  const fightMax = () => boss.maxHp || bossMaxHp();
+  const bossMood = () => state.bossHp / fightMax() > 0.55 ? "angry" : "worried";
+  function setMood(m) {
+    actor.querySelector(".boss-svg")?.setAttribute("data-mood", m);
+    $("bossPortrait").querySelector(".boss-svg")?.setAttribute("data-mood", m);
+  }
+  function updateActorHud() {
+    $("actorBar").style.width = `${clamp(state.bossHp / fightMax() * 100, 0, 100)}%`;
+    if (boss.active && performance.now() >= boss.shieldUntil) setMood(bossMood());
+  }
+  function showActor(info) {
+    if (actorBossId !== info.id) { $("bossBody").innerHTML = bossSVG(info.id); actorBossId = info.id; }
+    actor.dataset.boss = info.id;
+    $("actorName").textContent = info.fullName;
+    $("bossBubble").hidden = true;
+    actor.classList.remove("leaving", "shielding", "hit");
+    actor.hidden = false;
+    actor.style.transition = "none";
+    actor.style.left = "-22%";
+    void actor.offsetWidth;
+    actor.style.transition = "";
+    actor.style.left = "";
+    actor.classList.add("walking");
+    setTimeout(() => actor.classList.remove("walking"), 900);
+    updateActorHud();
+  }
+  function hideActor(delay) {
+    actor.classList.add("leaving");
+    setTimeout(() => {
+      actor.classList.add("walking");
+      actor.style.left = "-25%";
+      setTimeout(() => {
+        actor.hidden = true;
+        actor.classList.remove("walking", "leaving");
+        $("bossBubble").hidden = true;
+        boss.exiting = false;
+        requestRender();
+      }, 950);
+    }, delay);
+  }
+
+  function startBoss() {
     const now = performance.now();
-    if (boss.active) return hitBoss(bossDamage());
-    if (now < boss.cooldownUntil) return;
-    boss.active = true;
-    boss.endsAt = now + BOSS_TIME * 1000;
-    state.bossHp = bossMaxHp(state.bossLevel);
-    log(`${bossName()} начал проверку`, "EVENT");
+    if (boss.active || boss.exiting || now < boss.cooldownUntil) return;
+    const info = bossInfo();
+    boss = { ...newBossRun(), active: true, endsAt: now + BOSS_TIME * 1000 + 900, nextMechAt: now + 3800, nextTalkAt: now + 5500 };
+    boss.maxHp = bossMaxHp();
+    state.bossHp = boss.maxHp;
+    if (rush.visible) hideRush(now);
+    scene.classList.add("boss-mode");
+    showActor(info);
+    setTimeout(() => { if (boss.active) bossSay(pick(info.lines.intro), 2800); }, 750);
+    log(`${info.fullName} вышел на линию с проверкой`, "EVENT");
     sfx("alarm");
+    const r = sceneRect();
+    if (r.bottom < 80 || r.top > window.innerHeight - 140) scene.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
     requestRender();
   }
-  function hitBoss(dmg, silent) {
+
+  function throwReport(onHit) {
+    const fx = $("sceneFx");
+    if (reduceMotion || !crew.player || fx.querySelectorAll(".fx-report").length > 10) { onHit(); return; }
+    const from = scenePoint(crew.player, 0.4), to = scenePoint($("bossBody"), 0.35);
+    const cx = (from.x + to.x) / 2, cy = Math.min(from.y, to.y) - 70;
+    const frames = [];
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10;
+      const x = (1 - t) ** 2 * from.x + 2 * (1 - t) * t * cx + t * t * to.x - 7;
+      const y = (1 - t) ** 2 * from.y + 2 * (1 - t) * t * cy + t * t * to.y - 9;
+      frames.push({ transform: `translate(${x}px, ${y}px) rotate(${Math.round(t * 420)}deg)` });
+    }
+    const el = document.createElement("i");
+    el.className = "fx-report";
+    fx.appendChild(el);
+    const a = el.animate(frames, { duration: 380, easing: "linear" });
+    a.onfinish = () => { el.remove(); onHit(); };
+  }
+  function hitFx(dmg) {
+    restartClass(actor, "hit");
+    const h = scenePoint($("bossBody"), 0.12);
+    sceneNum(`−${fmt(dmg)}`, h.x, h.y - 14);
+  }
+  function attackBoss() {
+    if (!boss.active || boss.exiting) return;
+    playerSwing();
+    if (performance.now() < boss.shieldUntil) {
+      const h = scenePoint($("bossBody"), 0.12);
+      sceneNum("НЕ ЗАСЧИТАНО", h.x, h.y - 14, "block");
+      sfx("block");
+      return;
+    }
+    const dmg = bossDamage();
+    throwReport(() => hitFx(dmg));
+    sfx("throw");
+    damageBoss(dmg);
+  }
+  function damageBoss(dmg) {
     if (!boss.active) return;
     state.bossHp = Math.max(0, state.bossHp - dmg);
-    if (!silent) {
-      sfx("hit");
-      const p = $("bossPanel");
-      p.classList.remove("hit"); void p.offsetWidth; p.classList.add("hit");
-      floatText(`−${fmt(dmg)} HP`, $("bossBtn"));
+    updateActorHud();
+    if (!boss.saidLow && state.bossHp > 0 && state.bossHp / fightMax() < 0.3) {
+      boss.saidLow = true;
+      bossSay(pick(bossInfo().lines.low));
     }
     if (state.bossHp <= 0) winBoss();
     requestRender();
   }
+
+  function bossTask(info) {
+    restartClass(actor, "throw");
+    setTimeout(() => actor.classList.remove("throw"), 500);
+    bossSay(pick(info.lines.task || ["Лови задание!"]), 1600);
+    const s = sceneRect();
+    const x = rand(0.38, 0.84) * s.width, y = rand(0.2, 0.52) * s.height;
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "task-target";
+    el.setAttribute("aria-label", "Поймать задание");
+    el.innerHTML = "<i></i>";
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    scene.appendChild(el);
+    const from = scenePoint($("bossBody"), 0.3);
+    if (!reduceMotion) el.animate([{ transform: `translate(${from.x - x}px, ${from.y - y}px) scale(.4)` }, { transform: "none" }], { duration: 320, easing: "ease-out" });
+    const task = { el, timer: 0 };
+    boss.tasks.push(task);
+    const remove = () => { clearTimeout(task.timer); el.remove(); boss.tasks = boss.tasks.filter(t => t !== task); };
+    el.addEventListener("click", e => {
+      e.stopPropagation();
+      remove();
+      if (!boss.active) return;
+      boss.endsAt += 2000;
+      sceneNum("+2 СЕК", x, y - 22, "good");
+      const dmg = bossDamage() * 2;
+      throwReport(() => hitFx(dmg));
+      damageBoss(dmg);
+      sfx("rush");
+    });
+    task.timer = setTimeout(() => {
+      remove();
+      if (!boss.active) return;
+      boss.endsAt -= 3000;
+      sceneNum("−3 СЕК", x, y - 22, "bad");
+      bossSay(pick(info.lines.miss || ["Не успел!"]), 1500);
+      sfx("fail");
+    }, TASK_LIFETIME);
+  }
+  function bossShield(info) {
+    boss.shieldUntil = performance.now() + SHIELD_TIME;
+    actor.classList.add("shielding");
+    setMood("smug");
+    bossSay(pick(info.lines.shield || ["Перерыв!"]), SHIELD_TIME);
+    sfx("event");
+  }
+  function bossTick(now) {
+    if (!boss.active) return;
+    if (now >= boss.endsAt) { failBoss(); return; }
+    if (actor.classList.contains("shielding") && now >= boss.shieldUntil) { actor.classList.remove("shielding"); updateActorHud(); }
+    const info = bossInfo();
+    if (info.mechs.length && now >= boss.nextMechAt) {
+      const mech = info.mechs[boss.mechTurn++ % info.mechs.length];
+      if (mech === "tasks") bossTask(info); else bossShield(info);
+      boss.nextMechAt = now + rand(5200, 7200);
+    }
+    if (now >= boss.nextTalkAt) {
+      if (now >= boss.bubbleUntil) bossSay(pick(info.lines.idle));
+      boss.nextTalkAt = now + rand(4200, 6500);
+    }
+  }
+  function endFightCommon() {
+    boss.active = false;
+    boss.exiting = true;
+    boss.tasks.forEach(t => { clearTimeout(t.timer); t.el.remove(); });
+    boss.tasks = [];
+    boss.shieldUntil = 0;
+    actor.classList.remove("shielding");
+    scene.classList.remove("boss-mode");
+  }
   function winBoss() {
-    const reward = Math.round(200 * Math.pow(state.bossLevel, 1.3));
-    const name = bossName();
+    const info = bossInfo();
+    const reward = bossReward();
+    endFightCommon();
+    setMood("beaten");
+    bossSay(pick(info.lines.lose), 2300);
     earn(reward);
     addXP(60 + state.bossLevel * 20);
     state.bossWins++;
     state.bossLevel++;
     state.bossHp = bossMaxHp(state.bossLevel);
-    boss.active = false;
     boss.cooldownUntil = performance.now() + 10000;
-    toast(`Проверка пройдена! Премия ${money(reward)}`);
-    log(`${name}: проверка пройдена · +${money(reward)}`, "DONE");
+    crewCheer();
+    const p = scenePoint($("bossBody"), 0);
+    sceneNum(`+${money(reward)}`, p.x, p.y - 24, "good");
+    toast(`${info.fullName}: проверка пройдена! Премия ${money(reward)}`);
+    log(`${info.fullName}: проверка пройдена · +${money(reward)}`, "DONE");
     sfx("win");
+    hideActor(2000);
     checkAchievements();
     save(false);
+    requestRender();
   }
   function failBoss() {
-    boss.active = false;
+    const info = bossInfo();
+    endFightCommon();
+    setMood("smug");
+    bossSay(pick(info.lines.win), 2300);
     boss.cooldownUntil = performance.now() + 20000;
     state.bossHp = bossMaxHp(state.bossLevel);
-    toast("Проверка провалена. Начальник вернётся через 20 секунд");
-    log(`${bossName()}: проверка провалена`, "FAIL");
+    toast(`${info.fullName} недоволен. Следующая попытка через 20 секунд`);
+    log(`${info.fullName}: проверка провалена`, "FAIL");
     sfx("fail");
+    hideActor(2000);
     requestRender();
+  }
+  function cancelFight() {
+    if (boss.active || boss.exiting) endFightCommon();
+    boss = newBossRun();
+    actor.hidden = true;
+    actor.classList.remove("walking", "leaving", "shielding");
+    $("bossBubble").hidden = true;
   }
 
   /* ---- Shift ---- */
@@ -592,9 +1134,11 @@
     earn(bonus);
     state.bestShift = Math.max(state.bestShift, Math.floor(state.shiftParcels));
     state.shiftsDone++;
+    state.safeShifts++;
     state.shiftSeconds = 0;
     state.shiftParcels = 0;
     state.shiftEarned = 0;
+    renderSceneInfo();
     log(`Смена ${pad(report.no)} закрыта · премия ${money(bonus)}`, "DONE");
     log(`Смена ${pad(report.no + 1)} началась`);
     sfx("win");
@@ -743,7 +1287,7 @@
     const top = document.querySelector(".top-status");
     if (boss.active) {
       chip.hidden = false; chip.className = "scene-chip boss";
-      chip.textContent = `ПРОВЕРКА · ${Math.max(0, Math.ceil((boss.endsAt - performance.now()) / 1000))} СЕК`;
+      chip.textContent = `${bossInfo().fullName.toUpperCase()} · ${Math.max(0, Math.ceil((boss.endsAt - performance.now()) / 1000))} СЕК`;
     } else if (e && e.paused) {
       chip.hidden = false; chip.className = "scene-chip bad"; chip.textContent = "КОНВЕЙЕР ОСТАНОВЛЕН";
     } else if (e) {
@@ -758,33 +1302,62 @@
     $("liveDot").classList.toggle("warn", stopped);
   }
 
+  let portraitKey = null, readyKey = null;
+  function renderRoster() {
+    const cycle = Math.floor((state.bossLevel - 1) / BOSSES.length);
+    $("bossRoster").innerHTML = BOSSES.map((b, i) => {
+      const lvl = cycle * BOSSES.length + i + 1;
+      const st = lvl < state.bossLevel ? "beaten" : lvl === state.bossLevel ? "current" : "upcoming";
+      const label = st === "beaten" ? "ПРОЙДЕН" : st === "current" ? "НА ОЧЕРЕДИ" : "ДАЛЕЕ";
+      return `<div class="${st}"><span class="face">${bossSVG(b.id, true)}</span><div><b>${b.name}${ROMAN[cycle] ?? ""}</b><small>${label}</small></div></div>`;
+    }).join("");
+  }
   function renderBoss() {
     const now = performance.now();
-    const maxHp = bossMaxHp(state.bossLevel);
-    $("bossName").textContent = bossName();
-    $("bossHp").textContent = `${fmt(state.bossHp)} / ${fmt(maxHp)} HP`;
-    $("bossBar").style.width = `${clamp(state.bossHp / maxHp * 100, 0, 100)}%`;
-    const btn = $("bossBtn"), hint = $("bossHint"), panel = $("bossPanel");
+    const info = bossInfo();
+    const maxHp = boss.active || boss.exiting ? fightMax() : bossMaxHp();
+    const hpNow = boss.active ? state.bossHp : maxHp;
+    const key = `${info.id}:${state.bossLevel}`;
+    if (portraitKey !== key) {
+      $("bossPortrait").innerHTML = bossSVG(info.id, true);
+      $("bossName").textContent = info.fullName;
+      $("bossTitle").textContent = info.title;
+      $("bossTrait").textContent = info.trait;
+      $("bossLevelTag").textContent = `ПРОВЕРКА ${state.bossLevel}`;
+      renderRoster();
+      portraitKey = key;
+    }
+    $("bossHp").textContent = `${fmt(hpNow)} / ${fmt(maxHp)}`;
+    $("bossBar").style.width = `${clamp(hpNow / maxHp * 100, 0, 100)}%`;
+    const btn = $("bossBtn"), hint = $("bossHint"), panel = $("bossPanel"), ready = $("bossReady");
     panel.classList.toggle("fighting", boss.active);
     $("bossTimeWrap").hidden = !boss.active;
+    const canStart = !boss.active && !boss.exiting && now >= boss.cooldownUntil;
     if (boss.active) {
       const left = Math.max(0, (boss.endsAt - now) / 1000);
-      $("bossTimeBar").style.width = `${left / BOSS_TIME * 100}%`;
+      $("bossTimeBar").style.width = `${clamp(left / BOSS_TIME * 100, 0, 100)}%`;
       btn.disabled = false;
       btn.textContent = `ОТЧИТАТЬСЯ · −${fmt(bossDamage())} HP`;
       const passive = autoPaused() ? 0 : D.auto * eventMult() * BOSS_PASSIVE;
-      hint.textContent = `Осталось ${Math.ceil(left)} сек.` + (passive > 0 ? ` Автоматика снимает ${fmtRate(passive)} HP/сек.` : " Жми быстрее!");
-    } else if (now < boss.cooldownUntil) {
+      hint.textContent = `Осталось ${Math.ceil(left)} сек. Бей большой кнопкой, Пробелом или кликом по начальнику.` + (passive >= 1 ? ` Бригада снимает ${fmtRate(passive)} HP/сек.` : "");
+    } else if (boss.exiting) {
+      btn.disabled = true;
+      btn.textContent = "ПРОВЕРКА ЗАКОНЧЕНА";
+    } else if (!canStart) {
       btn.disabled = true;
       btn.textContent = `СЛЕДУЮЩАЯ ПРОВЕРКА ЧЕРЕЗ ${Math.ceil((boss.cooldownUntil - now) / 1000)} СЕК`;
-      hint.textContent = "Начальник пьёт кофе и готовит новые вопросы.";
+      hint.textContent = "Начальство совещается в курилке.";
     } else {
       btn.disabled = false;
-      btn.textContent = `НАЧАТЬ ПРОВЕРКУ · ${BOSS_TIME} СЕК`;
-      hint.textContent = `Победа: ${money(Math.round(200 * Math.pow(state.bossLevel, 1.3)))} и опыт. Автоматика тоже помогает.`;
+      btn.textContent = `ВЫЗВАТЬ ${info.name.toUpperCase()} · ${BOSS_TIME} СЕК`;
+      hint.textContent = `Победа: ${money(bossReward())} и опыт. Премия растёт вместе с твоим складом.`;
+    }
+    ready.hidden = !canStart;
+    if (canStart && readyKey !== key) {
+      ready.innerHTML = `<span class="mini-face">${bossSVG(info.id, true)}</span>${escapeHtml(info.fullName.toUpperCase())} ЖДЁТ ОТЧЁТ →`;
+      readyKey = key;
     }
   }
-
   function render() {
     renderQueued = false;
     const mult = eventMult();
@@ -813,7 +1386,11 @@
     $("shiftBonus").textContent = money(state.shiftEarned * SHIFT_BONUS);
     $("bestShift").textContent = fmt(Math.max(state.bestShift, state.shiftParcels));
 
-    $("clickReward").textContent = `+${money(clickReward())}`;
+    const wb = $("workBtn");
+    wb.classList.toggle("attack", boss.active);
+    $("workLabel").textContent = boss.active ? "ОТЧИТАТЬСЯ НАЧАЛЬНИКУ" : "СКАНИРОВАТЬ ПОСЫЛКУ";
+    $("clickReward").textContent = boss.active ? `−${fmt(bossDamage())} HP` : `+${money(clickReward())}`;
+    $("gateScreen").textContent = `+${fmt(currentParcel.pay * D.clickPower * eventMult())} zł`;
     $("record").textContent = fmt(Math.max(state.record, state.parcels));
     $("totalEarned").textContent = money(state.totalEarned);
     $("upgradeCount").textContent = fmt(state.upgrades.reduce((a, b) => a + b, 0));
@@ -852,6 +1429,7 @@
     $("comboCount").textContent = active ? `${combo} подряд` : "0";
   }
 
+
   /* ======================================================================
    * Save / load / migration
    * ==================================================================== */
@@ -860,7 +1438,7 @@
     if (!saved || typeof saved !== "object") return s;
     const num = (v, d = 0) => (typeof v === "number" && isFinite(v) && v >= 0) ? v : d;
     ["money", "parcels", "xp", "totalEarned", "record", "bossWins", "shiftsDone", "shiftParcels", "shiftEarned",
-      "bestShift", "clicks", "bestCombo", "rushCaught", "playSeconds", "eventSeconds", "repairLeft"]
+      "bestShift", "clicks", "bestCombo", "rushCaught", "playSeconds", "eventSeconds", "repairLeft", "palletsShipped", "safeShifts"]
       .forEach(k => { s[k] = num(saved[k], s[k]); });
     s.level = Math.max(1, Math.floor(num(saved.level, 1)));
     s.bossLevel = Math.max(1, Math.floor(num(saved.bossLevel, 1)));
@@ -924,15 +1502,17 @@
   }
 
   function applyState(next) {
+    cancelFight();
     state = next;
-    boss = { active: false, endsAt: 0, cooldownUntil: 0 };
     combo = 0;
     recompute();
     setBeltPaused(autoPaused());
-    crewCount = -1;
-    renderCrew();
+    clearPallet();
+    initCrew();
+    syncScene(false);
     upgradeRows.forEach(r => { r.lockedShown = null; });
     achRows.forEach(r => { r.done = null; });
+    portraitKey = null; readyKey = null;
     checkAchievements(true);
     requestRender();
   }
@@ -1021,6 +1601,7 @@
     });
   }
 
+
   /* ======================================================================
    * Main loop
    * ==================================================================== */
@@ -1035,13 +1616,20 @@
       state.record = Math.max(state.record, state.parcels);
       earn(produced * eventMult());
       addXP(produced);
-      if (boss.active) hitBoss(produced * eventMult() * BOSS_PASSIVE, true);
+      if (boss.active && performance.now() >= boss.shieldUntil) {
+        const dmg = produced * eventMult() * BOSS_PASSIVE;
+        if (dmg >= 1 && !document.hidden) {
+          const h = scenePoint($("bossBody"), 0.3);
+          sceneNum(`−${fmtRate(dmg)}`, h.x + 26, h.y, "small");
+        }
+        damageBoss(dmg);
+      }
     }
 
     if (state.eventId) {
       state.eventSeconds--;
       if (state.eventSeconds <= 0) endEvent();
-    } else if (--state.nextEventIn <= 0) {
+    } else if (!boss.active && --state.nextEventIn <= 0) {   // во время проверки события ждут
       triggerEvent();
     }
 
@@ -1066,17 +1654,16 @@
     while (acc >= 1000) { step(); acc -= 1000; }
 
     const now = performance.now();
-    if (boss.active) {
-      if (now >= boss.endsAt) failBoss();
-      else renderBoss();
-    } else if (boss.cooldownUntil && now < boss.cooldownUntil + 300) {
-      renderBoss();
-    }
+    bossTick(now);
+    const bubble = $("bossBubble");
+    if (!bubble.hidden && now >= boss.bubbleUntil) bubble.hidden = true;
+    if (boss.active || boss.exiting || now < boss.cooldownUntil + 300) renderBoss();
+
     if (rush.visible) {
       const left = (rush.endsAt - now) / RUSH_LIFETIME;
       $("rushBar").style.width = `${clamp(left * 100, 0, 100)}%`;
       if (left <= 0) hideRush(now);
-    } else if (now >= rush.nextAt && !document.hidden) {
+    } else if (now >= rush.nextAt && !document.hidden && !boss.active && !boss.exiting) {
       showRush(now);
     }
     if (D.auto > 0 && !autoPaused() && now >= nextAutoBoxAt) {
@@ -1114,13 +1701,16 @@
     requestAnimationFrame(() => { scrollQueued = false; updateNavFromScroll(); });
   }, { passive: true });
 
+
   /* ======================================================================
    * Wiring
    * ==================================================================== */
   document.querySelectorAll("[data-icon]").forEach(el => { el.innerHTML = icon(el.dataset.icon); });
 
   $("workBtn").addEventListener("click", scan);
-  $("bossBtn").addEventListener("click", bossButton);
+  $("bossBtn").addEventListener("click", () => boss.active ? attackBoss() : startBoss());
+  $("bossReady").addEventListener("click", startBoss);
+  $("bossBody").addEventListener("click", attackBoss);
   $("repairBtn").addEventListener("click", repair);
   $("rushParcel").addEventListener("click", catchRush);
   $("saveBtn").addEventListener("click", () => save(true));
@@ -1171,7 +1761,8 @@
   buildAchievements();
   checkAchievements(true);
   chooseParcel();
-  renderCrew();
+  initCrew();
+  syncScene(false);
   setBeltPaused(autoPaused());
   scheduleRush(performance.now() - 20000);
   log(`Смена ${pad(state.shiftsDone + 1)} началась. Терминал готов к работе.`);

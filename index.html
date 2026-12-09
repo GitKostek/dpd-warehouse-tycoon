@@ -51,7 +51,7 @@
 
     <section class="hero-strip" id="overview">
       <div>
-        <div class="eyebrow">LOGISTICS MANAGEMENT SIMULATOR <span>BUILD 1.2.0 · GAMEPLAY UPDATE</span></div>
+        <div class="eyebrow">LOGISTICS MANAGEMENT SIMULATOR <span>BUILD 1.3.0 · LIVE WAREHOUSE</span></div>
         <h1>DPD <em>WAREHOUSE</em> <span>TYCOON</span></h1>
         <p>Ночная смена. Сотни посылок. Один очень уставший начальник.</p>
       </div>
@@ -96,24 +96,40 @@
               <div class="dock dock-open"><span>D2</span><i class="dock-light on"></i></div>
               <div class="dock"><span>D3</span><i class="dock-light"></i></div>
             </div>
+            <div class="safety-sign" aria-hidden="true"><small>СМЕН БЕЗ<br>АВАРИЙ</small><b id="safeShifts">0</b></div>
             <div class="scene-lamps" aria-hidden="true"><i></i><i></i><i></i></div>
             <div class="shelf shelf-left" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
             <div class="shelf shelf-right" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="fridge" id="fridge" hidden aria-hidden="true"><small>ENERGY</small><div class="fridge-glass" id="fridgeCans"></div></div>
             <div class="scene-floor" aria-hidden="true"></div>
             <div class="crew" id="crew" aria-hidden="true"></div>
             <div class="conveyor" aria-hidden="true">
               <div class="box-lane" id="boxLane"></div>
-              <div class="belt"></div>
+              <div class="sorter" id="sorter" hidden><div class="sorter-lights" id="sorterLights"></div><span>SORT</span><i class="sorter-arm"></i></div>
+              <div class="belt" id="belt"></div>
               <div class="belt-legs"><i></i><i></i><i></i><i></i><i></i><i></i></div>
             </div>
-            <div class="scanner-gate" aria-hidden="true"><span>SCAN</span><i class="scan-beam" id="scanBeam"></i></div>
-            <div class="scene-chip" id="sceneChip" hidden></div>
+            <div class="scanner-gate" id="gate" aria-hidden="true"><span>SCAN</span><b class="gate-screen" id="gateScreen">+1</b><i class="scan-beam" id="scanBeam"></i><i class="scan-beam beam-2"></i></div>
+            <div class="pallet" id="pallet" aria-hidden="true"><div class="pallet-stack" id="palletStack"></div><i class="pallet-base"></i></div>
+            <div class="robot" id="robot" hidden aria-hidden="true"></div>
+            <div class="forklifts" id="forklifts" aria-hidden="true"></div>
+            <div class="boss-actor" id="bossActor" hidden>
+              <div class="boss-hud"><b id="actorName">Norbid</b><i><span id="actorBar"></span></i></div>
+              <div class="boss-bubble" id="bossBubble" hidden></div>
+              <button type="button" class="boss-body" id="bossBody" aria-label="Отчитаться начальнику"></button>
+              <i class="boss-shield" id="bossShield">КОФЕ-ПАУЗА</i>
+            </div>
+            <div class="scene-fx" id="sceneFx" aria-hidden="true"></div>
+            <div class="scene-chips">
+              <div class="scene-chip" id="sceneChip" hidden></div>
+              <button type="button" class="boss-ready" id="bossReady" hidden></button>
+            </div>
             <button type="button" class="rush-parcel" id="rushParcel" hidden aria-label="Поймать срочную посылку">
               <span class="rush-box"></span><b>СРОЧНО!</b><i class="rush-timer"><span id="rushBar"></span></i>
             </button>
             <div class="scene-label label-left">INBOUND<br><b>ЗОНА ПРИЁМА</b></div>
             <div class="scene-label label-right">OUTBOUND<br><b>ОТГРУЗКА</b></div>
-            <div class="scene-code">LINE 04 · BAY 12 · PL-BB</div>
+            <div class="scene-code" id="sceneCode">LINE 04 · PL-BB · ПАЛЛЕТ: 0</div>
           </div>
 
           <div class="work-controls">
@@ -123,7 +139,7 @@
             </div>
             <div class="combo" id="combo" aria-live="off"><small>КОМБО</small><b id="comboMult">×1.00</b><span id="comboCount">0</span></div>
             <div class="work-wrap">
-              <button type="button" class="work-btn" id="workBtn"><span>СКАНИРОВАТЬ ПОСЫЛКУ</span><b id="clickReward">+1 zł</b></button>
+              <button type="button" class="work-btn" id="workBtn"><span id="workLabel">СКАНИРОВАТЬ ПОСЫЛКУ</span><b id="clickReward">+1 zł</b></button>
               <small class="key-hint">Можно жать <kbd>Пробел</kbd></small>
             </div>
           </div>
@@ -177,13 +193,17 @@
         </article>
 
         <article class="panel boss-panel" id="bossPanel">
-          <div class="panel-heading"><div><div class="eyebrow">ПРОВЕРКА ПРОИЗВОДИТЕЛЬНОСТИ</div><h2>Начальник смены</h2></div><span class="boss-face" data-icon="idcard"></span></div>
-          <p class="boss-copy" id="bossCopy">Он считает, что ты работаешь недостаточно быстро. У тебя будет 30 секунд, чтобы доказать обратное.</p>
-          <div class="boss-name"><b id="bossName">Проверяющий №1</b><span id="bossHp">100 / 100 HP</span></div>
+          <div class="panel-heading"><div><div class="eyebrow">ПРОВЕРКА ПРОИЗВОДИТЕЛЬНОСТИ</div><h2>Начальство</h2></div><span class="tiny-status neutral" id="bossLevelTag">ПРОВЕРКА 1</span></div>
+          <div class="boss-card">
+            <div class="boss-portrait" id="bossPortrait"></div>
+            <div class="boss-info"><b id="bossName">Norbid</b><small id="bossTitle">Начальник смены</small><p id="bossTrait"></p></div>
+          </div>
+          <div class="boss-name"><span>Терпение начальника</span><span id="bossHp">100 / 100 HP</span></div>
           <div class="boss-bar"><span id="bossBar"></span></div>
           <div class="boss-time" id="bossTimeWrap" hidden><span id="bossTimeBar"></span></div>
           <button type="button" class="secondary-btn" id="bossBtn">НАЧАТЬ ПРОВЕРКУ</button>
-          <small class="muted" id="bossHint">Победа приносит премию и опыт. Автоматика тоже помогает.</small>
+          <small class="muted" id="bossHint"></small>
+          <div class="boss-roster" id="bossRoster"></div>
         </article>
 
         <article class="panel achievement-panel" id="goals">

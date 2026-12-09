@@ -36,6 +36,22 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and `assets/favicon.svg` in the repository with the new versions and commit.
 
+## Live warehouse update 1.3
+
+The warehouse now reacts to everything you buy:
+- **Every upgrade is visible on the scene:** a display on the scanner gate (and a hazard-striped frame at level 5), a faster belt, an ENERGY fridge, a SORT machine with diverter arm, forklifts driving pallets (a second one at level 8), a double-beam ring scanner, a foreman with a clipboard, and a palletizing robot. Buying an upgrade highlights it on the scene.
+- **Workers actually work:** hired workers (up to 6 on screen) walk to the belt, pick up boxes, carry them to the shelves or outbound, and grab an energy drink if the fridge is there. Energy drinks make them walk faster. During a breakdown they run to fix the belt, and they cheer when you beat a boss.
+- **Boxes reach the outbound pallet**, which ships every 9 boxes ("ПАЛЛЕТ" counter, new achievement).
+- **"Shifts without accidents"** sign that resets when the conveyor breaks.
+
+New boss fight:
+- Three bosses with their own look and lines: **Norbid** (shift manager), **Kacper** (regional manager), **Marcin** (logistics director). After all three they come back for a rematch (Norbid II, Kacper II…).
+- The boss walks onto the line with an HP bar and speech bubbles. You throw reports at him with the big button, Space, or by clicking him. His face changes as he loses.
+- **Kacper** throws urgent tasks: click them for +2 s and double damage, miss one and lose 3 s.
+- **Marcin** takes coffee breaks: reports don't count while he drinks.
+- Boss HP and reward scale with your warehouse, so fights stay ~15–30 seconds at every stage.
+- Bosses panel with portrait, traits and a roster of who is beaten.
+
 ## Gameplay update 1.2
 
 Gameplay:
