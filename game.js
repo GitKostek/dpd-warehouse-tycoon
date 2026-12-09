@@ -614,18 +614,22 @@
 
   /* ---- Roll cages: the crew sorts parcels by destination ---- */
   const CAGES = [
-    { city: "KRAKÓW", color: "#e52b3c", x: 26 },
-    { city: "KATOWICE", color: "#4f8fd6", x: 52.5 },
-    { city: "WROCŁAW", color: "#3fa36b", x: 71 }
+    { city: "KRAKÓW", color: "#e52b3c", x: 26, xm: 24 },
+    { city: "KATOWICE", color: "#4f8fd6", x: 52.5, xm: 47 },
+    { city: "WROCŁAW", color: "#3fa36b", x: 71, xm: 64 }
   ];
   const CAGE_SIZE = 9;
+  // На телефоне клетки стоят левее, чтобы не закрывать холодильник с энергетиками.
+  const narrow = window.matchMedia ? matchMedia("(max-width: 600px)") : { matches: false };
+  const cageX = c => (narrow.matches ? c.xm : c.x);
   function initCages() {
     const box = $("cages");
     box.innerHTML = "";
     CAGES.forEach(c => {
       const el = document.createElement("div");
       el.className = "cage";
-      el.style.left = `${c.x}%`;
+      el.style.setProperty("--x", `${c.x}%`);
+      el.style.setProperty("--xm", `${c.xm}%`);
       el.style.setProperty("--c", c.color);
       el.innerHTML = `<b>${c.city}</b>`;
       box.appendChild(el);
@@ -738,7 +742,7 @@
     if (boss.active) return botWait(bot, 600, think);   // проверка: все замерли
     if (el.classList.contains("carrying")) {
       const cage = bot.dest || CAGES[0];
-      return botGo(bot, cage.x + rand(-2.5, 2.5), () => botBend(bot, () => {
+      return botGo(bot, cageX(cage) + rand(-2.5, 2.5), () => botBend(bot, () => {
         el.classList.remove("carrying");
         putInCage(cage, bot.cargo);
         bot.dest = null;

@@ -833,7 +833,7 @@ body.intro-open { overflow: hidden; }
 
 /* ---------- Roll cages: workers sort parcels by destination (1.5.0) ---------- */
 .cages { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-.cage { position: absolute; bottom: 40.5%; width: 56px; height: 62px; margin-left: -28px; padding: 3px; border: 3px solid #8c989c; border-top-width: 4px; border-radius: 2px;
+.cage { position: absolute; left: var(--x); bottom: 40.5%; width: 56px; height: 62px; margin-left: -28px; padding: 3px; border: 3px solid #8c989c; border-top-width: 4px; border-radius: 2px;
   background: repeating-linear-gradient(90deg, transparent 0 7px, #8c989c44 7px 8px), repeating-linear-gradient(0deg, transparent 0 7px, #8c989c44 7px 8px), #151b1dcc;
   display: flex; flex-wrap: wrap-reverse; align-content: flex-start; gap: 1px; }
 .cage::after { content: ""; position: absolute; left: 4px; bottom: -8px; width: 6px; height: 6px; border-radius: 50%; background: #1d2326; box-shadow: 38px 0 0 #1d2326; }
@@ -846,7 +846,7 @@ body.intro-open { overflow: hidden; }
 @keyframes cageOut { 30% { transform: translateX(4px); } 100% { transform: translateY(-10px) scale(.8); opacity: 0; } }
 @keyframes cageIn { from { transform: translateY(-10px) scale(.8); opacity: 0; } }
 @media (max-width: 600px) {
-  .cage { width: 42px; height: 48px; margin-left: -21px; padding: 2px; }
+  .cage { left: var(--xm); width: 42px; height: 48px; margin-left: -21px; padding: 2px; }
   .cage::after { box-shadow: 26px 0 0 #1d2326; }
   .cage i { width: 11px; height: 9px; }
   .cage b { font-size: 7px; top: -15px; }

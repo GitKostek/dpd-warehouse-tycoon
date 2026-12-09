@@ -36,6 +36,10 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
+## Patch 1.6.2
+
+- On phones the roll cages stand a bit further left, so the ENERGY fridge is no longer hidden behind the WROCŁAW cage.
+
 ## Patch 1.6.1
 
 - The shift boss is called **Norbid** again (everywhere, both languages).
