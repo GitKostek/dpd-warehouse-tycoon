@@ -1,4 +1,4 @@
-/* DPD Warehouse Tycoon — game logic (build 1.3.0)
+/* DPD Warehouse Tycoon — game logic (build 1.4.0)
  * Fan-made, unofficial. Single static file, no dependencies.
  * Save key is unchanged since 1.0, old saves are migrated automatically.
  */
@@ -10,7 +10,7 @@
    * ==================================================================== */
   const $ = id => document.getElementById(id);
   const SAVE_KEY = "dpd-warehouse-tycoon-v1";
-  const SAVE_VERSION = 3;
+  const SAVE_VERSION = 4;
   const CODE_PREFIX = "DPDWT2:";
   const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
   const SHIFT_START = 22 * 60;    // смена начинается в 22:00
@@ -205,23 +205,23 @@
       id: "norbid", name: "Norbid", title: "Начальник смены", mech: null,
       trait: "Давит темпом и придирается. Просто отчитывайся быстрее, чем он успевает ворчать.",
       lines: {
-        intro: ["Szybciej! Это что за темп?", "Так. Посмотрим на твои цифры."],
-        idle: ["Я в твои годы по 200 посылок в час делал.", "Gdzie są paczki?", "Сканер не греется? Значит, мало работаешь.", "Быстрее, быстрее!", "Кто так сканирует?"],
+        intro: ["Szybciej, {name}! Это что за темп?", "Так, {name}. Посмотрим на твои цифры."],
+        idle: ["Я в твои годы по 200 посылок в час делал.", "Gdzie są paczki, {name}?", "Сканер не греется? Значит, мало работаешь.", "Быстрее, быстрее!", "Кто так сканирует?"],
         low: ["Hmm… ну допустим.", "Ладно, ладно. Вижу."],
-        lose: ["No dobra. Премию заслужил.", "Хм. Неплохо для ночной смены."],
-        win: ["Premii nie będzie!", "Завтра поговорим."]
+        lose: ["No dobra, {name}. Премия твоя.", "Хм. Неплохо для ночной смены."],
+        win: ["Premii nie będzie, {name}!", "Завтра поговорим, {name}."]
       }
     },
     {
       id: "kacper", name: "Kacper", title: "Региональный менеджер", mech: "tasks",
       trait: "Кидает срочные задания. Лови их кликом: +2 сек и двойной урон. Пропустишь — минус 3 секунды.",
       lines: {
-        intro: ["Держи пачку заданий!", "У меня для тебя кое-что срочное."],
+        intro: ["{name}, держи пачку заданий!", "У меня для тебя кое-что срочное, {name}."],
         idle: ["Отчёт к утру!", "Kto to zostawił?!", "Это тоже срочно. И это.", "Почему таблица пустая?"],
         low: ["Кто тебя учил так быстро?", "Ok, ok, не торопись так."],
-        lose: ["Ok… zaliczone.", "Ладно, справился. Пока что."],
+        lose: ["Ok, {name}… zaliczone.", "Ладно, справились. Пока что."],
         win: ["Задания сами себя не закроют!", "Jutro to samo."],
-        task: ["Лови задание!", "Срочно!", "Ещё одно!"],
+        task: ["Лови задание!", "{name}, срочно!", "Ещё одно!"],
         miss: ["Не успел!", "Минус время!"]
       }
     },
@@ -229,10 +229,10 @@
       id: "marcin", name: "Marcin", title: "Директор логистики", mech: "shield",
       trait: "Уходит на кофе-паузу: пока пьёт кофе, отчёты не засчитываются. Жди и бей после.",
       lines: {
-        intro: ["Сначала кофе. Потом цифры.", "Excel не врёт. Покажи результат."],
+        intro: ["{name}, сначала кофе. Потом цифры.", "Excel не врёт, {name}. Покажи результат."],
         idle: ["Excel не врёт!", "Я слежу за KPI.", "Где сводная таблица?", "Хм…"],
         low: ["Кофе уже не помогает…", "Неожиданно эффективно."],
-        lose: ["Dobra robota. Серьёзно.", "Записываю в KPI: отлично."],
+        lose: ["Dobra robota, {name}. Серьёзно.", "Записываю в KPI: отлично."],
         win: ["Jutro to samo.", "KPI не выполнен."],
         shield: ["Перерыв на кофе!", "Минутку, я пью кофе.", "Не мешай, у меня перерыв."]
       }
@@ -291,7 +291,8 @@
     eventId: null, eventSeconds: 0, repairLeft: 0, nextEventIn: 40,
     shiftSeconds: 0, shiftsDone: 0, shiftParcels: 0, shiftEarned: 0, bestShift: 0,
     clicks: 0, bestCombo: 0, rushCaught: 0, playSeconds: 0, palletsShipped: 0, safeShifts: 0,
-    ach: [], sound: false, buyMode: "1", lastSaved: Date.now()
+    ach: [], sound: false, buyMode: "1", lastSaved: Date.now(),
+    playerName: "", introDone: false
   });
 
   let state = fresh();
@@ -332,6 +333,8 @@
     const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60);
     return h > 0 ? `${h} ч ${m} мин` : m > 0 ? `${m} мин` : `${sec} сек`;
   }
+  const nm = () => state.playerName || "Стажёр";
+  const fillName = text => String(text).replace(/\{name\}/g, nm());
   const restartClass = (el, cls) => { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 
   const currentEvent = () => (state.eventId && state.eventSeconds > 0) ? EVENTS.find(e => e.id === state.eventId) || null : null;
@@ -899,7 +902,7 @@
 
   function bossSay(text, ms = 2600) {
     const b = $("bossBubble");
-    b.textContent = text;
+    b.textContent = fillName(text);
     b.hidden = false;
     restartClass(b, "pop");
     boss.bubbleUntil = performance.now() + ms;
@@ -1145,7 +1148,7 @@
     checkAchievements();
     save(false);
     openModal({
-      icon: "moon", eyebrow: `ОТЧЁТ · SHIFT ${pad(report.no)}`, title: "Смена закрыта",
+      icon: "moon", eyebrow: `ОТЧЁТ · SHIFT ${pad(report.no)}`, title: `Смена закрыта, ${nm()}`,
       html: `<p>06:00, ворота закрываются. Вот как прошла ночь:</p>
         <div class="report">
           <div><small>ПОСЫЛОК</small><b>${fmt(report.parcels)}</b></div>
@@ -1368,7 +1371,10 @@
     $("parcels").textContent = fmt(state.parcels);
     $("level").textContent = pad(state.level);
     $("rank").textContent = rank();
-    $("avatar").title = rank();
+    $("avatar").title = `${nm()} · ${rank()}`;
+    $("whoName").textContent = nm();
+    $("whoRank").textContent = rank();
+    $("navName").textContent = `Ночная смена · ${nm()}`;
     $("workers").textContent = fmt(D.workers);
     $("autoRate").textContent = fmtRate(D.auto);
     const need = state.level * 100;
@@ -1458,6 +1464,9 @@
     s.buyMode = ["1", "10", "max"].includes(saved.buyMode) ? saved.buyMode : "1";
     s.lastSaved = num(saved.lastSaved, Date.now());
     s.record = Math.max(s.record, s.parcels);
+    s.playerName = typeof saved.playerName === "string" ? saved.playerName.replace(/\s+/g, " ").trim().slice(0, 20) : "";
+    // У тех, кто уже играл до 1.4, вступление не показываем принудительно (его можно открыть в настройках).
+    s.introDone = saved.introDone === true || (saved.introDone === undefined && (s.parcels > 0 || s.totalEarned > 0));
     return s;
   }
 
@@ -1545,6 +1554,8 @@
     openModal({
       icon: "sliders", eyebrow: "НАСТРОЙКИ", title: "Сохранения", noAutofocus: true,
       html: `<p>Прогресс хранится в этом браузере. Чтобы перенести его на телефон или другой компьютер, скопируй код и вставь его там.</p>
+        <h4>ИМЯ СОТРУДНИКА</h4>
+        <div class="row"><input id="nameInput" class="name-input" maxlength="20" spellcheck="false" value="${escapeHtml(state.playerName)}" placeholder="Твоё имя"><button type="button" class="btn" id="nameSave">СОХРАНИТЬ</button><button type="button" class="btn" id="introReplay">ПОСМОТРЕТЬ ВСТУПЛЕНИЕ</button></div>
         <h4>ТВОЙ КОД СОХРАНЕНИЯ</h4>
         <textarea id="exportCode" readonly spellcheck="false"></textarea>
         <div class="row"><button type="button" class="btn" id="copyCode">СКОПИРОВАТЬ КОД</button></div>
@@ -1575,6 +1586,17 @@
           }
         });
         body.querySelector("#resetFromSettings").addEventListener("click", () => { modal.close(); confirmReset(); });
+        const saveName = () => {
+          const v = body.querySelector("#nameInput").value.replace(/\s+/g, " ").trim().slice(0, 20);
+          if (!v) { toast("Имя не может быть пустым"); return; }
+          state.playerName = v;
+          save(false);
+          requestRender();
+          toast(`Теперь тебя зовут ${v}`);
+        };
+        body.querySelector("#nameSave").addEventListener("click", saveName);
+        body.querySelector("#nameInput").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); saveName(); } });
+        body.querySelector("#introReplay").addEventListener("click", () => { modal.close(); setTimeout(runIntro, 150); });
       }
     });
   }
@@ -1596,6 +1618,7 @@
           chooseParcel();
           save(false);
           toast("Прогресс сброшен");
+          setTimeout(runIntro, 250);
         } }
       ]
     });
@@ -1642,7 +1665,9 @@
 
   let lastWall = Date.now();
   let acc = 0;
+  let introActive = false;
   function loop() {
+    if (introActive) { lastWall = Date.now(); acc = 0; return; }
     const wall = Date.now();
     acc += clamp(wall - lastWall, 0, 24 * 3600 * 1000);
     lastWall = wall;
@@ -1729,7 +1754,7 @@
   }));
 
   document.addEventListener("keydown", e => {
-    if (e.repeat || modal.open || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (introActive || e.repeat || modal.open || e.ctrlKey || e.metaKey || e.altKey) return;
     const tag = (e.target && e.target.tagName || "").toLowerCase();
     if (["input", "textarea", "select", "button", "a"].includes(tag)) return;
     if (e.code === "Space" || e.code === "Enter") {
@@ -1771,7 +1796,33 @@
   updateNavFromScroll();
   setInterval(loop, 250);
 
-  if (offline) {
+  function runIntro() {
+    if (introActive) return;
+    if (!window.DPDIntro) { state.introDone = true; save(false); return; }
+    introActive = true;
+    cancelFight();
+    window.DPDIntro.play({
+      name: state.playerName,
+      addressee: state.playerName,
+      sound: state.introDone ? state.sound : true,
+      shiftNo: state.shiftsDone + 1
+    }).then(({ name, sound }) => {
+      const first = !state.introDone;
+      state.playerName = name;
+      state.introDone = true;
+      state.sound = sound;
+      introActive = false;
+      lastWall = Date.now();
+      scheduleRush(performance.now());
+      if (first) log(`Новый сотрудник: ${name}. Добро пожаловать на ночную смену!`, "DONE");
+      toast(`Добро пожаловать на смену, ${name}!`);
+      save(false);
+      requestRender();
+    });
+  }
+
+  if (!state.introDone) runIntro();
+  else if (offline) {
     log(`Ночная смена без тебя: +${money(offline.produced)}`, "DONE");
     openModal({
       icon: "clock", eyebrow: "ПОКА ТЕБЯ НЕ БЫЛО", title: "Склад работал без тебя",

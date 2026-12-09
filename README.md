@@ -36,6 +36,16 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
+## First shift update 1.4
+
+- **Intro cutscene** on the first visit and after a progress reset: 21:58, a doorbell rings, you open the door, there is a small parcel on the threshold. Open it — inside is a letter saying you've been hired for the night shift. Type your name, sign, get stamped, and the shift begins.
+- All intro sounds (doorbell, lock, door creak, tape rip, paper, signature, stamp, fanfare) are synthesized with Web Audio — no audio files. Because browsers block sound until the first click, the intro starts with a "Начать" button.
+- Your **name** is used in the game: in the top bar, in the shift report, and the bosses address you by name.
+- Settings: change the name, or replay the intro. Players who already had progress before 1.4 don't get the intro forced on them.
+- "Пропустить" skips straight to the letter.
+
+New file: `intro.js` (loaded before `game.js`).
+
 ## Live warehouse update 1.3
 
 The warehouse now reacts to everything you buy:
@@ -119,6 +129,7 @@ For accounts, cross-device saves and a global leaderboard, connect a backend suc
 dpd-warehouse-tycoon/
 ├── index.html
 ├── styles.css
+├── intro.js
 ├── game.js
 ├── README.md
 └── assets/

@@ -36,6 +36,7 @@
       <button type="button" class="icon-btn" id="soundBtn" aria-label="Звук" aria-pressed="false" title="Звук"></button>
       <button type="button" class="icon-btn" id="saveBtn" aria-label="Сохранить" title="Сохранить" data-icon="save"></button>
       <button type="button" class="icon-btn" id="settingsBtn" aria-label="Настройки и сохранения" title="Настройки" data-icon="sliders"></button>
+      <div class="who"><b id="whoName">Стажёр</b><small id="whoRank">СТАЖЁР</small></div>
       <div class="avatar" id="avatar" title="Стажёр"><img src="assets/avatar.png" alt="" width="36" height="36"></div>
     </div>
   </header>
@@ -48,12 +49,12 @@
       <a class="nav-item" href="#goals"><span data-icon="target"></span> ЦЕЛИ</a>
       <a class="nav-item" href="#performance"><span data-icon="chart"></span> ПОКАЗАТЕЛИ</a>
       <div class="nav-spacer"></div>
-      <div class="nav-shift"><span class="live-dot"></span><b id="shiftNo">SHIFT 01</b><small>Ночная смена</small></div>
+      <div class="nav-shift"><span class="live-dot"></span><b id="shiftNo">SHIFT 01</b><small id="navName">Ночная смена</small></div>
     </nav>
 
     <section class="hero-strip" id="overview">
       <div>
-        <div class="eyebrow">LOGISTICS MANAGEMENT SIMULATOR <span>BUILD 1.3.0 · LIVE WAREHOUSE</span></div>
+        <div class="eyebrow">LOGISTICS MANAGEMENT SIMULATOR <span>BUILD 1.4.0 · FIRST SHIFT</span></div>
         <h1>DPD <em>WAREHOUSE</em> <span>TYCOON</span></h1>
         <p>Ночная смена. Сотни посылок. Один очень уставший начальник.</p>
       </div>
@@ -242,6 +243,7 @@
 
   <div class="float-layer" id="floatLayer" aria-hidden="true"></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="intro.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
