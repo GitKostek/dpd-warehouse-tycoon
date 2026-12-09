@@ -1,4 +1,4 @@
-/* DPD Warehouse Tycoon — game logic (build 1.4.0)
+/* DPD Warehouse Tycoon — game logic (build 1.5.0)
  * Fan-made, unofficial. Single static file, no dependencies.
  * Save key is unchanged since 1.0, old saves are migrated automatically.
  */
@@ -91,7 +91,7 @@
       <circle cx="20" cy="14.5" r="6.3" fill="${skin}"/>
       <circle cx="17.8" cy="15.4" r=".8" fill="#1c1f20"/><circle cx="22.2" cy="15.4" r=".8" fill="#1c1f20"/>
       <path d="M12.6 13a7.4 7.4 0 0 1 14.8 0z" fill="${helmet}"/><rect x="11" y="12" width="18" height="2.4" rx="1.2" fill="${helmet}"/>
-      <g class="w-box"><rect x="9" y="27" width="22" height="15" rx="1" fill="#b5793f" stroke="#7c4f27" stroke-width=".8"/><rect x="18" y="27" width="4" height="15" fill="#d6a467"/><rect x="24" y="36" width="5" height="3.5" fill="#eef0ea"/></g>
+      <g class="w-box"><rect x="9" y="27" width="22" height="15" rx="1" fill="#b5793f" stroke="#7c4f27" stroke-width=".8"/><rect x="18" y="27" width="4" height="15" fill="#d6a467"/><rect x="24" y="36" width="5" height="3.5" fill="#eef0ea"/><rect x="10" y="27.5" width="7" height="4" style="fill: var(--tag, #eef0ea)"/></g>
     </svg>`;
   }
 
@@ -262,6 +262,7 @@
     { id: "boss3", name: "Вся верхушка", desc: "Победить Norbid, Kacper и Marcin", icon: "trophy", goal: 3, value: s => s.bossWins },
     { id: "combo", name: "В потоке", desc: "Набрать комбо 50", icon: "flame", goal: 50, value: s => s.bestCombo },
     { id: "rush10", name: "Ловкие руки", desc: "Поймать 10 срочных посылок", icon: "siren", goal: 10, value: s => s.rushCaught },
+    { id: "sort500", name: "Сортировщик года", desc: "Бригада рассортировала 500 посылок", icon: "sorter", goal: 500, value: s => s.sorted },
     { id: "pallet25", name: "Паллетный мастер", desc: "Отгрузить 25 паллет", icon: "pallet", goal: 25, value: s => s.palletsShipped },
     { id: "crew10", name: "Своя бригада", desc: "Нанять 10 сотрудников", icon: "helmet", goal: 10, value: s => s.upgrades[2] || 0 },
     { id: "lvl10", name: "Карьерный рост", desc: "Достичь 10 уровня", icon: "chart", goal: 10, value: s => s.level },
@@ -290,7 +291,7 @@
     bossLevel: 1, bossHp: 100, bossWins: 0,
     eventId: null, eventSeconds: 0, repairLeft: 0, nextEventIn: 40,
     shiftSeconds: 0, shiftsDone: 0, shiftParcels: 0, shiftEarned: 0, bestShift: 0,
-    clicks: 0, bestCombo: 0, rushCaught: 0, playSeconds: 0, palletsShipped: 0, safeShifts: 0,
+    clicks: 0, bestCombo: 0, rushCaught: 0, playSeconds: 0, palletsShipped: 0, safeShifts: 0, sorted: 0,
     ach: [], sound: false, buyMode: "1", lastSaved: Date.now(),
     playerName: "", introDone: false
   });
@@ -568,6 +569,65 @@
     palletShipping = false;
   }
 
+  /* ---- Roll cages: the crew sorts parcels by destination ---- */
+  const CAGES = [
+    { city: "KRAKÓW", color: "#e52b3c", x: 26 },
+    { city: "KATOWICE", color: "#4f8fd6", x: 52.5 },
+    { city: "WROCŁAW", color: "#3fa36b", x: 71 }
+  ];
+  const CAGE_SIZE = 9;
+  function initCages() {
+    const box = $("cages");
+    box.innerHTML = "";
+    CAGES.forEach(c => {
+      const el = document.createElement("div");
+      el.className = "cage";
+      el.style.left = `${c.x}%`;
+      el.style.setProperty("--c", c.color);
+      el.innerHTML = `<b>${c.city}</b>`;
+      box.appendChild(el);
+      c.el = el; c.count = 0; c.busy = false;
+    });
+  }
+  function putInCage(cage, type) {
+    state.sorted++;
+    if (cage.busy) return;
+    const b = document.createElement("i");
+    if (type === "heavy" || type === "lost") b.className = type;
+    cage.el.appendChild(b);
+    if (++cage.count < CAGE_SIZE) return;
+    cage.busy = true;
+    setTimeout(() => {
+      const s = sceneRect(), r = cage.el.getBoundingClientRect();
+      sceneFx("fx-label", `→ ${cage.city}`, r.left - s.left + r.width / 2, Math.max(26, r.top - s.top - 30), 1600);
+      cage.el.classList.add("rolling");
+      setTimeout(() => {
+        cage.el.querySelectorAll("i").forEach(i => i.remove());
+        cage.count = 0;
+        cage.el.classList.remove("rolling");
+        restartClass(cage.el, "returning");
+        cage.busy = false;
+      }, 1500);
+    }, 400);
+  }
+  // Работник снимает с ленты ближайшую коробку — она исчезает с конвейера.
+  function takeFromBelt(bot) {
+    const br = bot.el.getBoundingClientRect();
+    const cx = br.left + br.width / 2;
+    let best = -1, bestD = 60;
+    boxes.forEach((b, i) => {
+      const r = b.el.getBoundingClientRect();
+      const d = Math.abs(r.left + r.width / 2 - cx);
+      if (d < bestD) { bestD = d; best = i; }
+    });
+    if (best < 0) return "standard";
+    const rec = boxes.splice(best, 1)[0];
+    const type = (rec.el.className.match(/box-(\w+)/) || [])[1] || "standard";
+    rec.anim.cancel();
+    rec.el.remove();
+    return type;
+  }
+
   /* ---- Crew: player, foreman, hired workers that actually work ---- */
   const crew = { player: null, foreman: null, bots: [] };
   const HELMETS = ["#e8ecea", "#e9c548", "#4f8fd6", "#e8ecea", "#63c58b", "#f08a2b"];
@@ -634,8 +694,13 @@
     if (bot.repairing) { bot.repairing = false; el.classList.remove("repair"); }
     if (boss.active) return botWait(bot, 600, think);   // проверка: все замерли
     if (el.classList.contains("carrying")) {
-      const target = Math.random() < 0.45 ? rand(17, 21) : rand(79, 83);
-      return botGo(bot, target, () => botBend(bot, () => { el.classList.remove("carrying"); botWait(bot, rand(200, 900), think); }));
+      const cage = bot.dest || CAGES[0];
+      return botGo(bot, cage.x + rand(-2.5, 2.5), () => botBend(bot, () => {
+        el.classList.remove("carrying");
+        putInCage(cage, bot.cargo);
+        bot.dest = null;
+        botWait(bot, rand(200, 800), think);
+      }));
     }
     if (lvlOf("energy") > 0 && Math.random() < 0.1) {
       return botGo(bot, rand(73, 76), () => {
@@ -643,7 +708,13 @@
         botWait(bot, 1500, () => { el.classList.remove("drinking"); think(); });
       });
     }
-    botGo(bot, rand(24, 70), () => botBend(bot, () => { el.classList.add("carrying"); botWait(bot, 120, think); }));
+    botGo(bot, rand(22, 72), () => botBend(bot, () => {
+      bot.cargo = takeFromBelt(bot);
+      bot.dest = pick(CAGES);
+      el.style.setProperty("--tag", bot.dest.color);
+      el.classList.add("carrying");
+      botWait(bot, 120, think);
+    }));
   }
   function crewMembers() { return [crew.player, crew.foreman, ...crew.bots.map(b => b.el)].filter(Boolean); }
   function crewCheer() {
@@ -1403,6 +1474,7 @@
     $("shiftsDone").textContent = fmt(state.shiftsDone);
     $("bossWins").textContent = fmt(state.bossWins);
     $("bestCombo").textContent = fmt(state.bestCombo);
+    $("sortedCount").textContent = fmt(state.sorted);
     $("playTime").textContent = fmtDuration(state.playSeconds);
 
     const sb = $("soundBtn");
@@ -1444,7 +1516,7 @@
     if (!saved || typeof saved !== "object") return s;
     const num = (v, d = 0) => (typeof v === "number" && isFinite(v) && v >= 0) ? v : d;
     ["money", "parcels", "xp", "totalEarned", "record", "bossWins", "shiftsDone", "shiftParcels", "shiftEarned",
-      "bestShift", "clicks", "bestCombo", "rushCaught", "playSeconds", "eventSeconds", "repairLeft", "palletsShipped", "safeShifts"]
+      "bestShift", "clicks", "bestCombo", "rushCaught", "playSeconds", "eventSeconds", "repairLeft", "palletsShipped", "safeShifts", "sorted"]
       .forEach(k => { s[k] = num(saved[k], s[k]); });
     s.level = Math.max(1, Math.floor(num(saved.level, 1)));
     s.bossLevel = Math.max(1, Math.floor(num(saved.bossLevel, 1)));
@@ -1517,6 +1589,7 @@
     recompute();
     setBeltPaused(autoPaused());
     clearPallet();
+    initCages();
     initCrew();
     syncScene(false);
     upgradeRows.forEach(r => { r.lockedShown = null; });
@@ -1786,6 +1859,7 @@
   buildAchievements();
   checkAchievements(true);
   chooseParcel();
+  initCages();
   initCrew();
   syncScene(false);
   setBeltPaused(autoPaused());

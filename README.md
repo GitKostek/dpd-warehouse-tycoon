@@ -36,6 +36,13 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
+## Sorting update 1.5
+
+- Three roll cages on the warehouse floor: **KRAKÓW**, **KATOWICE**, **WROCŁAW**, each with its own colour.
+- Hired workers take a parcel straight off the belt (it disappears from the conveyor), carry it with a destination tag in the cage's colour and put it in the right cage.
+- A full cage (9 parcels) rolls out to the dock and comes back empty.
+- New record "Рассортировано бригадой" and achievement "Сортировщик года" (500 parcels).
+
 ## First shift update 1.4
 
 - **Intro cutscene** on the first visit and after a progress reset: 21:58, a doorbell rings, you open the door, there is a small parcel on the threshold. Open it — inside is a letter saying you've been hired for the night shift. Type your name, sign, get stamped, and the shift begins.
