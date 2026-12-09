@@ -95,52 +95,82 @@
     </svg>`;
   }
 
+  // Внешность начальства. id остаются прежними (совместимость), меняются только вид и имена.
   const BOSS_LOOKS = {
-    norbid: { skin: "#d9a47e", hair: "#4a3426", top: "#3a4248", sleeve: "#3a4248", head: "helmet", face: "mustache" },
-    kacper: { skin: "#e3b48f", hair: "#d8b357", top: "#4d5d6b", sleeve: "#4d5d6b", head: "spiky", face: "glasses", hold: "clipboard" },
-    marcin: { skin: "#c99673", hair: "#2c2420", top: "#e7eaea", sleeve: "#e7eaea", head: "side", face: "beard", hold: "mug" }
+    norbid: { skin: "#f2d3bb", hair: "#7d5f3e", brow: "#3b2a1e", top: "#2f3a40", slim: true, head: "norwid", legs: 32 },
+    kacper: { skin: "#ecc3a2", hair: "#f1dc93", brow: "#b8973f", top: "#4d5d6b", head: "spiky", mouth: "braces", hold: "clipboard", legs: 42 },
+    marcin: { skin: "#d9a47e", hair: "#4a3426", brow: "#2a201b", top: "#3a4248", head: "helmet", face: "mustache", hold: "mug", legs: 32 }
   };
+  const MOUTHS = {
+    basic: `<g fill="none" stroke="#3a2420" stroke-width="1.3" stroke-linecap="round">
+        <path class="m m-angry" d="M21 24q3-2 6 0"/><path class="m m-worried" d="M20.8 23.6q1.6-1.2 3.2 0t3.2 0"/>
+        <path class="m m-smug" d="M21 23q3 2.2 6 0"/></g>
+      <ellipse class="m m-beaten" cx="24" cy="23.8" rx="1.5" ry="1.2" fill="#3a2420"/>`,
+    braces: `<g class="m m-angry"><rect x="20.6" y="22.3" width="6.8" height="2.9" rx="1.1" fill="#fff" stroke="#3a2420" stroke-width=".7"/>
+        <path d="M20.9 23.75h6.2" stroke="#8d9aa0" stroke-width=".55"/><circle cx="22.3" cy="23.75" r=".42" fill="#6f7c82"/><circle cx="24" cy="23.75" r=".42" fill="#6f7c82"/><circle cx="25.7" cy="23.75" r=".42" fill="#6f7c82"/></g>
+      <g class="m m-smug"><path d="M20.4 22.2h7.2q-.5 3.6-3.6 3.6t-3.6-3.6z" fill="#fff" stroke="#3a2420" stroke-width=".7"/>
+        <path d="M20.8 23.2h6.4" stroke="#8d9aa0" stroke-width=".55"/><circle cx="22.3" cy="23.2" r=".42" fill="#6f7c82"/><circle cx="24" cy="23.2" r=".42" fill="#6f7c82"/><circle cx="25.7" cy="23.2" r=".42" fill="#6f7c82"/></g>
+      <path class="m m-worried" d="M20.8 23.6q1.6-1.2 3.2 0t3.2 0" fill="none" stroke="#3a2420" stroke-width="1.3" stroke-linecap="round"/>
+      <ellipse class="m m-beaten" cx="24" cy="23.8" rx="1.5" ry="1.2" fill="#3a2420"/>`,
+    calm: `<g fill="none" stroke="#7a4a3c" stroke-width="1.1" stroke-linecap="round">
+        <path class="m m-angry" d="M22 24.4h4"/><path class="m m-worried" d="M22 24.5q1-.8 2 0t2 0"/><path class="m m-smug" d="M22 24.1q2 1.1 4 0"/></g>
+      <ellipse class="m m-beaten" cx="24" cy="24.4" rx="1.2" ry=".9" fill="#5a3328"/>`
+  };
+  function bossHead(L) {
+    const sweat = '<path class="m m-worried m-beaten" d="M32.6 10.5q1.6 2.6 0 3.4q-1.6-.8 0-3.4z" fill="#8fd0ff"/>';
+    if (L.head === "norwid") {
+      // Узкое вытянутое лицо, выраженная челюсть, тёмно-русые волнистые волосы с пробором посередине,
+      // светлые глаза, тёмные брови, прямой нос, тонкие усы, лёгкая щетина.
+      return `
+      <path d="M15.6 19q-1-9.6 2.6-12.6q3-2.4 5.8-1.6q2.8-.8 5.8 1.6q3.6 3 2.6 12.6q-.4 2.6-1.4 3.8l-.2-8.4q-1.8-5-6.8-5.4q-5 .4-6.8 5.4l-.2 8.4q-1-1.2-1.4-3.8z" fill="${L.hair}"/>
+      <circle cx="16.4" cy="18.4" r="1.7" fill="${L.skin}"/><circle cx="31.6" cy="18.4" r="1.7" fill="${L.skin}"/>
+      <path d="M16.8 14.2q-.2-7.4 7.2-7.6q7.4.2 7.2 7.6l-.4 6.4q-.8 5.2-4.6 7.2l-2.2.6-2.2-.6q-3.8-2-4.6-7.2z" fill="${L.skin}"/>
+      <path d="M18.4 22.6q1 4.2 3.6 5.2l2 .5 2-.5q2.6-1 3.6-5.2q-2.4 3-5.6 3.1q-3.2-.1-5.6-3.1z" fill="${L.hair}" opacity=".28"/>
+      <path d="M24 7q-3.6.3-5.8 3.4q-.9 1.9-.5 4.2q1.4-3 3.4-4q-.6 2 .3 3.3q.8-3.5 2.6-5.6zM24 7q3.6.3 5.8 3.4q.9 1.9.5 4.2q-1.4-3-3.4-4q.6 2-.3 3.3q-.8-3.5-2.6-5.6z" fill="${L.hair}"/>
+      <g class="b-eyes"><circle cx="21" cy="17.8" r="1.25" fill="#8fb7d6"/><circle cx="27" cy="17.8" r="1.25" fill="#8fb7d6"/><circle cx="21" cy="17.8" r=".55" fill="#1c1f20"/><circle cx="27" cy="17.8" r=".55" fill="#1c1f20"/></g>
+      <path class="m m-angry m-smug" d="M18.9 15.4 22.6 15.9M29.1 15.4 25.4 15.9" stroke="${L.brow}" stroke-width="1.25" stroke-linecap="round"/>
+      <path class="m m-worried m-beaten" d="M19 16 22.6 15M29 16 25.4 15" stroke="${L.brow}" stroke-width="1.25" stroke-linecap="round"/>
+      <path d="M24.1 17.6l-.4 3.5h1" fill="none" stroke="#c99a80" stroke-width=".7" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M21.7 22.7q2.3-.8 4.6 0" fill="none" stroke="${L.hair}" stroke-width=".85" stroke-linecap="round"/>
+      ${MOUTHS.calm}${sweat}`;
+    }
+    const hair = {
+      helmet: '<path d="M14.6 13.8a9.4 9.4 0 0 1 18.8 0z" fill="#eceff0"/><rect x="13" y="12.6" width="22" height="2.4" rx="1.2" fill="#cfd6d8"/><rect x="23" y="4.6" width="2" height="8" fill="#e52b3c"/>',
+      spiky: `<path d="M14.8 15.5l1.4-5.5 2.6 3 1.6-5.5 2.6 4 1.6-5.5 2.4 4.5 2-4 1 5 1.6 4.5q-8.8-3.6-17.4-.5z" fill="${L.hair}"/>`
+    }[L.head] || "";
+    const face = L.face === "mustache" ? `<path d="M19.4 21.4q2.3-1.6 4.6-.4q2.3-1.2 4.6.4q-2.3 1.4-4.6.5q-2.3.9-4.6-.5z" fill="${L.hair}"/>` : "";
+    return `
+      <circle cx="15.2" cy="18.5" r="2" fill="${L.skin}"/><circle cx="32.8" cy="18.5" r="2" fill="${L.skin}"/>
+      <circle cx="24" cy="17" r="9" fill="${L.skin}"/>${hair}
+      <circle cx="20.6" cy="18.6" r="1.15" fill="#1c1f20"/><circle cx="27.4" cy="18.6" r="1.15" fill="#1c1f20"/>
+      <path class="m m-angry m-smug" d="M17.6 15.2 22 16.7M30.4 15.2 26 16.7" stroke="${L.brow}" stroke-width="1.6" stroke-linecap="round"/>
+      <path class="m m-worried m-beaten" d="M18 16.6 22 15.2M30 16.6 26 15.2" stroke="${L.brow}" stroke-width="1.6" stroke-linecap="round"/>
+      ${face}${MOUTHS[L.mouth || "basic"]}${sweat}`;
+  }
   function bossSVG(id, portrait = false) {
     const L = BOSS_LOOKS[id] || BOSS_LOOKS.norbid;
-    const brow = L.head === "spiky" ? "#a88838" : "#2a201b";
-    const head = {
-      helmet: '<path d="M14.6 13.8a9.4 9.4 0 0 1 18.8 0z" fill="#eceff0"/><rect x="13" y="12.6" width="22" height="2.4" rx="1.2" fill="#cfd6d8"/><rect x="23" y="4.6" width="2" height="8" fill="#e52b3c"/>',
-      spiky: `<path d="M14.8 15.5l1.4-5.5 2.6 3 1.6-5.5 2.6 4 1.6-5.5 2.4 4.5 2-4 1 5 1.6 4.5q-8.8-3.6-17.4-.5z" fill="${L.hair}"/>`,
-      side: `<path d="M15 16q-.5-9.5 9-9.5q9.5 0 9 9q-3-4-10-4q-5 .5-8 4.5z" fill="${L.hair}"/>`
-    }[L.head];
-    const face = {
-      mustache: `<path d="M19.4 21.4q2.3-1.6 4.6-.4q2.3-1.2 4.6.4q-2.3 1.4-4.6.5q-2.3.9-4.6-.5z" fill="${L.hair}"/>`,
-      glasses: '<g fill="none" stroke="#1f2426" stroke-width="1"><rect x="17.8" y="16.6" width="5.6" height="4" rx="1.2"/><rect x="24.6" y="16.6" width="5.6" height="4" rx="1.2"/><path d="M23.4 18.2h1.2"/></g>',
-      beard: `<path d="M15.4 19.5q.6 9 8.6 9.6q8-.6 8.6-9.6q-1.6 6-8.6 6.2q-7-.2-8.6-6.2z" fill="${L.hair}"/>`
-    }[L.face];
+    const tall = L.legs - 32;                          // Kacper выше остальных
+    const tx = L.slim ? 14 : 12, tw = L.slim ? 20 : 24;  // Norwid худощавый
+    const al = L.slim ? 8 : 6, ar = L.slim ? 34 : 35, aw = L.slim ? 6 : 7;
+    const hl = al + aw / 2, hr = ar + aw / 2;
     const torsoExtra = {
-      norbid: '<path d="M16 28h16l-3 4h-10z" fill="#c62535"/><rect x="27" y="36" width="6" height="4" rx="1" fill="#eef0ea"/><rect x="15" y="44" width="18" height="2" fill="#c62535"/>',
+      norbid: '<path d="M20 28l4 7 4-7" fill="none" stroke="#c62535" stroke-width="1.2"/><rect x="21.4" y="35" width="5.2" height="6.4" rx=".8" fill="#eef0ea"/><rect x="22.2" y="36" width="3.6" height="1.4" fill="#c62535"/>',
       kacper: '<path d="M13 30h8v27h-8zM27 30h8v27h-8z" fill="#ee8a2c"/><rect x="13" y="45" width="8" height="2.4" fill="#e8ecea"/><rect x="27" y="45" width="8" height="2.4" fill="#e8ecea"/>',
-      marcin: '<path d="M20 28l4 4 4-4" fill="none" stroke="#c9d0d2" stroke-width="1.2"/><path d="M22.5 30h3l1 3-1.5 14-1.5 2-1.5-2-1.5-14z" fill="#9b1f2b"/>'
+      marcin: '<path d="M16 28h16l-3 4h-10z" fill="#c62535"/><rect x="27" y="36" width="6" height="4" rx="1" fill="#eef0ea"/><rect x="15" y="44" width="18" height="2" fill="#c62535"/>'
     }[id] || "";
     const hold = {
       clipboard: '<g class="b-hold"><rect x="34" y="47" width="10" height="13" rx="1" fill="#b68a52"/><rect x="35.5" y="49.5" width="7" height="9" fill="#f2f2ee"/><path d="M36.5 52h5M36.5 54.5h5M36.5 57h3" stroke="#9aa2a4" stroke-width=".8"/></g>',
       mug: '<g class="b-hold"><rect x="34.5" y="51" width="7.5" height="8.5" rx="1.2" fill="#f1f1ec"/><path d="M42 53.2h1.6a2 2 0 0 1 0 4H42" fill="none" stroke="#f1f1ec" stroke-width="1.3"/><rect x="34.5" y="53.5" width="7.5" height="2" fill="#9b1f2b"/></g>'
     }[L.hold] || "";
-    const vb = portrait ? "8 3 32 34" : "0 0 48 96";
+    const vb = portrait ? "8 3 32 34" : `0 0 48 ${96 + tall}`;
     return `<svg class="boss-svg" data-mood="angry" viewBox="${vb}" aria-hidden="true"><g class="b-body">
-      <g class="b-leg b-leg-l"><rect x="15" y="56" width="8" height="32" rx="2.5" fill="#2b3236"/><rect x="13" y="86" width="11" height="5" rx="2" fill="#151a1c"/></g>
-      <g class="b-leg b-leg-r"><rect x="25" y="56" width="8" height="32" rx="2.5" fill="#2b3236"/><rect x="24" y="86" width="11" height="5" rx="2" fill="#151a1c"/></g>
-      <g class="b-arm b-arm-l"><rect x="6" y="29" width="7" height="25" rx="3.5" fill="${L.sleeve}"/><circle cx="9.5" cy="55" r="3.2" fill="${L.skin}"/></g>
-      <rect x="12" y="27" width="24" height="31" rx="6" fill="${L.top}"/>${torsoExtra}
-      <g class="b-arm b-arm-r"><rect x="35" y="29" width="7" height="25" rx="3.5" fill="${L.sleeve}"/><circle cx="38.5" cy="55" r="3.2" fill="${L.skin}"/>${hold}</g>
-      <rect x="21" y="23" width="6" height="6" fill="${L.skin}"/>
-      <circle cx="15.2" cy="18.5" r="2" fill="${L.skin}"/><circle cx="32.8" cy="18.5" r="2" fill="${L.skin}"/>
-      <circle cx="24" cy="17" r="9" fill="${L.skin}"/>${head}
-      <circle cx="20.6" cy="18.6" r="1.15" fill="#1c1f20"/><circle cx="27.4" cy="18.6" r="1.15" fill="#1c1f20"/>
-      <path class="m m-angry m-smug" d="M17.6 15.2 22 16.7M30.4 15.2 26 16.7" stroke="${brow}" stroke-width="1.6" stroke-linecap="round"/>
-      <path class="m m-worried m-beaten" d="M18 16.6 22 15.2M30 16.6 26 15.2" stroke="${brow}" stroke-width="1.6" stroke-linecap="round"/>
-      ${face}
-      <g fill="none" stroke="#3a2420" stroke-width="1.3" stroke-linecap="round">
-        <path class="m m-angry" d="M21 24q3-2 6 0"/><path class="m m-worried" d="M20.8 23.6q1.6-1.2 3.2 0t3.2 0"/>
-        <path class="m m-smug" d="M21 23q3 2.2 6 0"/></g>
-      <ellipse class="m m-beaten" cx="24" cy="23.8" rx="1.5" ry="1.2" fill="#3a2420"/>
-      <path class="m m-worried m-beaten" d="M32.6 10.5q1.6 2.6 0 3.4q-1.6-.8 0-3.4z" fill="#8fd0ff"/>
+      <g class="b-leg b-leg-l"><rect x="15" y="56" width="8" height="${L.legs}" rx="2.5" fill="#2b3236"/><rect x="13" y="${54 + L.legs}" width="11" height="5" rx="2" fill="#151a1c"/></g>
+      <g class="b-leg b-leg-r"><rect x="25" y="56" width="8" height="${L.legs}" rx="2.5" fill="#2b3236"/><rect x="24" y="${54 + L.legs}" width="11" height="5" rx="2" fill="#151a1c"/></g>
+      <g class="b-arm b-arm-l"><rect x="${al}" y="29" width="${aw}" height="25" rx="${aw / 2}" fill="${L.top}"/><circle cx="${hl}" cy="55" r="3.1" fill="${L.skin}"/></g>
+      <rect x="${tx}" y="27" width="${tw}" height="31" rx="6" fill="${L.top}"/>${torsoExtra}
+      <g class="b-arm b-arm-r"><rect x="${ar}" y="29" width="${aw}" height="25" rx="${aw / 2}" fill="${L.top}"/><circle cx="${hr}" cy="55" r="3.1" fill="${L.skin}"/>${hold}</g>
+      <rect x="21.2" y="23" width="5.6" height="6" fill="${L.skin}"/>
+      ${bossHead(L)}
     </g></svg>`;
   }
 
@@ -202,7 +232,7 @@
   // Начальство. Реплики: польские словечки + русский, как на настоящем складе.
   const BOSSES = [
     {
-      id: "norbid", name: "Norbid", title: "Начальник смены", mech: null,
+      id: "norbid", name: "Norwid", title: "Начальник смены", mech: null,
       trait: "Давит темпом и придирается. Просто отчитывайся быстрее, чем он успевает ворчать.",
       lines: {
         intro: ["Szybciej, {name}! Это что за темп?", "Так, {name}. Посмотрим на твои цифры."],
@@ -258,8 +288,8 @@
     { id: "p1k", name: "Поток не остановить", desc: "Обработать 1 000 посылок", icon: "express", goal: 1000, value: s => s.parcels },
     { id: "m10k", name: "Маленький бизнес", desc: "Заработать 10 000 zł", icon: "coins", goal: 10000, value: s => s.totalEarned },
     { id: "shift1", name: "Первая смена", desc: "Отработать полную смену", icon: "moon", goal: 1, value: s => s.shiftsDone },
-    { id: "boss1", name: "Norbid доволен", desc: "Пройти проверку Norbid", icon: "idcard", goal: 1, value: s => s.bossWins },
-    { id: "boss3", name: "Вся верхушка", desc: "Победить Norbid, Kacper и Marcin", icon: "trophy", goal: 3, value: s => s.bossWins },
+    { id: "boss1", name: "Norwid доволен", desc: "Пройти проверку Norwid", icon: "idcard", goal: 1, value: s => s.bossWins },
+    { id: "boss3", name: "Вся верхушка", desc: "Победить Norwid, Kacper и Marcin", icon: "trophy", goal: 3, value: s => s.bossWins },
     { id: "combo", name: "В потоке", desc: "Набрать комбо 50", icon: "flame", goal: 50, value: s => s.bestCombo },
     { id: "rush10", name: "Ловкие руки", desc: "Поймать 10 срочных посылок", icon: "siren", goal: 10, value: s => s.rushCaught },
     { id: "sort500", name: "Сортировщик года", desc: "Бригада рассортировала 500 посылок", icon: "sorter", goal: 500, value: s => s.sorted },
@@ -967,7 +997,7 @@
   }
 
   /* ======================================================================
-   * Boss fight: Norbid, Kacper, Marcin
+   * Boss fight: Norwid, Kacper, Marcin
    * ==================================================================== */
   const bossDamage = () => Math.max(1, D.clickPower * 3);
   let actorBossId = null;

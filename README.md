@@ -36,6 +36,12 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
+## Patch 1.5.3
+
+- The shift boss is now called **Norwid** and has a new look: light skin, slim build, narrow face with a defined jaw, dark-blond wavy hair with a middle part, light eyes, thin mustache, light stubble, calm and serious.
+- **Kacper**: no glasses, light blond hair, braces (visible when he is angry or grinning), and taller than the others.
+- **Marcin** now wears the old shift-boss look (white helmet with a red stripe, mustache, dark jacket with a red collar) and still has his coffee mug.
+
 ## Patch 1.5.1
 
 - **Sound on phones fixed.** The intro and the game now share one audio channel, it is unlocked on the first tap, and on iPhone the page switches to "playback" mode so sound works even with the silent switch on. (If you had sound off before 1.4, turn it on with the speaker button in the top bar.)
@@ -67,7 +73,7 @@ The warehouse now reacts to everything you buy:
 - **"Shifts without accidents"** sign that resets when the conveyor breaks.
 
 New boss fight:
-- Three bosses with their own look and lines: **Norbid** (shift manager), **Kacper** (regional manager), **Marcin** (logistics director). After all three they come back for a rematch (Norbid II, Kacper II…).
+- Three bosses with their own look and lines: **Norwid** (shift manager), **Kacper** (regional manager), **Marcin** (logistics director). After all three they come back for a rematch (Norwid II, Kacper II…).
 - The boss walks onto the line with an HP bar and speech bubbles. You throw reports at him with the big button, Space, or by clicking him. His face changes as he loses.
 - **Kacper** throws urgent tasks: click them for +2 s and double damage, miss one and lose 3 s.
 - **Marcin** takes coffee breaks: reports don't count while he drinks.

@@ -153,7 +153,7 @@
         <form class="letter" id="introLetter" autocomplete="off" novalidate>
           <div class="lt-head"><span class="lt-bar"></span><div><b>Centrum sortowania · zmiana nocna</b><small>PL-BB · Line 04 · Bay 12</small></div><span class="lt-date">${today()}</span></div>
           <h2>Тебя приняли на работу в DPD!</h2>
-          <p>Поздравляем! С этой ночи ты — сотрудник ночной смены сортировочного центра. Смена начинается в <b>22:00</b>. Начальник смены Norbid уже ждёт у сканера и, кажется, не в настроении.</p>
+          <p>Поздравляем! С этой ночи ты — сотрудник ночной смены сортировочного центра. Смена начинается в <b>22:00</b>. Начальник смены Norwid уже ждёт у сканера и, кажется, не в настроении.</p>
           <p>Впиши своё имя — так тебя будут звать на складе.</p>
           <label class="lt-field"><span>Имя сотрудника</span><input id="introName" maxlength="20" spellcheck="false" placeholder="Твоё имя" value="${esc(opts.name || "")}"></label>
           <label class="lt-check"><input type="checkbox" id="introSound" ${opts.sound === false ? "" : "checked"}> Звуки склада: сканер, начальство, события</label>
