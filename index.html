@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17191b">
+  <meta name="description" content="DPD Warehouse Tycoon — управляй ночной сменой, сортируй посылки и развивай склад.">
+  <title>DPD Warehouse Tycoon</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="noise"></div>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="DPD Warehouse Tycoon">
+      <span class="brand-mark">DPD</span>
+      <span><b>WAREHOUSE</b><small>TYCOON / NIGHT SHIFT</small></span>
+    </a>
+    <div class="top-status"><span class="live-dot"></span> СКЛАД АКТИВЕН <i></i><span id="clock">00:00</span></div>
+    <div class="top-actions">
+      <button class="icon-btn" id="soundBtn" title="Звук" aria-label="Звук">♫</button>
+      <button class="icon-btn" id="saveBtn" title="Сохранить" aria-label="Сохранить">▣</button>
+      <div class="avatar">K</div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="hero-strip">
+      <div>
+        <div class="eyebrow">LOGISTICS MANAGEMENT SIMULATOR <span>BUILD 1.0.0</span></div>
+        <h1>DPD <em>WAREHOUSE</em> <span>TYCOON</span></h1>
+        <p>Ночная смена. Сотни посылок. Один очень уставший начальник.</p>
+      </div>
+      <div class="hero-stamp"><b>24/7</b><small>ALWAYS<br>ON SHIFT</small></div>
+    </section>
+
+    <section class="stats-grid">
+      <article class="stat-card money-card">
+        <div class="stat-label">БАЛАНС СКЛАДА <span>PLN</span></div>
+        <div class="stat-value" id="money">0 <small>zł</small></div>
+        <div class="stat-foot"><span class="up-arrow">↗</span> <span id="incomeRate">0 zł / сек</span></div>
+      </article>
+      <article class="stat-card">
+        <div class="stat-label">ОБРАБОТАНО</div>
+        <div class="stat-value" id="parcels">0</div>
+        <div class="stat-foot">Посылок за всё время</div>
+      </article>
+      <article class="stat-card">
+        <div class="stat-label">УРОВЕНЬ СКЛАДА</div>
+        <div class="stat-value"><span id="level">01</span><small class="level-tag" id="rank">СТАЖЁР</small></div>
+        <div class="progress"><span id="xpBar"></span></div>
+        <div class="stat-foot" id="xpText">0 / 100 XP</div>
+      </article>
+      <article class="stat-card">
+        <div class="stat-label">СОТРУДНИКИ</div>
+        <div class="stat-value" id="workers">0</div>
+        <div class="stat-foot">Автоматизация: <span id="autoRate">0</span> / сек</div>
+      </article>
+    </section>
+
+    <div class="main-grid">
+      <section class="left-column">
+        <article class="panel shift-panel">
+          <div class="panel-heading">
+            <div><div class="eyebrow">ОСНОВНАЯ ЗОНА / A-01</div><h2>Сортировочная линия</h2></div>
+            <div class="shift-pill"><span class="live-dot"></span> НОЧНАЯ СМЕНА</div>
+          </div>
+          <div class="warehouse-scene">
+            <div class="scene-grid"></div>
+            <div class="belt belt-back"></div>
+            <div class="belt belt-front"></div>
+            <div class="belt-rollers"></div>
+            <div class="shelf shelf-left"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="shelf shelf-right"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="worker">👷</div>
+            <div class="package package-one">📦</div>
+            <div class="package package-two">📦</div>
+            <div class="package package-three">🧰</div>
+            <div class="scene-label label-left">INBOUND<br><b>ЗОНА ПРИЁМА</b></div>
+            <div class="scene-label label-right">OUTBOUND<br><b>ОТГРУЗКА</b></div>
+            <div class="scene-code">LINE 04 · BAY 12 · PL-BB</div>
+          </div>
+          <div class="work-controls">
+            <div class="current-parcel">
+              <div class="parcel-icon" id="parcelIcon">📦</div>
+              <div><small>ТЕКУЩЕЕ ЗАДАНИЕ</small><b id="parcelName">Стандартная посылка</b><span id="parcelInfo">Сканируй и отправляй дальше</span></div>
+            </div>
+            <button class="work-btn" id="workBtn"><span>СКАНИРОВАТЬ ПОСЫЛКУ</span><b id="clickReward">+1 zł</b></button>
+          </div>
+          <div class="shift-footer">
+            <span>ПРОГРЕСС СМЕНЫ</span><div class="shift-track"><span id="shiftBar"></span></div><b id="shiftTime">00:00 / 08:00</b>
+          </div>
+        </article>
+
+        <article class="panel event-panel">
+          <div class="panel-heading">
+            <div><div class="eyebrow">СИСТЕМНЫЕ ОПОВЕЩЕНИЯ</div><h2>Ситуация на складе</h2></div>
+            <span class="tiny-status" id="eventStatus">НОРМА</span>
+          </div>
+          <div class="event-box">
+            <div class="event-icon" id="eventIcon">✓</div>
+            <div><b id="eventTitle">Все линии работают штатно</b><p id="eventDesc">Пока что никто не уронил палету. Наслаждайся моментом.</p></div>
+            <div class="event-count" id="eventTimer">—</div>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-heading">
+            <div><div class="eyebrow">ПРОИЗВОДСТВЕННЫЕ ПОКАЗАТЕЛИ</div><h2>Журнал смены</h2></div>
+            <span class="tiny-status">LIVE DATA</span>
+          </div>
+          <div class="log-list" id="logList"><div class="log-row"><time>00:00</time><span>Смена началась. Терминал готов к работе.</span><b class="log-ok">OK</b></div></div>
+        </article>
+      </section>
+
+      <aside class="right-column">
+        <article class="panel">
+          <div class="panel-heading"><div><div class="eyebrow">РАЗВИТИЕ</div><h2>Модернизация</h2></div><span class="panel-icon">⚙</span></div>
+          <div class="upgrade-list" id="upgradeList"></div>
+        </article>
+        <article class="panel boss-panel">
+          <div class="panel-heading"><div><div class="eyebrow">ПРОВЕРКА ПРОИЗВОДИТЕЛЬНОСТИ</div><h2>Начальник смены</h2></div><span class="boss-face">😠</span></div>
+          <p class="boss-copy">Он считает, что ты работаешь недостаточно быстро. Докажи обратное.</p>
+          <div class="boss-name"><b id="bossName">Проверяющий №1</b><span id="bossHp">100 / 100 HP</span></div>
+          <div class="boss-bar"><span id="bossBar"></span></div>
+          <button class="secondary-btn" id="bossBtn">⚡ ПРОЙТИ ПРОВЕРКУ</button>
+          <small class="muted" id="bossHint">Победа приносит премию и опыт.</small>
+        </article>
+        <article class="panel achievement-panel">
+          <div class="panel-heading"><div><div class="eyebrow">ЦЕЛИ И ДОСТИЖЕНИЯ</div><h2>План на смену</h2></div><span class="panel-icon">◇</span></div>
+          <div id="achievementList" class="achievement-list"></div>
+        </article>
+        <article class="panel leaderboard-panel">
+          <div class="panel-heading"><div><div class="eyebrow">ЛОКАЛЬНЫЙ РЕЙТИНГ</div><h2>Лучший результат</h2></div><span class="panel-icon">♜</span></div>
+          <div class="record-row"><span>Твой рекорд</span><b id="record">0 посылок</b></div>
+          <div class="record-row"><span>Заработано всего</span><b id="totalEarned">0 zł</b></div>
+          <div class="record-row"><span>Улучшения куплены</span><b id="upgradeCount">0</b></div>
+          <p class="muted note">Рейтинг пока хранится только на этом устройстве.</p>
+        </article>
+      </aside>
+    </div>
+
+    <footer><span>DPD WAREHOUSE TYCOON <b>© 2026</b></span><span>FAN-MADE GAME · NOT AN OFFICIAL DPD PRODUCT</span><button id="resetBtn">СБРОСИТЬ ПРОГРЕСС</button></footer>
+  </main>
+  <div class="toast" id="toast"></div>
+  <script src="game.js"></script>
+</body>
+</html>
