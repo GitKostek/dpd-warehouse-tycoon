@@ -1,4 +1,4 @@
-/* DPD Warehouse Tycoon — intro cutscene (build 1.5.1)
+/* DPD Warehouse Tycoon — intro cutscene (build 1.6.0)
  * Звонок в дверь → посылка на коврике → письмо о приёме на работу → имя.
  * Все звуки синтезируются Web Audio, файлов нет.
  * API: window.DPDIntro.play({ name, sound, shiftNo }) → Promise<{ name, sound }>
@@ -118,6 +118,7 @@
   };
 
   /* ---------------- Markup ---------------- */
+  const T = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
   const today = () => new Date().toLocaleDateString("pl-PL", { day: "2-digit", month: "2-digit", year: "numeric" });
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -126,9 +127,11 @@
     root.className = "intro";
     root.setAttribute("role", "dialog");
     root.setAttribute("aria-modal", "true");
-    root.setAttribute("aria-label", "Вступление: приём на работу");
+    root.setAttribute("aria-label", T("intro_aria"));
+    root.dataset.i18nAttr = "aria-label:intro_aria";
     root.innerHTML = `
-      <button type="button" class="intro-skip" id="introSkip">ПРОПУСТИТЬ →</button>
+      <div class="lang-switch" role="group" aria-label="Язык / Język"><button type="button" data-lang="ru">RU</button><button type="button" data-lang="pl">PL</button></div>
+      <button type="button" class="intro-skip" id="introSkip" data-i18n="intro_skip">${T("intro_skip")}</button>
       <div class="intro-stage" id="introStage" data-step="start">
         <div class="hall" aria-hidden="true">
           <div class="hall-wall"></div>
@@ -137,7 +140,7 @@
           <div class="coat"><i class="hook"></i><i class="jacket"></i><i class="cap"></i></div>
           <div class="doorway">
             <div class="stairwell"><i class="rail"></i><i class="steps"></i><i class="cone"></i><i class="bulb"></i></div>
-            <button type="button" class="parcel-small" id="introParcel" tabindex="-1" aria-label="Взять посылку"><i class="ps-tape"></i><i class="ps-label"></i></button>
+            <button type="button" class="parcel-small" id="introParcel" tabindex="-1" aria-label="${T("intro_parcel_aria")}" data-i18n-attr="aria-label:intro_parcel_aria"><i class="ps-tape"></i><i class="ps-label"></i></button>
             <div class="door" id="introDoor"><i class="panel p1"></i><i class="panel p2"></i><i class="peephole"></i><i class="lock"></i><i class="handle"></i></div>
             <i class="door-light"></i>
           </div>
@@ -152,19 +155,19 @@
         </div>
         <form class="letter" id="introLetter" autocomplete="off" novalidate>
           <div class="lt-head"><span class="lt-bar"></span><div><b>Centrum sortowania · zmiana nocna</b><small>PL-BB · Line 04 · Bay 12</small></div><span class="lt-date">${today()}</span></div>
-          <h2>Тебя приняли на работу в DPD!</h2>
-          <p>Поздравляем! С этой ночи ты — сотрудник ночной смены сортировочного центра. Смена начинается в <b>22:00</b>. Начальник смены Norwid уже ждёт у сканера и, кажется, не в настроении.</p>
-          <p>Впиши своё имя — так тебя будут звать на складе.</p>
-          <label class="lt-field"><span>Имя сотрудника</span><input id="introName" maxlength="20" spellcheck="false" placeholder="Твоё имя" value="${esc(opts.name || "")}"></label>
-          <label class="lt-check"><input type="checkbox" id="introSound" ${opts.sound === false ? "" : "checked"}> Звуки склада: сканер, начальство, события</label>
-          <div class="lt-sign"><span>Подпись</span><i class="lt-sig" id="introSig"></i></div>
-          <button type="submit" class="intro-btn primary" id="introSubmit">ПОДПИСАТЬ И ВЫЙТИ НА СМЕНУ</button>
-          <small class="lt-note">Фанатская игра. Это не настоящее предложение о работе.</small>
-          <div class="lt-stamp" aria-hidden="true">ПРИНЯТО<small>ZMIANA NOCNA</small></div>
+          <h2 data-i18n="intro_h">${T("intro_h")}</h2>
+          <p data-i18n-html="intro_p1_html">${T("intro_p1_html")}</p>
+          <p data-i18n="intro_p2">${T("intro_p2")}</p>
+          <label class="lt-field"><span data-i18n="intro_name">${T("intro_name")}</span><input id="introName" maxlength="20" spellcheck="false" placeholder="${T("name_ph")}" data-i18n-attr="placeholder:name_ph" value="${esc(opts.name || "")}"></label>
+          <label class="lt-check"><input type="checkbox" id="introSound" ${opts.sound === false ? "" : "checked"}> <span data-i18n="intro_sound">${T("intro_sound")}</span></label>
+          <div class="lt-sign"><span data-i18n="intro_sign">${T("intro_sign")}</span><i class="lt-sig" id="introSig"></i></div>
+          <button type="submit" class="intro-btn primary" id="introSubmit" data-i18n="intro_submit">${T("intro_submit")}</button>
+          <small class="lt-note" data-i18n="intro_note">${T("intro_note")}</small>
+          <div class="lt-stamp" aria-hidden="true" data-i18n-html="intro_stamp_html">${T("intro_stamp_html")}</div>
         </form>
         <div class="intro-title" aria-live="polite"><small>SHIFT ${String(opts.shiftNo || 1).padStart(2, "0")} · 22:00</small><b id="introWelcome"></b></div>
       </div>
-      <div class="intro-caption" id="introCaption"><p id="introText" aria-live="polite"></p><button type="button" class="intro-btn" id="introBtn">НАЧАТЬ</button></div>`;
+      <div class="intro-caption" id="introCaption"><p id="introText" aria-live="polite"></p><button type="button" class="intro-btn" id="introBtn"></button></div>`;
     document.body.appendChild(root);
     return root;
   }
@@ -186,8 +189,10 @@
       const guard = async p => { await Promise.race([p, skipP]); if (skipped) throw SKIP; };
       const wait = ms => guard(new Promise(r => setTimeout(r, reduce ? Math.min(ms, 150) : ms)));
       const setStep = s => { stage.dataset.step = s; };
-      let typing = 0;
-      function say(str) {
+      let typing = 0, sayKey = null, btnKey = null;
+      function say(key) {
+        sayKey = key;
+        const str = T(key);
         const my = ++typing;
         text.textContent = "";
         if (reduce) { text.textContent = str; return Promise.resolve(); }
@@ -202,8 +207,9 @@
           tick();
         });
       }
-      function button(label, ...alsoClick) {
-        btn.textContent = label;
+      function button(key, ...alsoClick) {
+        btnKey = key;
+        btn.textContent = T(key);
         btn.hidden = false;
         btn.focus({ preventScroll: true });
         return guard(new Promise(res => {
@@ -218,36 +224,36 @@
 
       async function story() {
         btn.hidden = true;
-        await say("21:58. Обычный вечер. Ничего не предвещает…");
-        await button("НАЧАТЬ · СО ЗВУКОМ");
+        await say("s_start");
+        await button("b_start");
         ac();                                      // звук разрешён после клика
         setStep("ring");
         SND.bell();
         await wait(350);
-        await say("Кто-то звонит в дверь.");
+        await say("s_ring");
         const door = q("introDoor");
         let again = setTimeout(() => {
           if (skipped || stage.dataset.step !== "ring") return;
           SND.bell();
           stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake");
-          say("Звонят ещё раз. Настойчиво.");
+          say("s_ring2");
         }, 5500);
-        try { await button("ОТКРЫТЬ ДВЕРЬ", door); } finally { clearTimeout(again); }
+        try { await button("b_open", door); } finally { clearTimeout(again); }
         SND.unlock();
         await wait(380);
         SND.creak();
         setStep("open");
         q("introClock").textContent = "21:59";
         await wait(900);
-        await say("За дверью никого. Только маленькая посылка у порога.");
+        await say("s_open");
         const parcel = q("introParcel");
         parcel.tabIndex = 0;
-        await button("ВЗЯТЬ ПОСЫЛКУ", parcel);
+        await button("b_take", parcel);
         SND.thud();
         setStep("closeup");
         await wait(500);
-        await say("На наклейке — твой адрес. Отправитель: сортировочный центр.");
-        await button("ОТКРЫТЬ ПОСЫЛКУ");
+        await say("s_close");
+        await button("b_unbox");
         caption.classList.add("dim");
         SND.rip();
         setStep("rip");
@@ -265,6 +271,15 @@
         caption.hidden = true;
         q("introSkip").hidden = true;
         setTimeout(() => q("introName").focus({ preventScroll: true }), reduce ? 0 : 450);
+      }
+
+      if (window.I18N) {
+        window.I18N.applyDom(root);
+        window.I18N.onChange(() => {
+          if (!root.isConnected) return;
+          if (sayKey) { typing++; text.textContent = T(sayKey); }
+          if (btnKey) btn.textContent = T(btnKey);
+        });
       }
 
       q("introSkip").addEventListener("click", () => {
@@ -294,7 +309,7 @@
         stage.classList.add("stamped");
         SND.stamp();
         await new Promise(r => setTimeout(r, reduce ? 100 : 1000));
-        q("introWelcome").textContent = `Удачной смены, ${name}!`;
+        q("introWelcome").textContent = T("intro_welcome", { n: name });
         setStep("title");
         SND.fanfare();
         await new Promise(r => setTimeout(r, reduce ? 200 : 1900));

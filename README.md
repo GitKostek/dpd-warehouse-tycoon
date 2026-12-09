@@ -36,6 +36,12 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
+## Languages 1.6.0
+
+- **Polski / Русский.** RU | PL switch in the top bar, in the intro (top-left corner) and in Settings. The choice is remembered on the device; on the first visit the language follows the browser (Polish browser → Polish).
+- Everything is translated: interface, upgrades, events, achievements, the intro letter, and the bosses' lines (in Polish mode Norwid, Kacper and Marcin speak Polish).
+- New file: `i18n.js` (all texts in both languages; loaded first). To fix a translation, edit it there.
+
 ## Patch 1.5.3
 
 - The shift boss is now called **Norwid** and has a new look: light skin, slim build, narrow face with a defined jaw, dark-blond wavy hair with a middle part, light eyes, thin mustache, light stubble, calm and serious.
@@ -147,6 +153,7 @@ For accounts, cross-device saves and a global leaderboard, connect a backend suc
 dpd-warehouse-tycoon/
 ├── index.html
 ├── styles.css
+├── i18n.js
 ├── intro.js
 ├── game.js
 ├── README.md

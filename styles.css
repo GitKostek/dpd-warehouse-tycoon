@@ -871,3 +871,26 @@ body.intro-open { overflow: hidden; }
   .wall-brand b { font-size: 11px; }
   .wb-mark { width: 16px; height: 16px; }
 }
+
+/* ---------- Language switch (1.6.0) ---------- */
+.nav-item em { font-style: normal; }
+.lang-switch { display: flex; border: 1px solid #3b4549; border-radius: 6px; overflow: hidden; flex-shrink: 0; }
+.lang-switch button { border: 0; background: #1a2022; color: var(--muted); font: 800 11px var(--sans); letter-spacing: .8px; padding: 0 9px; height: 36px; }
+.lang-switch button + button { border-left: 1px solid #3b4549; }
+.lang-switch button.active { background: #452127; color: #fff; }
+.lang-switch button:hover:not(.active) { color: #fff; }
+.modal-body .lang-switch.big { display: inline-flex; margin-top: 6px; }
+.modal-body .lang-switch.big button { height: 34px; padding: 0 14px; font-size: 12px; }
+.intro .lang-switch { position: absolute; top: 14px; left: 14px; }
+.intro .lang-switch button { height: 32px; background: #14191bcc; }
+.intro .lang-switch button.active { background: #452127; }
+@media (max-width: 600px) { .lang-switch button { height: 34px; padding: 0 7px; font-size: 10.5px; } }
+@media (max-width: 430px) {
+  .brand > span:last-child { display: none; }
+  .top-actions { gap: 6px; }
+}
+@media (max-width: 600px) {
+  .scene-chips { left: 8px; top: 28px; max-width: 58%; }
+  .boss-ready, .scene-chip { font-size: 9px; letter-spacing: .5px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .boss-ready .mini-face { width: 18px; height: 18px; flex-shrink: 0; }
+}

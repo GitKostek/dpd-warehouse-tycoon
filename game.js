@@ -1,4 +1,4 @@
-/* DPD Warehouse Tycoon — game logic (build 1.5.1)
+/* DPD Warehouse Tycoon — game logic (build 1.6.0)
  * Fan-made, unofficial. Single static file, no dependencies.
  * Save key is unchanged since 1.0, old saves are migrated automatically.
  */
@@ -9,6 +9,7 @@
    * Constants
    * ==================================================================== */
   const $ = id => document.getElementById(id);
+  const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
   const SAVE_KEY = "dpd-warehouse-tycoon-v1";
   const SAVE_VERSION = 4;
   const CODE_PREFIX = "DPDWT2:";
@@ -278,7 +279,7 @@
     if (cycle >= 1 && !mechs.includes("tasks")) mechs.push("tasks");
     if (cycle >= 2 && !mechs.includes("shield")) mechs.push("shield");
     let trait = b.trait;
-    if (cycle >= 1) trait += " Реванш: теперь " + (mechs.length > 1 ? "ещё и задания, и кофе-паузы." : "с заданиями.");
+    if (cycle >= 1) trait += t(mechs.length > 1 ? "rev_both" : "rev_tasks");
     return { ...b, idx, cycle, mechs, trait, fullName: b.name + (ROMAN[cycle] ?? ` ${cycle + 1}`) };
   }
 
@@ -301,6 +302,17 @@
     { id: "m250k", name: "Серьёзный бизнес", desc: "Заработать 250 000 zł", icon: "coins", goal: 250000, value: s => s.totalEarned },
     { id: "p100k", name: "Логистическая империя", desc: "Обработать 100 000 посылок", icon: "pallet", goal: 100000, value: s => s.parcels }
   ];
+
+  // Польские тексты данных лежат в i18n.js; русские — здесь. При смене языка поля подменяются на месте.
+  const DATA_SETS = [["parcels", PARCELS, ["name", "info"]], ["upgrades", UPGRADES, ["name", "desc", "effect", "scene"]],
+    ["events", EVENTS, ["title", "desc"]], ["bosses", BOSSES, ["title", "trait", "lines"]], ["achievements", ACHIEVEMENTS, ["name", "desc"]]];
+  const RU_DATA = new Map();
+  DATA_SETS.forEach(([, arr, fields]) => arr.forEach(o => RU_DATA.set(o, Object.fromEntries(fields.map(f => [f, o[f]])))));
+  function applyDataLang() {
+    const pl = window.I18N && window.I18N.lang === "pl" ? window.I18N.dataPl : null;
+    DATA_SETS.forEach(([kind, arr]) => arr.forEach(o => Object.assign(o, RU_DATA.get(o), (pl && pl[kind] && pl[kind][o.id]) || {})));
+  }
+  applyDataLang();
 
   /* ======================================================================
    * State
@@ -362,9 +374,9 @@
   function fmtDuration(sec) {
     sec = Math.floor(sec);
     const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60);
-    return h > 0 ? `${h} ч ${m} мин` : m > 0 ? `${m} мин` : `${sec} сек`;
+    return h > 0 ? t("dur_h", { h, m }) : m > 0 ? t("dur_m", { m }) : t("dur_s", { s: sec });
   }
-  const nm = () => state.playerName || "Стажёр";
+  const nm = () => state.playerName || t("intern_name");
   const fillName = text => String(text).replace(/\{name\}/g, nm());
   const restartClass = (el, cls) => { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 
@@ -372,7 +384,7 @@
   const eventMult = () => currentEvent()?.multiplier || 1;
   const autoPaused = () => !!currentEvent()?.paused;
   const comboMult = () => 1 + Math.min(Math.max(combo - 1, 0), COMBO_CAP) / 100;
-  const rank = () => state.level >= 20 ? "DYREKTOR" : state.level >= 12 ? "НАЧАЛЬНИК" : state.level >= 7 ? "БРИГАДИР" : state.level >= 3 ? "СТАРШИЙ" : "СТАЖЁР";
+  const rank = () => t(state.level >= 20 ? "rank_dir" : state.level >= 12 ? "rank_boss" : state.level >= 7 ? "rank_brig" : state.level >= 3 ? "rank_senior" : "rank_intern");
 
   function recompute() {
     let click = 1, auto = 0, workers = 0, mult = 1;
@@ -477,7 +489,7 @@
     $("modalBody").innerHTML = opts.html || "";
     const actions = $("modalActions");
     actions.innerHTML = "";
-    (opts.actions || [{ label: "ПОНЯТНО", primary: true }]).forEach(a => {
+    (opts.actions || [{ label: t("ok"), primary: true }]).forEach(a => {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "btn" + (a.primary ? " btn-primary" : "") + (a.danger ? " btn-danger" : "");
@@ -798,19 +810,19 @@
     renderSceneInfo();
   }
   function renderSceneInfo() {
-    $("sceneCode").textContent = `LINE 04 · PL-BB · ПАЛЛЕТ: ${fmt(state.palletsShipped)}`;
+    $("sceneCode").textContent = t("scene_code", { n: fmt(state.palletsShipped) });
     $("safeShifts").textContent = state.safeShifts;
   }
   function announceUpgrade(id, lvl) {
     const u = UPGRADES[upgradeIndex(id)];
-    const label = lvl > 1 ? `${u.name} · ур. ${lvl}` : `+ ${u.name}`;
+    const label = lvl > 1 ? t("upg_lvl_label", { name: u.name, lvl }) : `+ ${u.name}`;
     const target = {
       scanner: $("gate"), ring: $("gate"), belt: $("belt"), energy: $("fridge"), sorter: $("sorter"),
       forklift: $("forklifts").lastElementChild, brigadier: crew.foreman, robot: $("robot")
     }[id];
     if (id === "worker") {
       const s = sceneRect();
-      sceneFx("fx-label", lvlOf("worker") > MAX_BOTS ? `+ СОТРУДНИК · В БРИГАДЕ ${fmt(D.workers)}` : "+ НОВЫЙ СОТРУДНИК", s.width * 0.18, s.height * 0.38, 1900);
+      sceneFx("fx-label", lvlOf("worker") > MAX_BOTS ? t("worker_more", { n: fmt(D.workers) }) : t("new_worker"), s.width * 0.18, s.height * 0.38, 1900);
       return;
     }
     // Погрузчик въезжает с опозданием на кадр — подождём, чтобы рамка попала по нему.
@@ -840,7 +852,7 @@
     addXP(15);
     state.rushCaught++;
     floatText(`+${money(reward)}`, $("rushParcel"), true);
-    log(`Срочная посылка поймана · +${money(reward)}`, "DONE");
+    log(t("log_rush", { m: money(reward) }), "DONE");
     sfx("rush");
     hideRush(performance.now());
     checkAchievements();
@@ -864,9 +876,9 @@
       state.level++;
       const bonus = state.level * 25;
       earn(bonus);
-      toast(`Новый уровень ${state.level}! Премия ${money(bonus)}`);
-      log(`Получен уровень ${state.level}. Премия ${money(bonus)}`, "LVL");
-      UPGRADES.filter(u => u.req === state.level).forEach(u => log(`Открыто улучшение: ${u.name}`, "LVL"));
+      toast(t("toast_level", { l: state.level, m: money(bonus) }));
+      log(t("log_level", { l: state.level, m: money(bonus) }), "LVL");
+      UPGRADES.filter(u => u.req === state.level).forEach(u => log(t("log_unlock", { n: u.name }), "LVL"));
       leveled = true;
     }
     if (leveled) sfx("level");
@@ -900,7 +912,7 @@
     state.clicks++;
     state.record = Math.max(state.record, state.parcels);
     addXP(p.xp);
-    if (p.pay >= 10) log(`${p.name} обработана · +${money(reward)}`);
+    if (p.pay >= 10) log(t("log_parcel", { p: p.name, m: money(reward) }));
 
     spawnBox(p.id);
     flashScanner();
@@ -942,7 +954,7 @@
     recompute();
     const label = plan.n > 1 ? `${u.name} ×${plan.n}` : u.name;
     toast(`${label}: ${u.scene.toLowerCase()}`);
-    log(`Куплено: ${label}`, "BUY");
+    log(t("log_bought", { n: label }), "BUY");
     sfx("buy");
     restartClass(upgradeRows[i].row, "bought");
     syncScene(true);
@@ -967,7 +979,7 @@
       restartClass(document.querySelector(".safety-sign"), "reset");
     }
     toast(e.title);
-    log(`Событие: ${e.title}`, "EVENT");
+    log(t("log_event", { t: e.title }), "EVENT");
     sfx(e.kind === "bad" ? "alarm" : "event");
     requestRender();
   }
@@ -978,7 +990,7 @@
     state.repairLeft = 0;
     state.nextEventIn = Math.round(rand(35, 70));
     if (wasPaused) setBeltPaused(false);
-    log(reason || "Событие завершилось");
+    log(reason || t("log_event_end"));
     requestRender();
   }
   function repair() {
@@ -987,9 +999,9 @@
     sfx("hit");
     if (state.repairLeft === 0) {
       addXP(20);
-      toast("Конвейер починен! +20 XP");
+      toast(t("toast_repaired"));
       sfx("win");
-      endEvent("Конвейер починен вручную");
+      endEvent(t("log_repaired"));
       crewCheer();
       return;
     }
@@ -1062,7 +1074,7 @@
     scene.classList.add("boss-mode");
     showActor(info);
     setTimeout(() => { if (boss.active) bossSay(pick(info.lines.intro), 2800); }, 750);
-    log(`${info.fullName} вышел на линию с проверкой`, "EVENT");
+    log(t("log_boss_start", { b: info.fullName }), "EVENT");
     sfx("alarm");
     const r = sceneRect();
     if (r.bottom < 80 || r.top > window.innerHeight - 140) scene.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
@@ -1097,7 +1109,7 @@
     playerSwing();
     if (performance.now() < boss.shieldUntil) {
       const h = scenePoint($("bossBody"), 0.12);
-      sceneNum("НЕ ЗАСЧИТАНО", h.x, h.y - 14, "block");
+      sceneNum(t("not_counted"), h.x, h.y - 14, "block");
       sfx("block");
       return;
     }
@@ -1121,13 +1133,13 @@
   function bossTask(info) {
     restartClass(actor, "throw");
     setTimeout(() => actor.classList.remove("throw"), 500);
-    bossSay(pick(info.lines.task || ["Лови задание!"]), 1600);
+    bossSay(pick(info.lines.task), 1600);
     const s = sceneRect();
     const x = rand(0.38, 0.84) * s.width, y = rand(0.2, 0.52) * s.height;
     const el = document.createElement("button");
     el.type = "button";
     el.className = "task-target";
-    el.setAttribute("aria-label", "Поймать задание");
+    el.setAttribute("aria-label", t("task_aria"));
     el.innerHTML = "<i></i>";
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
@@ -1142,7 +1154,7 @@
       remove();
       if (!boss.active) return;
       boss.endsAt += 2000;
-      sceneNum("+2 СЕК", x, y - 22, "good");
+      sceneNum(t("plus2"), x, y - 22, "good");
       const dmg = bossDamage() * 2;
       throwReport(() => hitFx(dmg));
       damageBoss(dmg);
@@ -1152,8 +1164,8 @@
       remove();
       if (!boss.active) return;
       boss.endsAt -= 3000;
-      sceneNum("−3 СЕК", x, y - 22, "bad");
-      bossSay(pick(info.lines.miss || ["Не успел!"]), 1500);
+      sceneNum(t("minus3"), x, y - 22, "bad");
+      bossSay(pick(info.lines.miss), 1500);
       sfx("fail");
     }, TASK_LIFETIME);
   }
@@ -1161,7 +1173,7 @@
     boss.shieldUntil = performance.now() + SHIELD_TIME;
     actor.classList.add("shielding");
     setMood("smug");
-    bossSay(pick(info.lines.shield || ["Перерыв!"]), SHIELD_TIME);
+    bossSay(pick(info.lines.shield), SHIELD_TIME);
     sfx("event");
   }
   function bossTick(now) {
@@ -1203,8 +1215,8 @@
     crewCheer();
     const p = scenePoint($("bossBody"), 0);
     sceneNum(`+${money(reward)}`, p.x, p.y - 24, "good");
-    toast(`${info.fullName}: проверка пройдена! Премия ${money(reward)}`);
-    log(`${info.fullName}: проверка пройдена · +${money(reward)}`, "DONE");
+    toast(t("toast_boss_win", { b: info.fullName, m: money(reward) }));
+    log(t("log_boss_win", { b: info.fullName, m: money(reward) }), "DONE");
     sfx("win");
     hideActor(2000);
     checkAchievements();
@@ -1218,8 +1230,8 @@
     bossSay(pick(info.lines.win), 2300);
     boss.cooldownUntil = performance.now() + 20000;
     state.bossHp = bossMaxHp(state.bossLevel);
-    toast(`${info.fullName} недоволен. Следующая попытка через 20 секунд`);
-    log(`${info.fullName}: проверка провалена`, "FAIL");
+    toast(t("toast_boss_fail", { b: info.fullName }));
+    log(t("log_boss_fail", { b: info.fullName }), "FAIL");
     sfx("fail");
     hideActor(2000);
     requestRender();
@@ -1244,22 +1256,22 @@
     state.shiftParcels = 0;
     state.shiftEarned = 0;
     renderSceneInfo();
-    log(`Смена ${pad(report.no)} закрыта · премия ${money(bonus)}`, "DONE");
-    log(`Смена ${pad(report.no + 1)} началась`);
+    log(t("log_shift_closed", { n: pad(report.no), m: money(bonus) }), "DONE");
+    log(t("log_shift_start", { n: pad(report.no + 1) }));
     sfx("win");
     checkAchievements();
     save(false);
     openModal({
-      icon: "moon", eyebrow: `ОТЧЁТ · SHIFT ${pad(report.no)}`, title: `Смена закрыта, ${nm()}`,
-      html: `<p>06:00, ворота закрываются. Вот как прошла ночь:</p>
+      icon: "moon", eyebrow: t("report_eyebrow", { n: pad(report.no) }), title: t("report_title", { name: nm() }),
+      html: `<p>${t("report_intro")}</p>
         <div class="report">
-          <div><small>ПОСЫЛОК</small><b>${fmt(report.parcels)}</b></div>
-          <div><small>ЗАРАБОТАНО</small><b>${money(report.earned)}</b></div>
-          <div class="accent"><small>ПРЕМИЯ 10%</small><b>+${money(report.bonus)}</b></div>
-          <div><small>ЛУЧШАЯ СМЕНА</small><b>${fmt(state.bestShift)}</b></div>
+          <div><small>${t("lbl_parcels")}</small><b>${fmt(report.parcels)}</b></div>
+          <div><small>${t("lbl_earned")}</small><b>${money(report.earned)}</b></div>
+          <div class="accent"><small>${t("lbl_bonus")}</small><b>+${money(report.bonus)}</b></div>
+          <div><small>${t("lbl_best")}</small><b>${fmt(state.bestShift)}</b></div>
         </div>
-        <p>Следующая смена уже началась — склад не спит.</p>`,
-      actions: [{ label: "В НОВУЮ СМЕНУ", primary: true }]
+        <p>${t("report_next")}</p>`,
+      actions: [{ label: t("btn_new_shift"), primary: true }]
     });
   }
 
@@ -1270,8 +1282,8 @@
       if (a.value(state) >= a.goal) {
         state.ach.push(a.id);
         if (!silent) {
-          toast(`Достижение: ${a.name}`);
-          log(`Достижение «${a.name}»`, "DONE");
+          toast(t("toast_ach", { n: a.name }));
+          log(t("log_ach", { n: a.name }), "DONE");
           sfx("achieve");
         }
       }
@@ -1306,11 +1318,11 @@
         if (r.lockedShown !== true) {
           r.row.classList.add("locked");
           r.iconEl.innerHTML = icon("lock");
-          r.btn.innerHTML = `УР. ${u.req}`;
+          r.btn.innerHTML = t("lvl_short", { n: u.req });
           r.lastHtml = null;
           r.btn.disabled = true;
-          r.btn.setAttribute("aria-label", `${u.name}: откроется на уровне ${u.req}`);
-          r.level.textContent = `Откроется на ${u.req} уровне · ${u.effect}`;
+          r.btn.setAttribute("aria-label", t("locked_aria", { n: u.name, l: u.req }));
+          r.level.textContent = t("locked_text", { l: u.req, e: u.effect });
           r.lockedShown = true;
         }
         return;
@@ -1324,9 +1336,9 @@
       const html = `${money(plan.cost)}${plan.n > 1 ? `<small>×${plan.n}</small>` : ""}`;
       if (r.lastHtml !== html) { r.btn.innerHTML = html; r.lastHtml = html; }
       r.btn.disabled = !plan.afford;
-      r.btn.setAttribute("aria-label", `Купить ${u.name}${plan.n > 1 ? ` ×${plan.n}` : ""} за ${money(plan.cost)}`);
+      r.btn.setAttribute("aria-label", t("buy_btn_aria", { n: u.name + (plan.n > 1 ? ` ×${plan.n}` : ""), m: money(plan.cost) }));
       r.row.classList.toggle("affordable", plan.afford);
-      const lvlText = `УР. ${state.upgrades[i]} · ${u.effect}`;
+      const lvlText = t("upg_level", { l: state.upgrades[i], e: u.effect });
       if (r.level.textContent !== lvlText) r.level.textContent = lvlText;
     });
   }
@@ -1355,7 +1367,7 @@
         r.done = isDone;
       }
       const value = Math.min(r.a.value(state), r.a.goal);
-      r.small.textContent = isDone ? `${r.a.desc} · выполнено` : `${r.a.desc} · ${fmt(value)}/${fmt(r.a.goal)}`;
+      r.small.textContent = isDone ? t("ach_done", { d: r.a.desc }) : `${r.a.desc} · ${fmt(value)}/${fmt(r.a.goal)}`;
       r.bar.style.width = `${value / r.a.goal * 100}%`;
     });
     $("achCount").textContent = `${done} / ${ACHIEVEMENTS.length}`;
@@ -1370,9 +1382,9 @@
       $("eventIcon").innerHTML = icon(e.icon);
       $("eventTitle").textContent = e.title;
       $("eventDesc").textContent = e.desc;
-      $("eventTimer").textContent = `${state.eventSeconds} сек`;
+      $("eventTimer").textContent = t("sec", { n: state.eventSeconds });
       $("eventBar").style.width = `${state.eventSeconds / e.duration * 100}%`;
-      status.textContent = e.kind === "bad" ? "АВАРИЯ" : "АКТИВНО";
+      status.textContent = t(e.kind === "bad" ? "ev_bad" : "ev_active");
       status.className = "tiny-status " + (e.kind === "bad" ? "bad" : "warn");
       const rb = $("repairBtn");
       rb.hidden = !e.paused;
@@ -1380,10 +1392,10 @@
     } else {
       panel.dataset.kind = "ok";
       $("eventIcon").innerHTML = icon("check");
-      $("eventTitle").textContent = "Все линии работают штатно";
-      $("eventDesc").textContent = "Пока что никто не уронил палету. Наслаждайся моментом.";
+      $("eventTitle").textContent = t("ev_ok_title");
+      $("eventDesc").textContent = t("ev_ok_desc");
       $("eventTimer").textContent = "—";
-      status.textContent = "НОРМА";
+      status.textContent = t("ev_normal");
       status.className = "tiny-status";
       $("repairBtn").hidden = true;
     }
@@ -1392,18 +1404,18 @@
     const top = document.querySelector(".top-status");
     if (boss.active) {
       chip.hidden = false; chip.className = "scene-chip boss";
-      chip.textContent = `${bossInfo().fullName.toUpperCase()} · ${Math.max(0, Math.ceil((boss.endsAt - performance.now()) / 1000))} СЕК`;
+      chip.textContent = t("chip_boss", { b: bossInfo().fullName.toUpperCase(), n: Math.max(0, Math.ceil((boss.endsAt - performance.now()) / 1000)) });
     } else if (e && e.paused) {
-      chip.hidden = false; chip.className = "scene-chip bad"; chip.textContent = "КОНВЕЙЕР ОСТАНОВЛЕН";
+      chip.hidden = false; chip.className = "scene-chip bad"; chip.textContent = t("chip_stopped");
     } else if (e) {
       chip.hidden = false; chip.className = "scene-chip";
-      chip.textContent = `ДОХОД ×${String(e.multiplier).replace(".", ",")} · ${state.eventSeconds} СЕК`;
+      chip.textContent = t("chip_income", { x: String(e.multiplier).replace(".", ","), n: state.eventSeconds });
     } else {
       chip.hidden = true;
     }
     const stopped = !!(e && e.paused);
     top.classList.toggle("alert", stopped);
-    $("lineStatus").textContent = stopped ? "ЛИНИЯ ОСТАНОВЛЕНА" : "СКЛАД АКТИВЕН";
+    $("lineStatus").textContent = t(stopped ? "status_stopped" : "status_active");
     $("liveDot").classList.toggle("warn", stopped);
   }
 
@@ -1413,7 +1425,7 @@
     $("bossRoster").innerHTML = BOSSES.map((b, i) => {
       const lvl = cycle * BOSSES.length + i + 1;
       const st = lvl < state.bossLevel ? "beaten" : lvl === state.bossLevel ? "current" : "upcoming";
-      const label = st === "beaten" ? "ПРОЙДЕН" : st === "current" ? "НА ОЧЕРЕДИ" : "ДАЛЕЕ";
+      const label = t(st === "beaten" ? "roster_beaten" : st === "current" ? "roster_current" : "roster_next");
       return `<div class="${st}"><span class="face">${bossSVG(b.id, true)}</span><div><b>${b.name}${ROMAN[cycle] ?? ""}</b><small>${label}</small></div></div>`;
     }).join("");
   }
@@ -1428,7 +1440,7 @@
       $("bossName").textContent = info.fullName;
       $("bossTitle").textContent = info.title;
       $("bossTrait").textContent = info.trait;
-      $("bossLevelTag").textContent = `ПРОВЕРКА ${state.bossLevel}`;
+      $("bossLevelTag").textContent = t("boss_tag", { n: state.bossLevel });
       renderRoster();
       portraitKey = key;
     }
@@ -1442,24 +1454,24 @@
       const left = Math.max(0, (boss.endsAt - now) / 1000);
       $("bossTimeBar").style.width = `${clamp(left / BOSS_TIME * 100, 0, 100)}%`;
       btn.disabled = false;
-      btn.textContent = `ОТЧИТАТЬСЯ · −${fmt(bossDamage())} HP`;
+      btn.textContent = t("boss_btn_hit", { d: fmt(bossDamage()) });
       const passive = autoPaused() ? 0 : D.auto * eventMult() * BOSS_PASSIVE;
-      hint.textContent = `Осталось ${Math.ceil(left)} сек. Бей большой кнопкой, Пробелом или кликом по начальнику.` + (passive >= 1 ? ` Бригада снимает ${fmtRate(passive)} HP/сек.` : "");
+      hint.textContent = t("boss_hint_active", { n: Math.ceil(left) }) + (passive >= 1 ? t("boss_hint_passive", { v: fmtRate(passive) }) : "");
     } else if (boss.exiting) {
       btn.disabled = true;
-      btn.textContent = "ПРОВЕРКА ЗАКОНЧЕНА";
+      btn.textContent = t("boss_over");
     } else if (!canStart) {
       btn.disabled = true;
-      btn.textContent = `СЛЕДУЮЩАЯ ПРОВЕРКА ЧЕРЕЗ ${Math.ceil((boss.cooldownUntil - now) / 1000)} СЕК`;
-      hint.textContent = "Начальство совещается в курилке.";
+      btn.textContent = t("boss_cd", { n: Math.ceil((boss.cooldownUntil - now) / 1000) });
+      hint.textContent = t("boss_cd_hint");
     } else {
       btn.disabled = false;
-      btn.textContent = `ВЫЗВАТЬ ${info.name.toUpperCase()} · ${BOSS_TIME} СЕК`;
-      hint.textContent = `Победа: ${money(bossReward())} и опыт. Премия растёт вместе с твоим складом.`;
+      btn.textContent = t("boss_call", { b: info.name.toUpperCase(), n: BOSS_TIME });
+      hint.textContent = t("boss_reward_hint", { m: money(bossReward()) });
     }
     ready.hidden = !canStart;
     if (canStart && readyKey !== key) {
-      ready.innerHTML = `<span class="mini-face">${bossSVG(info.id, true)}</span>${escapeHtml(info.fullName.toUpperCase())} ЖДЁТ ОТЧЁТ →`;
+      ready.innerHTML = `<span class="mini-face">${bossSVG(info.id, true)}</span>${escapeHtml(t("boss_ready", { b: info.fullName.toUpperCase() }))}`;
       readyKey = key;
     }
   }
@@ -1469,14 +1481,14 @@
     const rate = autoPaused() ? 0 : D.auto * mult;
 
     $("money").innerHTML = `${fmt(state.money)} <small>zł</small>`;
-    $("incomeRate").textContent = autoPaused() ? "0 zł / сек · линия стоит" : `${fmtRate(rate)} zł / сек`;
+    $("incomeRate").textContent = autoPaused() ? t("rate_stopped") : t("rate", { v: fmtRate(rate) });
     $("parcels").textContent = fmt(state.parcels);
     $("level").textContent = pad(state.level);
     $("rank").textContent = rank();
     $("avatar").title = `${nm()} · ${rank()}`;
     $("whoName").textContent = nm();
     $("whoRank").textContent = rank();
-    $("navName").textContent = `Ночная смена · ${nm()}`;
+    $("navName").textContent = t("nav_name", { name: nm() });
     $("workers").textContent = fmt(D.workers);
     $("autoRate").textContent = fmtRate(D.auto);
     const need = state.level * 100;
@@ -1496,7 +1508,7 @@
 
     const wb = $("workBtn");
     wb.classList.toggle("attack", boss.active);
-    $("workLabel").textContent = boss.active ? "ОТЧИТАТЬСЯ НАЧАЛЬНИКУ" : "СКАНИРОВАТЬ ПОСЫЛКУ";
+    $("workLabel").textContent = t(boss.active ? "report_btn" : "scan_btn");
     $("clickReward").textContent = boss.active ? `−${fmt(bossDamage())} HP` : `+${money(clickReward())}`;
     $("gateScreen").textContent = `+${fmt(currentParcel.pay * D.clickPower * eventMult())} zł`;
     $("record").textContent = fmt(Math.max(state.record, state.parcels));
@@ -1535,7 +1547,7 @@
     el.classList.toggle("active", active);
     el.classList.toggle("hot", active && combo >= 25);
     $("comboMult").textContent = `×${(active ? comboMult() : 1).toFixed(2).replace(".", ",")}`;
-    $("comboCount").textContent = active ? `${combo} подряд` : "0";
+    $("comboCount").textContent = active ? t("combo_streak", { n: combo }) : "0";
   }
 
 
@@ -1582,9 +1594,9 @@
   function save(showToast = true) {
     try {
       localStorage.setItem(SAVE_KEY, serialize());
-      if (showToast) toast("Прогресс сохранён на этом устройстве");
+      if (showToast) toast(t("toast_saved"));
     } catch (e) {
-      if (showToast) toast("Не удалось сохранить прогресс в браузере");
+      if (showToast) toast(t("toast_save_fail"));
     }
   }
   function load() {
@@ -1648,7 +1660,7 @@
     state.parcels += produced;
     earn(produced);
     state.record = Math.max(state.record, state.parcels);
-    toast(`Пока вкладка была свёрнута, линия заработала ${money(produced)}`);
+    toast(t("toast_catchup", { m: money(produced) }));
   }
 
   /* ======================================================================
@@ -1656,47 +1668,49 @@
    * ==================================================================== */
   function openSettings() {
     openModal({
-      icon: "sliders", eyebrow: "НАСТРОЙКИ", title: "Сохранения", noAutofocus: true,
-      html: `<p>Прогресс хранится в этом браузере. Чтобы перенести его на телефон или другой компьютер, скопируй код и вставь его там.</p>
-        <h4>ИМЯ СОТРУДНИКА</h4>
-        <div class="row"><input id="nameInput" class="name-input" maxlength="20" spellcheck="false" value="${escapeHtml(state.playerName)}" placeholder="Твоё имя"><button type="button" class="btn" id="nameSave">СОХРАНИТЬ</button><button type="button" class="btn" id="introReplay">ПОСМОТРЕТЬ ВСТУПЛЕНИЕ</button></div>
-        <h4>ТВОЙ КОД СОХРАНЕНИЯ</h4>
+      icon: "sliders", eyebrow: t("set_eyebrow"), title: t("set_title"), noAutofocus: true,
+      html: `<p>${t("set_text")}</p>
+        <h4>${t("set_lang")}</h4>
+        <div class="row lang-switch big" role="group"><button type="button" data-lang="ru" class="${window.I18N && I18N.lang === "ru" ? "active" : ""}">Русский</button><button type="button" data-lang="pl" class="${window.I18N && I18N.lang === "pl" ? "active" : ""}">Polski</button></div>
+        <h4>${t("set_name")}</h4>
+        <div class="row"><input id="nameInput" class="name-input" maxlength="20" spellcheck="false" value="${escapeHtml(state.playerName)}" placeholder="${t("name_ph")}"><button type="button" class="btn" id="nameSave">${t("btn_save")}</button><button type="button" class="btn" id="introReplay">${t("btn_replay")}</button></div>
+        <h4>${t("set_code")}</h4>
         <textarea id="exportCode" readonly spellcheck="false"></textarea>
-        <div class="row"><button type="button" class="btn" id="copyCode">СКОПИРОВАТЬ КОД</button></div>
-        <h4>ЗАГРУЗИТЬ КОД</h4>
-        <textarea id="importCode" spellcheck="false" placeholder="Вставь сюда код, начинающийся с ${CODE_PREFIX}"></textarea>
-        <div class="row"><button type="button" class="btn" id="importBtn">ЗАГРУЗИТЬ ПРОГРЕСС</button><button type="button" class="btn btn-danger" id="resetFromSettings">СБРОСИТЬ ВСЁ</button></div>`,
-      actions: [{ label: "ЗАКРЫТЬ", primary: true }],
+        <div class="row"><button type="button" class="btn" id="copyCode">${t("btn_copy")}</button></div>
+        <h4>${t("set_load")}</h4>
+        <textarea id="importCode" spellcheck="false" placeholder="${t("import_ph", { p: CODE_PREFIX })}"></textarea>
+        <div class="row"><button type="button" class="btn" id="importBtn">${t("btn_import")}</button><button type="button" class="btn btn-danger" id="resetFromSettings">${t("btn_reset_all")}</button></div>`,
+      actions: [{ label: t("btn_close"), primary: true }],
       onOpen: body => {
         const out = body.querySelector("#exportCode");
         out.value = encodeSave();
         body.querySelector("#copyCode").addEventListener("click", async () => {
-          try { await navigator.clipboard.writeText(out.value); toast("Код скопирован"); }
-          catch (e) { out.select(); document.execCommand && document.execCommand("copy"); toast("Код выделен — скопируй его вручную, если не получилось"); }
+          try { await navigator.clipboard.writeText(out.value); toast(t("toast_copied")); }
+          catch (e) { out.select(); document.execCommand && document.execCommand("copy"); toast(t("toast_copy_manual")); }
         });
         body.querySelector("#importBtn").addEventListener("click", () => {
           const input = body.querySelector("#importCode").value;
-          if (!input.trim()) { toast("Сначала вставь код сохранения"); return; }
+          if (!input.trim()) { toast(t("toast_paste_first")); return; }
           try {
             const next = decodeSave(input);
             next.lastSaved = Date.now();
             applyState(next);
             save(false);
             modal.close();
-            log("Прогресс загружен из кода", "DONE");
-            toast("Прогресс загружен");
+            log(t("log_loaded"), "DONE");
+            toast(t("toast_loaded"));
           } catch (e) {
-            toast("Код не подходит. Проверь, что скопирован целиком");
+            toast(t("toast_bad_code"));
           }
         });
         body.querySelector("#resetFromSettings").addEventListener("click", () => { modal.close(); confirmReset(); });
         const saveName = () => {
           const v = body.querySelector("#nameInput").value.replace(/\s+/g, " ").trim().slice(0, 20);
-          if (!v) { toast("Имя не может быть пустым"); return; }
+          if (!v) { toast(t("toast_name_empty")); return; }
           state.playerName = v;
           save(false);
           requestRender();
-          toast(`Теперь тебя зовут ${v}`);
+          toast(t("toast_renamed", { n: v }));
         };
         body.querySelector("#nameSave").addEventListener("click", saveName);
         body.querySelector("#nameInput").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); saveName(); } });
@@ -1707,21 +1721,21 @@
 
   function confirmReset() {
     openModal({
-      icon: "lock", eyebrow: "ОСТОРОЖНО", title: "Сбросить весь прогресс?",
-      html: "<p>Деньги, улучшения, уровни, достижения и рекорды будут удалены с этого устройства. Отменить это нельзя.</p><p>Если хочешь сохранить копию — сначала скопируй код сохранения в настройках.</p>",
+      icon: "lock", eyebrow: t("reset_eyebrow"), title: t("reset_title"),
+      html: t("reset_html"),
       actions: [
-        { label: "ОТМЕНА" },
-        { label: "ДА, СБРОСИТЬ", danger: true, onClick: () => {
+        { label: t("btn_cancel") },
+        { label: t("btn_reset_yes"), danger: true, onClick: () => {
           try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
           const keepSound = state.sound;
           const next = fresh();
           next.sound = keepSound;
           applyState(next);
           $("logList").innerHTML = "";
-          log("Новая смена началась. Склад пуст и полон надежд.");
+          log(t("log_reset"));
           chooseParcel();
           save(false);
-          toast("Прогресс сброшен");
+          toast(t("toast_reset"));
           setTimeout(runIntro, 250);
         } }
       ]
@@ -1835,6 +1849,21 @@
    * Wiring
    * ==================================================================== */
   document.querySelectorAll("[data-icon]").forEach(el => { el.innerHTML = icon(el.dataset.icon); });
+  if (window.I18N) {
+    window.I18N.applyDom();
+    window.I18N.onChange(() => {
+      applyDataLang();
+      buildUpgrades();
+      buildAchievements();
+      portraitKey = null; readyKey = null;
+      $("parcelName").textContent = currentParcel.name;
+      $("parcelInfo").textContent = currentParcel.info;
+      renderSceneInfo();
+      render();
+      toast(t("toast_lang"));
+      if (modal.open && $("modalEyebrow").textContent === (window.I18N.lang === "pl" ? "НАСТРОЙКИ" : "USTAWIENIA")) { modal.close(); setTimeout(openSettings, 120); }
+    });
+  }
 
   $("workBtn").addEventListener("click", scan);
   $("bossBtn").addEventListener("click", () => boss.active ? attackBoss() : startBoss());
@@ -1849,7 +1878,7 @@
     state.sound = !state.sound;
     if (state.sound) { if (window.DPDAudio) window.DPDAudio.unlock(); audio(); sfx("buy"); }
     else if (window.DPDAudio) window.DPDAudio.stop();
-    toast(state.sound ? "Звук включён" : "Звук выключен");
+    toast(t(state.sound ? "toast_sound_on" : "toast_sound_off"));
     requestRender();
     save(false);
   });
@@ -1896,7 +1925,7 @@
   syncScene(false);
   setBeltPaused(autoPaused());
   scheduleRush(performance.now() - 20000);
-  log(`Смена ${pad(state.shiftsDone + 1)} началась. Терминал готов к работе.`);
+  log(t("log_boot", { n: pad(state.shiftsDone + 1) }));
   $("clock").textContent = new Date().toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" });
   render();
   updateNavFromScroll();
@@ -1921,8 +1950,8 @@
       introActive = false;
       lastWall = Date.now();
       scheduleRush(performance.now());
-      if (first) log(`Новый сотрудник: ${name}. Добро пожаловать на ночную смену!`, "DONE");
-      toast(`Добро пожаловать на смену, ${name}!`);
+      if (first) log(t("log_new_worker", { n: name }), "DONE");
+      toast(t("toast_welcome", { n: name }));
       save(false);
       requestRender();
     });
@@ -1930,15 +1959,15 @@
 
   if (!state.introDone) runIntro();
   else if (offline) {
-    log(`Ночная смена без тебя: +${money(offline.produced)}`, "DONE");
+    log(t("log_offline", { m: money(offline.produced) }), "DONE");
     openModal({
-      icon: "clock", eyebrow: "ПОКА ТЕБЯ НЕ БЫЛО", title: "Склад работал без тебя",
-      html: `<p>Тебя не было ${fmtDuration(offline.away)}. Бригада держала линию на половине обычной скорости${offline.away > OFFLINE_CAP ? " (учитываются максимум 4 часа)" : ""}.</p>
+      icon: "clock", eyebrow: t("off_eyebrow"), title: t("off_title"),
+      html: `<p>${t("off_text", { d: fmtDuration(offline.away), cap: offline.away > OFFLINE_CAP ? t("off_cap") : "" })}</p>
         <div class="report">
-          <div><small>ПОСЫЛОК</small><b>${fmt(offline.produced)}</b></div>
-          <div class="accent"><small>ЗАРАБОТАНО</small><b>+${money(offline.produced)}</b></div>
+          <div><small>${t("lbl_parcels")}</small><b>${fmt(offline.produced)}</b></div>
+          <div class="accent"><small>${t("lbl_earned")}</small><b>+${money(offline.produced)}</b></div>
         </div>`,
-      actions: [{ label: "ЗАБРАТЬ И РАБОТАТЬ", primary: true }]
+      actions: [{ label: t("btn_collect"), primary: true }]
     });
   }
   save(false);

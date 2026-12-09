@@ -18,69 +18,70 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <a class="skip-link" href="#production">К сортировочной линии</a>
+  <a class="skip-link" href="#production" data-i18n="skip_link">К сортировочной линии</a>
   <div class="noise" aria-hidden="true"></div>
 
   <header class="topbar">
-    <a class="brand" href="#overview" aria-label="DPD Warehouse Tycoon — наверх">
+    <a class="brand" href="#overview" aria-label="DPD Warehouse Tycoon — наверх" data-i18n-attr="aria-label:brand_aria">
       <span class="brand-mark">DPD</span>
       <span><b>WAREHOUSE</b><small>TYCOON / NIGHT SHIFT</small></span>
     </a>
     <div class="top-status">
       <span class="live-dot" id="liveDot"></span><span id="lineStatus">СКЛАД АКТИВЕН</span>
-      <i></i><span class="ic-wrap" data-icon="moon"></span><span>НА СКЛАДЕ <b id="gameClock">22:00</b></span>
+      <i></i><span class="ic-wrap" data-icon="moon"></span><span><span data-i18n="in_wh">НА СКЛАДЕ</span> <b id="gameClock">22:00</b></span>
       <i></i><span id="clock">00:00</span>
     </div>
     <div class="top-actions">
-      <button type="button" class="icon-btn" id="soundBtn" aria-label="Звук" aria-pressed="false" title="Звук"></button>
-      <button type="button" class="icon-btn" id="saveBtn" aria-label="Сохранить" title="Сохранить" data-icon="save"></button>
-      <button type="button" class="icon-btn" id="settingsBtn" aria-label="Настройки и сохранения" title="Настройки" data-icon="sliders"></button>
+      <div class="lang-switch" role="group" aria-label="Язык" data-i18n-attr="aria-label:lang_aria"><button type="button" data-lang="ru">RU</button><button type="button" data-lang="pl">PL</button></div>
+      <button type="button" class="icon-btn" id="soundBtn" aria-label="Звук" aria-pressed="false" title="Звук" data-i18n-attr="aria-label:sound;title:sound"></button>
+      <button type="button" class="icon-btn" id="saveBtn" aria-label="Сохранить" title="Сохранить" data-i18n-attr="aria-label:save;title:save" data-icon="save"></button>
+      <button type="button" class="icon-btn" id="settingsBtn" aria-label="Настройки и сохранения" title="Настройки" data-i18n-attr="aria-label:settings_aria;title:settings" data-icon="sliders"></button>
       <div class="who"><b id="whoName">Стажёр</b><small id="whoRank">СТАЖЁР</small></div>
       <div class="avatar" id="avatar" title="Стажёр"><img src="data:image/jpeg;base64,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" alt="" width="36" height="36"></div>
     </div>
   </header>
 
   <main class="shell">
-    <nav class="section-nav" aria-label="Навигация по складу">
-      <a class="nav-item active" href="#overview"><span data-icon="grid"></span> ОБЗОР</a>
-      <a class="nav-item" href="#production"><span data-icon="line"></span> ПРОИЗВОДСТВО</a>
-      <a class="nav-item" href="#upgrades"><span data-icon="gear"></span> МОДЕРНИЗАЦИЯ</a>
-      <a class="nav-item" href="#goals"><span data-icon="target"></span> ЦЕЛИ</a>
-      <a class="nav-item" href="#performance"><span data-icon="chart"></span> ПОКАЗАТЕЛИ</a>
+    <nav class="section-nav" aria-label="Навигация по складу" data-i18n-attr="aria-label:nav_aria">
+      <a class="nav-item active" href="#overview"><span data-icon="grid"></span> <em data-i18n="nav_overview">ОБЗОР</em></a>
+      <a class="nav-item" href="#production"><span data-icon="line"></span> <em data-i18n="nav_production">ПРОИЗВОДСТВО</em></a>
+      <a class="nav-item" href="#upgrades"><span data-icon="gear"></span> <em data-i18n="nav_upgrades">МОДЕРНИЗАЦИЯ</em></a>
+      <a class="nav-item" href="#goals"><span data-icon="target"></span> <em data-i18n="nav_goals">ЦЕЛИ</em></a>
+      <a class="nav-item" href="#performance"><span data-icon="chart"></span> <em data-i18n="nav_stats">ПОКАЗАТЕЛИ</em></a>
       <div class="nav-spacer"></div>
       <div class="nav-shift"><span class="live-dot"></span><b id="shiftNo">SHIFT 01</b><small id="navName">Ночная смена</small></div>
     </nav>
 
     <section class="hero-strip" id="overview">
       <div>
-        <div class="eyebrow">LOGISTICS MANAGEMENT SIMULATOR <span>BUILD 1.5.1 · SORTING</span></div>
+        <div class="eyebrow">LOGISTICS MANAGEMENT SIMULATOR <span>BUILD 1.6.0 · PL / RU</span></div>
         <h1>DPD <em>WAREHOUSE</em> <span>TYCOON</span></h1>
-        <p>Ночная смена. Сотни посылок. Один очень уставший начальник.</p>
+        <p data-i18n="hero_tag">Ночная смена. Сотни посылок. Один очень уставший начальник.</p>
       </div>
       <div class="hero-stamp"><b>24/7</b><small>ALWAYS<br>ON SHIFT</small></div>
     </section>
 
-    <section class="stats-grid" aria-label="Основные показатели">
+    <section class="stats-grid" aria-label="Основные показатели" data-i18n-attr="aria-label:stats_aria">
       <article class="stat-card money-card">
-        <div class="stat-label">БАЛАНС СКЛАДА <span>PLN</span></div>
+        <div class="stat-label" data-i18n-html="balance_html">БАЛАНС СКЛАДА <span>PLN</span></div>
         <div class="stat-value" id="money">0 <small>zł</small></div>
         <div class="stat-foot"><span class="up-arrow">↗</span> <span id="incomeRate">0 zł / сек</span></div>
       </article>
       <article class="stat-card">
-        <div class="stat-label">ОБРАБОТАНО</div>
+        <div class="stat-label" data-i18n="processed">ОБРАБОТАНО</div>
         <div class="stat-value" id="parcels">0</div>
-        <div class="stat-foot">Посылок за всё время</div>
+        <div class="stat-foot" data-i18n="parcels_all">Посылок за всё время</div>
       </article>
       <article class="stat-card">
-        <div class="stat-label">УРОВЕНЬ СКЛАДА</div>
+        <div class="stat-label" data-i18n="wh_level">УРОВЕНЬ СКЛАДА</div>
         <div class="stat-value"><span id="level">01</span><small class="level-tag" id="rank">СТАЖЁР</small></div>
-        <div class="progress" role="progressbar" aria-label="Опыт" aria-valuemin="0" aria-valuemax="100" id="xpProgress"><span id="xpBar"></span></div>
+        <div class="progress" role="progressbar" aria-label="Опыт" data-i18n-attr="aria-label:xp_aria" aria-valuemin="0" aria-valuemax="100" id="xpProgress"><span id="xpBar"></span></div>
         <div class="stat-foot" id="xpText">0 / 100 XP</div>
       </article>
       <article class="stat-card">
-        <div class="stat-label">СОТРУДНИКИ</div>
+        <div class="stat-label" data-i18n="staff">СОТРУДНИКИ</div>
         <div class="stat-value" id="workers">0</div>
-        <div class="stat-foot">Автоматизация: <span id="autoRate">0</span> / сек</div>
+        <div class="stat-foot" data-i18n-html="automation_html">Автоматизация: <span id="autoRate">0</span> / сек</div>
       </article>
     </section>
 
@@ -88,8 +89,8 @@
       <section class="left-column">
         <article class="panel shift-panel" id="production">
           <div class="panel-heading">
-            <div><div class="eyebrow">ОСНОВНАЯ ЗОНА / A-01</div><h2>Сортировочная линия</h2></div>
-            <div class="shift-pill"><span class="live-dot"></span> НОЧНАЯ СМЕНА</div>
+            <div><div class="eyebrow" data-i18n="main_zone">ОСНОВНАЯ ЗОНА / A-01</div><h2 data-i18n="sort_line">Сортировочная линия</h2></div>
+            <div class="shift-pill" data-i18n-html="night_pill_html"><span class="live-dot"></span> НОЧНАЯ СМЕНА</div>
           </div>
 
           <div class="warehouse-scene" id="scene">
@@ -99,7 +100,7 @@
               <div class="dock dock-open"><span>D2</span><i class="dock-light on"></i></div>
               <div class="dock"><span>D3</span><i class="dock-light"></i></div>
             </div>
-            <div class="safety-sign" aria-hidden="true"><small>СМЕН БЕЗ<br>АВАРИЙ</small><b id="safeShifts">0</b></div>
+            <div class="safety-sign" aria-hidden="true"><small data-i18n-html="safe_sign_html">СМЕН БЕЗ<br>АВАРИЙ</small><b id="safeShifts">0</b></div>
             <div class="scene-lamps" aria-hidden="true"><i></i><i></i><i></i></div>
             <div class="shelf shelf-left" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
             <div class="shelf shelf-right" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -120,36 +121,36 @@
             <div class="boss-actor" id="bossActor" hidden>
               <div class="boss-hud"><b id="actorName">Norwid</b><i><span id="actorBar"></span></i></div>
               <div class="boss-bubble" id="bossBubble" hidden></div>
-              <button type="button" class="boss-body" id="bossBody" aria-label="Отчитаться начальнику"></button>
-              <i class="boss-shield" id="bossShield">КОФЕ-ПАУЗА</i>
+              <button type="button" class="boss-body" id="bossBody" aria-label="Отчитаться начальнику" data-i18n-attr="aria-label:report_aria"></button>
+              <i class="boss-shield" id="bossShield" data-i18n="coffee">КОФЕ-ПАУЗА</i>
             </div>
             <div class="scene-fx" id="sceneFx" aria-hidden="true"></div>
             <div class="scene-chips">
               <div class="scene-chip" id="sceneChip" hidden></div>
               <button type="button" class="boss-ready" id="bossReady" hidden></button>
             </div>
-            <button type="button" class="rush-parcel" id="rushParcel" hidden aria-label="Поймать срочную посылку">
-              <span class="rush-box"></span><b>СРОЧНО!</b><i class="rush-timer"><span id="rushBar"></span></i>
+            <button type="button" class="rush-parcel" id="rushParcel" hidden aria-label="Поймать срочную посылку" data-i18n-attr="aria-label:rush_aria">
+              <span class="rush-box"></span><b data-i18n="urgent">СРОЧНО!</b><i class="rush-timer"><span id="rushBar"></span></i>
             </button>
-            <div class="scene-label label-left">INBOUND<br><b>ЗОНА ПРИЁМА</b></div>
-            <div class="scene-label label-right">OUTBOUND<br><b>ОТГРУЗКА</b></div>
+            <div class="scene-label label-left" data-i18n-html="inbound_html">INBOUND<br><b>ЗОНА ПРИЁМА</b></div>
+            <div class="scene-label label-right" data-i18n-html="outbound_html">OUTBOUND<br><b>ОТГРУЗКА</b></div>
             <div class="scene-code" id="sceneCode">LINE 04 · PL-BB · ПАЛЛЕТ: 0</div>
           </div>
 
           <div class="work-controls">
             <div class="current-parcel">
               <div class="parcel-icon" id="parcelIcon"></div>
-              <div><small>ТЕКУЩЕЕ ЗАДАНИЕ</small><b id="parcelName">Стандартная посылка</b><span id="parcelInfo">Сканируй и отправляй дальше</span></div>
+              <div><small data-i18n="current_task">ТЕКУЩЕЕ ЗАДАНИЕ</small><b id="parcelName">Стандартная посылка</b><span id="parcelInfo">Сканируй и отправляй дальше</span></div>
             </div>
-            <div class="combo" id="combo" aria-live="off"><small>КОМБО</small><b id="comboMult">×1.00</b><span id="comboCount">0</span></div>
+            <div class="combo" id="combo" aria-live="off"><small data-i18n="combo">КОМБО</small><b id="comboMult">×1.00</b><span id="comboCount">0</span></div>
             <div class="work-wrap">
               <button type="button" class="work-btn" id="workBtn"><span id="workLabel">СКАНИРОВАТЬ ПОСЫЛКУ</span><b id="clickReward">+1 zł</b></button>
-              <small class="key-hint">Можно жать <kbd>Пробел</kbd></small>
+              <small class="key-hint" data-i18n-html="key_hint_html">Можно жать <kbd>Пробел</kbd></small>
             </div>
           </div>
 
           <div class="shift-footer">
-            <span>ПРОГРЕСС СМЕНЫ</span>
+            <span data-i18n="shift_progress">ПРОГРЕСС СМЕНЫ</span>
             <div class="shift-track"><span id="shiftBar"></span></div>
             <b id="shiftTime">00:00 / 08:00</b>
           </div>
@@ -157,7 +158,7 @@
 
         <article class="panel event-panel" id="eventPanel" data-kind="ok">
           <div class="panel-heading">
-            <div><div class="eyebrow">СИСТЕМНЫЕ ОПОВЕЩЕНИЯ</div><h2>Ситуация на складе</h2></div>
+            <div><div class="eyebrow" data-i18n="alerts">СИСТЕМНЫЕ ОПОВЕЩЕНИЯ</div><h2 data-i18n="situation">Ситуация на складе</h2></div>
             <span class="tiny-status" id="eventStatus">НОРМА</span>
           </div>
           <div class="event-box">
@@ -165,7 +166,7 @@
             <div class="event-text"><b id="eventTitle">Все линии работают штатно</b><p id="eventDesc">Пока что никто не уронил палету. Наслаждайся моментом.</p></div>
             <div class="event-side">
               <div class="event-count" id="eventTimer">—</div>
-              <button type="button" class="repair-btn" id="repairBtn" hidden>ПОЧИНИТЬ <b id="repairLeft">8</b></button>
+              <button type="button" class="repair-btn" id="repairBtn" hidden data-i18n-html="repair_html">ПОЧИНИТЬ <b id="repairLeft">8</b></button>
             </div>
           </div>
           <div class="event-track"><span id="eventBar"></span></div>
@@ -173,13 +174,13 @@
 
         <article class="panel" id="performance">
           <div class="panel-heading">
-            <div><div class="eyebrow">ПРОИЗВОДСТВЕННЫЕ ПОКАЗАТЕЛИ</div><h2>Журнал смены</h2></div>
+            <div><div class="eyebrow" data-i18n="perf">ПРОИЗВОДСТВЕННЫЕ ПОКАЗАТЕЛИ</div><h2 data-i18n="shift_log">Журнал смены</h2></div>
             <span class="tiny-status">LIVE DATA</span>
           </div>
           <div class="shift-stats">
-            <div><small>ЭТА СМЕНА</small><b id="shiftParcels">0</b><span>посылок</span></div>
-            <div><small>ЗАРАБОТАНО ЗА СМЕНУ</small><b id="shiftEarned">0 zł</b><span>премия в конце: <em id="shiftBonus">0 zł</em></span></div>
-            <div><small>ЛУЧШАЯ СМЕНА</small><b id="bestShift">0</b><span>посылок</span></div>
+            <div><small data-i18n="this_shift">ЭТА СМЕНА</small><b id="shiftParcels">0</b><span data-i18n="parcels_word">посылок</span></div>
+            <div><small data-i18n="earned_shift">ЗАРАБОТАНО ЗА СМЕНУ</small><b id="shiftEarned">0 zł</b><span data-i18n-html="bonus_end_html">премия в конце: <em id="shiftBonus">0 zł</em></span></div>
+            <div><small data-i18n="best_shift">ЛУЧШАЯ СМЕНА</small><b id="bestShift">0</b><span data-i18n="parcels_word">посылок</span></div>
           </div>
           <div class="log-list" id="logList" aria-live="polite"></div>
         </article>
@@ -188,8 +189,8 @@
       <aside class="right-column">
         <article class="panel" id="upgrades">
           <div class="panel-heading">
-            <div><div class="eyebrow">РАЗВИТИЕ</div><h2>Модернизация</h2></div>
-            <div class="buy-mode" role="group" aria-label="Сколько покупать">
+            <div><div class="eyebrow" data-i18n="dev">РАЗВИТИЕ</div><h2 data-i18n="upgrades_h">Модернизация</h2></div>
+            <div class="buy-mode" role="group" aria-label="Сколько покупать" data-i18n-attr="aria-label:buy_aria">
               <button type="button" data-buy="1" class="active">×1</button><button type="button" data-buy="10">×10</button><button type="button" data-buy="max">MAX</button>
             </div>
           </div>
@@ -197,12 +198,12 @@
         </article>
 
         <article class="panel boss-panel" id="bossPanel">
-          <div class="panel-heading"><div><div class="eyebrow">ПРОВЕРКА ПРОИЗВОДИТЕЛЬНОСТИ</div><h2>Начальство</h2></div><span class="tiny-status neutral" id="bossLevelTag">ПРОВЕРКА 1</span></div>
+          <div class="panel-heading"><div><div class="eyebrow" data-i18n="check_perf">ПРОВЕРКА ПРОИЗВОДИТЕЛЬНОСТИ</div><h2 data-i18n="bosses_h">Начальство</h2></div><span class="tiny-status neutral" id="bossLevelTag">ПРОВЕРКА 1</span></div>
           <div class="boss-card">
             <div class="boss-portrait" id="bossPortrait"></div>
             <div class="boss-info"><b id="bossName">Norwid</b><small id="bossTitle">Начальник смены</small><p id="bossTrait"></p></div>
           </div>
-          <div class="boss-name"><span>Терпение начальника</span><span id="bossHp">100 / 100 HP</span></div>
+          <div class="boss-name"><span data-i18n="boss_patience">Терпение начальника</span><span id="bossHp">100 / 100 HP</span></div>
           <div class="boss-bar"><span id="bossBar"></span></div>
           <div class="boss-time" id="bossTimeWrap" hidden><span id="bossTimeBar"></span></div>
           <button type="button" class="secondary-btn" id="bossBtn">НАЧАТЬ ПРОВЕРКУ</button>
@@ -211,21 +212,21 @@
         </article>
 
         <article class="panel achievement-panel" id="goals">
-          <div class="panel-heading"><div><div class="eyebrow">ЦЕЛИ И ДОСТИЖЕНИЯ</div><h2>План на смену</h2></div><span class="tiny-status neutral" id="achCount">0 / 0</span></div>
+          <div class="panel-heading"><div><div class="eyebrow" data-i18n="goals_eyebrow">ЦЕЛИ И ДОСТИЖЕНИЯ</div><h2 data-i18n="goals_h">План на смену</h2></div><span class="tiny-status neutral" id="achCount">0 / 0</span></div>
           <div id="achievementList" class="achievement-list"></div>
         </article>
 
         <article class="panel leaderboard-panel">
-          <div class="panel-heading"><div><div class="eyebrow">ЛОКАЛЬНЫЙ РЕЙТИНГ</div><h2>Личные рекорды</h2></div><span class="panel-icon" data-icon="trophy"></span></div>
-          <div class="record-row"><span>Рекорд посылок</span><b id="record">0</b></div>
-          <div class="record-row"><span>Заработано всего</span><b id="totalEarned">0 zł</b></div>
-          <div class="record-row"><span>Улучшений куплено</span><b id="upgradeCount">0</b></div>
-          <div class="record-row"><span>Смен отработано</span><b id="shiftsDone">0</b></div>
-          <div class="record-row"><span>Проверок пройдено</span><b id="bossWins">0</b></div>
-          <div class="record-row"><span>Рассортировано бригадой</span><b id="sortedCount">0</b></div>
-          <div class="record-row"><span>Лучшее комбо</span><b id="bestCombo">0</b></div>
-          <div class="record-row"><span>Время в игре</span><b id="playTime">0 мин</b></div>
-          <p class="muted note">Рекорды хранятся на этом устройстве. Перенести прогресс можно через код сохранения в настройках.</p>
+          <div class="panel-heading"><div><div class="eyebrow" data-i18n="local_rank">ЛОКАЛЬНЫЙ РЕЙТИНГ</div><h2 data-i18n="records_h">Личные рекорды</h2></div><span class="panel-icon" data-icon="trophy"></span></div>
+          <div class="record-row"><span data-i18n="rec_parcels">Рекорд посылок</span><b id="record">0</b></div>
+          <div class="record-row"><span data-i18n="rec_earned">Заработано всего</span><b id="totalEarned">0 zł</b></div>
+          <div class="record-row"><span data-i18n="rec_upg">Улучшений куплено</span><b id="upgradeCount">0</b></div>
+          <div class="record-row"><span data-i18n="rec_shifts">Смен отработано</span><b id="shiftsDone">0</b></div>
+          <div class="record-row"><span data-i18n="rec_boss">Проверок пройдено</span><b id="bossWins">0</b></div>
+          <div class="record-row"><span data-i18n="rec_sorted">Рассортировано бригадой</span><b id="sortedCount">0</b></div>
+          <div class="record-row"><span data-i18n="rec_combo">Лучшее комбо</span><b id="bestCombo">0</b></div>
+          <div class="record-row"><span data-i18n="rec_time">Время в игре</span><b id="playTime">0 мин</b></div>
+          <p class="muted note" data-i18n="rec_note">Рекорды хранятся на этом устройстве. Перенести прогресс можно через код сохранения в настройках.</p>
         </article>
       </aside>
     </div>
@@ -233,7 +234,7 @@
     <footer>
       <span>DPD WAREHOUSE TYCOON <b>© 2026</b></span>
       <span>FAN-MADE GAME · NOT AN OFFICIAL DPD PRODUCT</span>
-      <button type="button" id="resetBtn">СБРОСИТЬ ПРОГРЕСС</button>
+      <button type="button" id="resetBtn" data-i18n="reset_btn">СБРОСИТЬ ПРОГРЕСС</button>
     </footer>
   </main>
 
@@ -245,6 +246,7 @@
 
   <div class="float-layer" id="floatLayer" aria-hidden="true"></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="i18n.js"></script>
   <script src="intro.js"></script>
   <script src="game.js"></script>
 </body>
