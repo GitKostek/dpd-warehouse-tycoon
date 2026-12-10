@@ -1,0 +1,60 @@
+# Публикует сайт из zip-архива: загрузи zip в корень репозитория — сайт обновится сам.
+# Берётся zip из последнего коммита (или самая свежая версия по имени), распаковывается
+# и выкладывается на GitHub Pages. Распакованные файлы в репозиторий не коммитятся.
+name: Deploy site from zip
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Unpack the newest zip
+        run: |
+          ZIP=$(git log -1 --name-only --pretty=format: --diff-filter=AM -- '*.zip' | grep -v '^$' | head -n 1)
+          if [ -z "$ZIP" ] || [ ! -f "$ZIP" ]; then
+            ZIP=$(ls -1 *.zip 2>/dev/null | sort -V | tail -n 1)
+          fi
+          if [ -z "$ZIP" ]; then
+            echo "::error::В корне репозитория нет zip-архива"
+            exit 1
+          fi
+          echo "Публикую: $ZIP"
+          mkdir -p unpacked _site
+          unzip -q -o "$ZIP" -d unpacked
+          INDEX=$(find unpacked -name index.html | awk '{ print length, $0 }' | sort -n | head -n 1 | cut -d' ' -f2-)
+          if [ -z "$INDEX" ]; then
+            echo "::error::В архиве нет index.html"
+            exit 1
+          fi
+          cp -r "$(dirname "$INDEX")"/. _site/
+          touch _site/.nojekyll
+          ls -la _site
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
