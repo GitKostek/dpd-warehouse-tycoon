@@ -2303,3 +2303,15 @@ body.role-on .role-stage { position: relative; }
 /* волна: значок под счётом, жёлоб в красно-жёлтую полоску */
 .sg-wave { position: static; translate: none; margin-top: 2px; padding: 2px 7px; font: 800 12px var(--sans); }
 .sg-field.wave .sg-chute { background: repeating-linear-gradient(180deg, #5a4a2a 0 5px, #3d3f3a 5px 11px); border-color: #d8a42a; }
+
+/* 1.20.1: проверка начальника на любом участке */
+.rs-fight { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 10px; padding: 7px 12px 8px; background: #3a1518; border-bottom: 2px solid var(--signal); color: #fff; }
+.rs-fight[hidden] { display: none; }
+.rf-name { font: 800 13px var(--sans); white-space: nowrap; }
+.rf-bar { height: 8px; background: #5a2a2e; border: 1px solid #000; border-radius: 1px; overflow: hidden; }
+.rf-bar span { display: block; height: 100%; background: var(--signal); transition: width .15s; }
+.rf-time { font: 700 15px var(--cond); white-space: nowrap; }
+.rs-fight small { grid-column: 1 / -1; font: 500 11.5px var(--sans); color: #f3c2c5; }
+.rs-fight.shield .rf-bar span { background: #8a8f91; }
+.rs-fight.shield .rf-name::after { content: " · ☕"; }
+@media (max-width: 600px) { .rf-name { font-size: 12px; } .rs-fight small { font-size: 11px; } }

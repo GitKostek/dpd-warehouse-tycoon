@@ -12,7 +12,7 @@
   const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
   const SAVE_KEY = "dpd-warehouse-tycoon-v1";
   const SAVE_VERSION = 4;
-  const BUILD = "1.20.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+  const BUILD = "1.20.1";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
   const CODE_PREFIX = "DPDWT2:";
   const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
   const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
@@ -1028,7 +1028,7 @@
     if (rolePick) { chooseRole(state.role); return; }          // «Остаться на своём участке»
     if (briefing) { endBriefing(); return; }
     if (brk) { restartClass($("breakSkip"), "nudge"); return; }   // на перерыве сканер лежит; вернуться можно кнопкой
-    if (boss.active) { attackBoss(); return; }
+    if (boss.active) { if (state.role === "scan") attackBoss(); else if (roleGame) restartClass(roleGame.root, "nudge"); return; }
     if (boss.exiting) return;
     if (state.role !== "scan") { if (roleGame) restartClass(roleGame.root, "nudge"); return; }   // руки заняты на другом участке
     const now = performance.now();
@@ -1220,8 +1220,9 @@
 
   function throwReport(onHit) {
     const fx = $("sceneFx");
-    if (reduceMotion || !crew.player || fx.querySelectorAll(".fx-report").length > 10) { onHit(); return; }
-    const from = scenePoint(crew.player, 0.4), to = scenePoint($("bossBody"), 0.35);
+    const src = (state.role === "truck" && $("myTruck")) || crew.player;
+    if (reduceMotion || !src || fx.querySelectorAll(".fx-report").length > 10) { onHit(); return; }
+    const from = scenePoint(src, 0.4), to = scenePoint($("bossBody"), 0.35);
     const cx = (from.x + to.x) / 2, cy = Math.min(from.y, to.y) - 70;
     const frames = [];
     for (let i = 0; i <= 10; i++) {
@@ -1716,7 +1717,7 @@
   let roleRaf = 0, roleLast = 0;
   const roleKeys = new Set();
 
-  const rolePlaying = () => state.role !== "scan" && !rolePick && !briefing && !brk && !outro && !introActive && !boss.active && !boss.exiting;
+  const rolePlaying = () => state.role !== "scan" && !rolePick && !briefing && !brk && !outro && !introActive;
   const roleLive = () => rolePlaying() && !roleHelp && !document.hidden && !modal.open && !(mobileTabs() && document.body.dataset.tab !== "floor");
 
   function roleXpAdd(id, n) {
@@ -1746,6 +1747,45 @@
     requestRender();
   }
   function playerBend() { if (crew.player) restartClass(crew.player, "bend"); }
+  // Проверка начальника на любом участке: верная работа бьёт по отчёту, ошибки его «лечат».
+  function roleHit(mult) {
+    if (!boss.active || boss.exiting) return;
+    if (performance.now() < boss.shieldUntil) {
+      const h = scenePoint($("bossBody"), 0.12);
+      sceneNum(t("not_counted"), h.x, h.y - 14, "block");
+      return;
+    }
+    const dmg = bossDamage() * mult;
+    throwReport(() => hitFx(dmg));
+    sfx("throw");
+    damageBoss(dmg);
+  }
+  function bossHeal(mult) {
+    if (!boss.active || boss.exiting) return;
+    const n = bossDamage() * mult;
+    state.bossHp = Math.min(fightMax(), state.bossHp + n);
+    updateActorHud();
+    const h = scenePoint($("bossBody"), 0.12);
+    sceneNum(t("boss_heal", { n: fmt(n) }), h.x, h.y - 14, "bad");
+    if (performance.now() >= boss.bubbleUntil) bossSay(bossLine(bossInfo(), "miss"), 1400);
+    requestRender();
+  }
+  function renderRoleFight() {
+    const el = roleGame && roleGame.root.querySelector(".rs-fight");
+    if (!el) return;
+    const on = boss.active;
+    if (el.hidden === on) el.hidden = !on;
+    if (!on) return;
+    const info = bossInfo();
+    const name = t("rf_title", { b: info.fullName });
+    const ne = el.querySelector(".rf-name");
+    if (ne.textContent !== name) ne.textContent = name;
+    el.querySelector(".rf-bar span").style.width = `${clamp(state.bossHp / fightMax() * 100, 0, 100).toFixed(1)}%`;
+    const sec = `${Math.max(0, Math.ceil((boss.endsAt - performance.now()) / 1000))} ${t("sec_short")}`;
+    const te = el.querySelector(".rf-time");
+    if (te.textContent !== sec) te.textContent = sec;
+    el.classList.toggle("shield", performance.now() < boss.shieldUntil);
+  }
 
   /* ---- where the player stands in the hall ---- */
   function placePlayer() {
@@ -1869,7 +1909,7 @@
     roleLast = ts;
     const live = roleLive();
     roleGame.root.classList.toggle("paused", !live && !roleHelp);
-    try { roleGame.frame(live ? dt : 0, live); } catch (e) { if (loopErrors++ < 3) console.error(e); }
+    try { roleGame.frame(live ? dt : 0, live); renderRoleFight(); } catch (e) { if (loopErrors++ < 3) console.error(e); }
     roleRaf = requestAnimationFrame(roleFrame);
   }
 
@@ -1877,12 +1917,13 @@
   function helpBody(id) {
     const perks = PERKS[id].map((lv, n) => `<li class="${roleLevel(id) >= lv ? "on" : ""}"><b>${t("rp_lvl", { n: lv })}</b><span>${t(`perk_${id}_${n}`)}</span></li>`).join("");
     return `<b class="rh-title">${t("rh_title", { r: t("role_" + id) })}</b>
-      <ul class="rh-rules">${t("rh_" + id).split("|").map(x => `<li>${x}</li>`).join("")}</ul>
+      <ul class="rh-rules">${t("rh_" + id).split("|").map(x => `<li>${x}</li>`).join("")}<li>${t("rh_boss")}</li></ul>
       <b class="rh-sub">${t("rh_perks")}</b>
       <ul class="rh-perks">${perks}</ul>`;
   }
   function stageHead(id) {
     return `<div class="rs-head"><span class="rs-ic">${icon(ROLE_ICON[id])}</span><b class="rs-name">${t("role_" + id)}</b><small class="rs-lvl"></small><i class="rs-xp"><span></span></i><em class="rs-short" hidden>×1,5</em><span class="rs-info"></span><button type="button" class="rs-q" title="${t("rh_btn")}" aria-label="${t("rh_btn")}">?</button></div>
+      <div class="rs-fight" hidden><b class="rf-name"></b><i class="rf-bar"><span></span></i><span class="rf-time"></span><small>${t("rf_hint_" + id)}</small></div>
       <div class="rs-help" hidden><div class="rh-body">${helpBody(id)}</div><button type="button" class="btn btn-primary rh-ok">${t("rh_ok")}</button></div>`;
   }
   function refreshHelp() {
@@ -2020,6 +2061,7 @@
         roleXpAdd("sort", 1);
         taskEvent("r_sort");
         taskEvent("r_streak", g.streak);
+        roleHit(3);
         if (bin < 3) putInCage(CAGES[bin], p.type);   // посылка правда оказывается в клетке на складе
         else { state.fixes++; taskEvent("fix"); }
         playerBend();
@@ -2031,6 +2073,7 @@
         state.shiftSortBad++;
         roleSay(msg, p.bin === 3 ? t("sg_wrong_lost") : t("sg_wrong", { c: CAGES[p.bin].city }), "bad");
         sfx("block");
+        bossHeal(2);
       }
       g.cur = null;
       g.wait = g.wave > 0 ? 0.12 : 0.22;
@@ -2204,6 +2247,7 @@
       const reward = pp.pay * basePay() * 2.6 * (b.span > 1 ? 1.7 : 1) * mult() * roleMult("unload");
       roleCredit(b.type, reward, pp.xp, b.el, pp.pay >= 10);
       roleXpAdd("unload", 1);
+      roleHit(b.span > 1 ? 3 : 2);
       spawnBox(b.type);                 // коробка уезжает по ленте на складе
       playerBend();
       dropSound();
@@ -2261,6 +2305,7 @@
       log(t("ul_collapse", { n: tops.length }), "EVENT");
       xsfx("slam");
       setTimeout(() => xsfx("crunch"), 380);
+      bossHeal(3);
       if (!g.boxes.length) wallDone();
     }
     // Стена кончилась: дальше следующая (она стояла за ней) или прицеп пуст.
@@ -2430,6 +2475,7 @@
       taskEvent("r_trip");
       taskEvent("r_ontime", g.run);
       roleXpAdd("truck", 5);
+      roleHit(12);
       roleSay(msg, onTime ? (g.run > 1 ? t("tr_done_run", { m: money(reward), r: g.run }) : t("tr_done", { m: money(reward) })) : t("tr_done_late", { m: money(reward) }), onTime ? "ok" : "warn");
       // То, что ты привёз, видно на складе.
       if (j.kind === "in" && !reduceMotion) for (let k = 0; k < 4; k++) setTimeout(() => spawnBox(pick(["standard", "standard", "fragile", "heavy"])), k * 420);
@@ -2460,6 +2506,7 @@
       state.bumps++;
       state.cleanRun = 0;
       sfx("block");
+      bossHeal(4);
       if (state.bumps === 3) {
         state.safeShifts = 0;
         renderSceneInfo();
@@ -2534,7 +2581,7 @@
         if (g.lift >= 0.35) {
           g.lift = 0;
           xsfx("hiss");
-          if (j.phase === "pick") { j.phase = "drop"; g.load = { kind: j.load, color: j.color }; xsfx("clang"); }
+          if (j.phase === "pick") { j.phase = "drop"; g.load = { kind: j.load, color: j.color }; xsfx("clang"); roleHit(6); }
           else deliver();
         }
       }
@@ -4735,7 +4782,7 @@
       document.body.classList.toggle("mb-on", mobileBarOn);
     }).observe($("workBtn"));
   }
-  $("bossBtn").addEventListener("click", () => boss.active ? attackBoss() : startBoss());
+  $("bossBtn").addEventListener("click", () => boss.active ? (state.role === "scan" ? attackBoss() : goFloor()) : startBoss());
   $("bossReady").addEventListener("click", startBoss);
   $("bossBody").addEventListener("click", attackBoss);
   $("repairBtn").addEventListener("click", repair);

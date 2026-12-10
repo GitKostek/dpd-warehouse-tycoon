@@ -36,6 +36,13 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
+## Boss check on every station 1.20.1
+
+- The boss check now works on every station, not only the scanner. You keep working: on the cages each correct parcel hits the report, in unloading each box does, and on the truck lifting and delivering a load do. Mistakes help the boss: a wrong cage, a collapse or a bump gives him back some HP.
+- During the check the station shows a red strip with the boss's name, his report bar and the time left.
+- Space and the report button only attack on the scanner, so you cannot leave your station and just click.
+- On the pallet truck, reports now fly from your truck instead of from an invisible player.
+
 ## Stations, second pass 1.20.0
 
 - **How to work** card: the first time you go to a station, a short card explains the rules. The **?** button in the station header opens it again.

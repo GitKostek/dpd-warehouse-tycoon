@@ -1,4 +1,4 @@
-/* DPD Warehouse Tycoon — languages: русский / polski (build 1.20.0)
+/* DPD Warehouse Tycoon — languages: русский / polski (build 1.20.1)
  * window.I18N.t(key, vars) — перевод строки, {name} в строке заменяется на vars.name.
  * В HTML: data-i18n="key" (текст), data-i18n-html="key" (разметка), data-i18n-attr="aria-label:key;title:key".
  * Кнопки с data-lang="ru|pl" переключают язык. Выбор хранится в localStorage отдельно от сохранения игры.
@@ -395,6 +395,12 @@
     task_r_trip: ["Сделай рейсов на вузеке: {n}", "Zrób kursów wózkiem: {n}"],
     task_r_ontime: ["{n} рейсов вовремя подряд", "{n} kursów na czas z rzędu"],
     lbl_roles: ["Участки", "Stanowiska"],
+    rf_title: ["{b} ждёт отчёт", "{b} czeka na raport"],
+    rf_hint_sort: ["верная посылка бьёт по отчёту, ошибка лечит начальника", "dobra paczka bije w raport, błąd leczy szefa"],
+    rf_hint_unload: ["каждая коробка бьёт по отчёту, обвал лечит начальника", "każda paczka bije w raport, zawał leczy szefa"],
+    rf_hint_truck: ["подъём и доставка бьют по отчёту, наезд лечит начальника", "podniesienie i dostawa biją w raport, potrącenie leczy szefa"],
+    rh_boss: ["Пришёл начальник с проверкой — не бросай участок: верная работа бьёт по его отчёту, ошибки его лечат.", "Przyszedł szef z kontrolą — nie zostawiaj stanowiska: dobra robota bije w jego raport, błędy go leczą."],
+    boss_heal: ["Ошибка! +{n} HP", "Błąd! +{n} HP"],
     rep_sort: ["Клетки: {n} · точность {a}%", "Klatki: {n} · celność {a}%"],
     rep_unload: ["Прицепов: {n}", "Naczep: {n}"],
     rep_truck: ["Рейсов: {n} · наездов: {b}", "Kursów: {n} · potrąceń: {b}"],
