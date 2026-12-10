@@ -1,4 +1,4 @@
-/* DPD Warehouse Tycoon — game logic (build 1.6.0)
+/* DPD Warehouse Tycoon — game logic (build 1.10.0)
  * Fan-made, unofficial. Single static file, no dependencies.
  * Save key is unchanged since 1.0, old saves are migrated automatically.
  */
@@ -12,9 +12,14 @@
   const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
   const SAVE_KEY = "dpd-warehouse-tycoon-v1";
   const SAVE_VERSION = 4;
+  const BUILD = "1.20.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
   const CODE_PREFIX = "DPDWT2:";
   const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
-  const SHIFT_START = 22 * 60;    // смена начинается в 22:00
+  const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
+  const BREAK_AT = 240, BREAK_LEN = 30;   // перерыв 04:00–04:30 (игровые минуты от начала смены)
+  const RESTED_MULT = 1.15;               // досидели перерыв — бригада быстрее до конца смены
+  const COURIER_AT = 330;                 // 05:30 — к воротам подъезжают курьеры
+  const COURIERS = 12, COURIER_GAP = 7;   // 12 машин за смену, новая примерно каждые 7 минут
   const SHIFT_BONUS = 0.10;       // премия в конце смены — 10% от заработанного за смену
   const OFFLINE_CAP = 4 * 3600;   // офлайн-доход начисляется максимум за 4 часа
   const OFFLINE_RATE = 0.5;       // ...и на половине обычной скорости
@@ -69,6 +74,7 @@
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     clock: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M10 2h4"/>',
     flame: '<path d="M12 21a6 6 0 0 0 6-6c0-4-3-6-4-10-2 2-3 4-3 6-1-1-1.5-2-1.5-3C7 10 6 12.5 6 15a6 6 0 0 0 6 6z"/>',
+    cage: '<rect x="4" y="3" width="16" height="16" rx="1"/><path d="M4 8.3h16M4 13.6h16M9.3 3v16M14.7 3v16"/><circle cx="7" cy="21" r="1"/><circle cx="17" cy="21" r="1"/>',
     pallet: '<path d="M3 17h18M3 20h18M5 17v3M12 17v3M19 17v3"/><rect x="5" y="9" width="6" height="8"/><rect x="13" y="11" width="6" height="6"/><rect x="8" y="3" width="6" height="6"/>'
   };
   const icon = name => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ""}</svg>`;
@@ -77,30 +83,53 @@
   /* ======================================================================
    * Scene art (flat SVG, no gradients or gloss)
    * ==================================================================== */
-  function workerSVG({ helmet = "#e8ecea", vest = "#e9c548", vestDark = "#c9a63a", skin = "#d6a37c", tool = "" } = {}) {
-    const scanner = tool === "scanner" ? '<g class="w-tool"><rect x="2" y="41.5" width="8" height="4" rx="1" fill="#1e2427"/><rect x="2" y="42.2" width="2" height="2.6" fill="#e52b3c"/></g>' : "";
-    const board = tool === "clipboard" ? '<g class="w-tool"><rect x="1" y="36" width="9" height="11" rx="1" fill="#b68a52"/><rect x="2.4" y="38" width="6.2" height="8" fill="#f2f2ee"/></g>' : "";
-    return `<svg viewBox="0 0 40 72" aria-hidden="true">
-      <g class="w-leg w-leg-l"><rect x="13" y="44" width="6" height="23" rx="2" fill="#2a3134"/><rect x="12" y="65" width="8" height="4" rx="1.5" fill="#151a1c"/></g>
-      <g class="w-leg w-leg-r"><rect x="21" y="44" width="6" height="23" rx="2" fill="#2a3134"/><rect x="20" y="65" width="8" height="4" rx="1.5" fill="#151a1c"/></g>
-      <rect x="10" y="22" width="20" height="25" rx="5" fill="#3b4549"/>
-      <path d="M12 24h16v21H12z" fill="${vest}"/><path d="M18.5 24h3v21h-3z" fill="${vestDark}"/>
-      <rect x="12" y="33" width="16" height="2.4" fill="#dfe5e6"/><rect x="12" y="39" width="16" height="2.4" fill="#dfe5e6"/>
-      <g class="w-arm w-arm-l"><rect x="5" y="24" width="6" height="18" rx="3" fill="#3b4549"/><circle cx="8" cy="42.5" r="2.6" fill="${skin}"/>${scanner}${board}</g>
-      <g class="w-arm w-arm-r"><rect x="29" y="24" width="6" height="18" rx="3" fill="#3b4549"/><circle cx="32" cy="42.5" r="2.6" fill="${skin}"/>
-        <g class="w-can"><rect x="30" y="40" width="4.5" height="7" rx="1" fill="#3a7bd5"/><rect x="30" y="42" width="4.5" height="1.5" fill="#e9c548"/></g></g>
-      <circle cx="20" cy="14.5" r="6.3" fill="${skin}"/>
-      <circle cx="17.8" cy="15.4" r=".8" fill="#1c1f20"/><circle cx="22.2" cy="15.4" r=".8" fill="#1c1f20"/>
-      <path d="M12.6 13a7.4 7.4 0 0 1 14.8 0z" fill="${helmet}"/><rect x="11" y="12" width="18" height="2.4" rx="1.2" fill="${helmet}"/>
-      <g class="w-box"><rect x="9" y="27" width="22" height="15" rx="1" fill="#b5793f" stroke="#7c4f27" stroke-width=".8"/><rect x="18" y="27" width="4" height="15" fill="#d6a467"/><rect x="24" y="36" width="5" height="3.5" fill="#eef0ea"/><rect x="10" y="27.5" width="7" height="4" style="fill: var(--tag, #eef0ea)"/><rect x="11" y="34" width="5" height="5" rx="1" fill="#d8293a"/><path d="M12 36.2h3v2h-3z" fill="none" stroke="#fff" stroke-width=".6"/></g>
-    </svg>`;
+  // Работники склада в профиль (лицом вправо; влево — зеркально через CSS), с тонким контуром.
+  // Без касок: обычные причёски, у половины наушники; разная одежда, жилетки не у всех.
+  const INK = "#1b1c1a";
+  const HAIR = {
+    short: c => `<path d="M15.3 13.4c-.4-4.6 2.4-7.6 6.8-7.6c3.4 0 5.8 1.8 6.4 4.4c-2.2-.9-4.6-.9-6.6-.2c-.4 1.3-1.2 2.2-2.4 2.6c-.5 1.3-.6 2.9-.4 4.4c-1.6-.6-3.2-1.8-3.8-3.6z" fill="${c}"/>`,
+    buzz: c => `<path d="M15.7 12.6c.2-4 2.8-6.4 6.4-6.4c3 0 5.2 1.5 5.9 3.6c-2.4-.6-5-.5-7.2.3c-.8 1-1 2.4-1 3.8c-1.6-.1-3.2-.4-4.1-1.3z" fill="${c}"/>`,
+    long: c => `<path d="M15.8 11.4c-1.6 3.2-1.8 7.8-.6 11.4l3.8-.3c-.9-2.8-.9-5.6.1-8.2z" fill="${c}"/><path d="M15.3 13.4c-.4-4.6 2.4-7.6 6.8-7.6c3.4 0 5.8 1.8 6.4 4.4c-2.2-.9-4.6-.9-6.6-.2c-.4 1.3-1.2 2.2-2.4 2.6c-.5 1.3-.6 2.9-.4 4.4c-1.6-.6-3.2-1.8-3.8-3.6z" fill="${c}"/>`,
+    beanie: c => `<path d="M15.2 12.8c-.6-4.6 2.4-7.4 7-7.4c3.6 0 6.2 2 6.6 5.6l.2 1.6c-4.6-1.2-9.2-1.2-13.8.2z" fill="${c}"/><path d="M14.8 13c4.8-1.6 9.8-1.6 14.4-.2l-.2 1.8c-4.6-1.2-9.4-1.2-14 .2z" fill="${c}" style="filter:brightness(1.25)"/>`,
+    hood: c => `<path d="M13.8 22.2c-1.8-4.4-1.6-10 1.2-13.6c2.4-3 6.2-4 9.6-3c3 .9 4.8 3.2 5.2 6.2c-3.6-1.6-8-1.4-10.6.6c-1.6 1.4-2 4-1.6 6.6l.4 3.6z" fill="${c}" style="filter:brightness(1.15)"/>`,
+    curly: c => `<path d="M14.6 14.4c-1.4-1.6-1-3.8.6-4.6c-.4-2.2 1.4-3.8 3.4-3.4c.8-1.8 3.4-2.2 4.8-.8c1.8-.8 4 .2 4.4 2c1.8.4 2.6 2.4 1.6 3.8c-1.6-.6-3.4-.4-4.6.4c-.8-1-2.4-1.2-3.4-.4c-.8 1.4-.6 3.2.2 4.4c-1.2.8-3 .4-3.6-.8c-1.2.6-2.8.4-3.4-.6z" fill="${c}"/>`,
+    bun: c => `<circle cx="16.2" cy="8.2" r="2.5" fill="${c}"/><path d="M15.3 13.4c-.4-4.6 2.4-7.6 6.8-7.6c3.4 0 5.8 1.8 6.4 4.4c-2.2-.9-4.6-.9-6.6-.2c-.4 1.3-1.2 2.2-2.4 2.6c-.5 1.3-.6 2.9-.4 4.4c-1.6-.6-3.2-1.8-3.8-3.6z" fill="${c}"/>`
+  };
+  function workerSVG({ hair = "#3a2a20", style = "short", phones = "", top = "#3a414a", pants = "#262a2f", vest = "#e9c548", broad = false, skin = "#d6a37c", tool = "", lower = "", stripe = false } = {}) {
+    const torso = broad
+      ? "M13.4 24.6c.5-3.2 2.6-3.6 6.6-3.6c4.4 0 6.8.6 7.4 3.6l1 19.4c-5.2 1.6-10.4 1.6-15.6 0z"
+      : "M14.6 24.6c.4-3 2.2-3.4 5.4-3.4c3.8 0 5.6.4 6.2 3.4l.8 19.4c-4.4 1.4-8.6 1.4-12.8 0z";
+    const vestShape = broad ? "M14.2 25.6h13.8l.8 17.6c-4.8 1.3-9.6 1.3-14.4 0z" : "M15.2 25.6h11.2l.7 17.6c-4 1.2-8 1.2-12 0z";
+    const vx1 = broad ? 14 : 15, vx2 = broad ? 28.8 : 27.2;
+    const vestSvg = vest ? `<path d="${vestShape}" fill="${vest}"/><path d="M${vx1} 33.2H${vx2}M${vx1} 38.2H${vx2 + .2}" stroke="#e8ece8" stroke-width="1.6" fill="none"/>` : "";
+    const arm = cls => `<rect x="18.3" y="24" width="4.6" height="17.6" rx="2.3" fill="${top}"/><circle cx="20.6" cy="42.3" r="2.2" fill="${skin}"/>`;
+    const scanner = tool === "scanner" ? `<g class="w-tool"><rect x="18.4" y="41.2" width="4.4" height="8" rx="1" fill="#22272b"/><rect x="21.6" y="43" width="2.8" height="2.6" rx=".6" fill="#22272b"/><rect class="w-led" x="19.4" y="47" width="2.4" height="1.4" fill="#e52b3c" stroke="none"/></g>` : "";
+    const board = tool === "clipboard" ? '<g class="w-tool"><rect x="16.4" y="40" width="9" height="11" rx="1" fill="#b68a52"/><rect x="17.8" y="42" width="6.2" height="8" fill="#f2f2ee"/></g>' : "";
+    const laser = tool === "scanner" ? '<g stroke="none"><path class="w-laser" d="M40.5 38L67 56L61 61.5z" fill="#ff3b4d"/><path class="w-laser w-laser-core" d="M40.5 38L64 59" stroke="#ffe3e6" stroke-width=".9"/></g>' : "";
+    const cans = phones ? `<path d="M17.2 9.4c1.8-3.8 7-4.2 9.6-.9" fill="none" stroke="${INK}" stroke-width="1.5"/><ellipse cx="19.3" cy="14.2" rx="2.1" ry="2.7" fill="${phones}"/>` : "";
+    return `<svg viewBox="0 0 40 72" aria-hidden="true"><g stroke="${INK}" stroke-width=".9" stroke-linejoin="round">
+      <g class="w-arm w-arm-l" style="filter:brightness(.82)">${arm()}</g>
+      <g class="w-leg w-leg-l"><rect x="16.6" y="43" width="5.4" height="22" rx="2" fill="${pants}" style="filter:brightness(.82)"/><path d="M15.8 64.2h7.4c1.6 0 2.6 1 2.6 2.4v.8H15.8z" fill="#1d2023"/></g>
+      <g class="w-leg w-leg-r"><rect x="19.2" y="43" width="5.4" height="22" rx="2" fill="${pants}"/><rect x="19.4" y="43.6" width="1.5" height="20.4" fill="#000" opacity=".2" stroke="none"/>${stripe ? '<path d="M23.4 45v18" stroke="#e8ebe8" stroke-width=".9"/>' : ""}<path d="M18.4 64.2h7.4c1.6 0 2.6 1 2.6 2.4v.8H18.4z" fill="#26292d"/></g>
+      <path d="${torso}" fill="${top}"/>${lower ? `<path d="${broad ? "M13.9 33h14.4l.6 11c-5.2 1.6-10.4 1.6-15.6 0z" : "M14.9 33h11.8l.6 11c-4.4 1.4-8.6 1.4-12.8 0z"}" fill="${lower}"/>` : ""}${vestSvg}<path d="${broad ? "M13.4 24.6c.3-2 1.3-3 3-3.4l-.3 23.4c-1-.2-2-.4-3-.7z" : "M14.6 24.6c.3-1.9 1.1-2.8 2.4-3.2l-.3 23c-.9-.1-1.8-.3-2.7-.6z"}" fill="#000" opacity=".2" stroke="none"/>
+      <rect x="18.9" y="18.6" width="4.6" height="4" fill="${skin}"/>
+      <path d="M15.6 13.6c0-4.4 2.8-7.2 6.6-7.2c3.6 0 6.2 2.4 6.4 6l1.5 2.6c.3.5 0 .9-.6.9h-1v1.6c0 1.6-1.2 2.6-2.8 2.6h-1.6l-.2 1.4h-5.4c-1.8-1.4-2.9-4.2-2.9-7.9z" fill="${skin}"/>
+      <ellipse cx="19.4" cy="14.2" rx="1.1" ry="1.5" fill="${skin}" stroke-width=".7"/>
+      <path d="M25.3 12.3v1.5" stroke="${INK}" stroke-width="1.2" stroke-linecap="round"/>
+      <path d="M24.4 10.7l2.1.4" stroke="${INK}" stroke-width=".8" stroke-linecap="round"/>
+      <path d="M26.3 17.4h1.2" stroke="${INK}" stroke-width=".7" stroke-linecap="round"/>
+      ${(HAIR[style] || HAIR.short)(hair)}${cans}
+      <g class="w-box"><rect x="23" y="25" width="14.5" height="12.5" rx=".8" fill="#b5793f"/><path d="M30.2 25v12.5" stroke="#d6a467" stroke-width="2.4"/><rect x="24" y="26" width="5" height="3.2" fill="var(--tag, #eef0ea)" stroke="none" style="fill: var(--tag, #eef0ea)"/><rect x="32" y="31.5" width="4" height="4" rx=".8" fill="#d8293a" stroke="none"/></g>
+      <g class="w-arm w-arm-r">${arm()}${scanner}${board}<g class="w-can"><rect x="19.2" y="39.6" width="3" height="5.4" rx=".8" fill="#3a7bd5"/></g></g>
+      ${laser}
+    </g></svg>`;
   }
 
   // Внешность начальства. id остаются прежними (совместимость), меняются только вид и имена.
   const BOSS_LOOKS = {
     norbid: { skin: "#f2d3bb", hair: "#7d5f3e", brow: "#3b2a1e", top: "#2f3a40", slim: true, head: "norwid", legs: 32 },
     kacper: { skin: "#ecc3a2", hair: "#f1dc93", brow: "#b8973f", top: "#4d5d6b", head: "spiky", mouth: "braces", hold: "clipboard", legs: 42 },
-    marcin: { skin: "#d9a47e", hair: "#4a3426", brow: "#2a201b", top: "#3a4248", head: "helmet", face: "mustache", hold: "mug", legs: 32 }
+    marcin: { skin: "#d9a47e", hair: "#4a3426", brow: "#2a201b", top: "#3a4248", head: "short", face: "mustache", hold: "mug", legs: 32 }
   };
   const MOUTHS = {
     basic: `<g fill="none" stroke="#3a2420" stroke-width="1.3" stroke-linecap="round">
@@ -126,9 +155,9 @@
       <path d="M15.6 19q-1-9.6 2.6-12.6q3-2.4 5.8-1.6q2.8-.8 5.8 1.6q3.6 3 2.6 12.6q-.4 2.6-1.4 3.8l-.2-8.4q-1.8-5-6.8-5.4q-5 .4-6.8 5.4l-.2 8.4q-1-1.2-1.4-3.8z" fill="${L.hair}"/>
       <circle cx="16.4" cy="18.4" r="1.7" fill="${L.skin}"/><circle cx="31.6" cy="18.4" r="1.7" fill="${L.skin}"/>
       <path d="M16.8 14.2q-.2-7.4 7.2-7.6q7.4.2 7.2 7.6l-.4 6.4q-.8 5.2-4.6 7.2l-2.2.6-2.2-.6q-3.8-2-4.6-7.2z" fill="${L.skin}"/>
-      <path d="M18.4 22.6q1 4.2 3.6 5.2l2 .5 2-.5q2.6-1 3.6-5.2q-2.4 3-5.6 3.1q-3.2-.1-5.6-3.1z" fill="${L.hair}" opacity=".28"/>
+      <path d="M18.4 22.6q1 4.2 3.6 5.2l2 .5 2-.5q2.6-1 3.6-5.2q-2.4 3-5.6 3.1q-3.2-.1-5.6-3.1z" fill="${L.hair}" opacity=".28" stroke="none"/>
       <path d="M24 7q-3.6.3-5.8 3.4q-.9 1.9-.5 4.2q1.4-3 3.4-4q-.6 2 .3 3.3q.8-3.5 2.6-5.6zM24 7q3.6.3 5.8 3.4q.9 1.9.5 4.2q-1.4-3-3.4-4q.6 2-.3 3.3q-.8-3.5-2.6-5.6z" fill="${L.hair}"/>
-      <g class="b-eyes"><circle cx="21" cy="17.8" r="1.25" fill="#8fb7d6"/><circle cx="27" cy="17.8" r="1.25" fill="#8fb7d6"/><circle cx="21" cy="17.8" r=".55" fill="#1c1f20"/><circle cx="27" cy="17.8" r=".55" fill="#1c1f20"/></g>
+      <g class="b-eyes" stroke="none"><circle cx="21" cy="17.8" r="1.25" fill="#8fb7d6"/><circle cx="27" cy="17.8" r="1.25" fill="#8fb7d6"/><circle cx="21" cy="17.8" r=".55" fill="#1c1f20"/><circle cx="27" cy="17.8" r=".55" fill="#1c1f20"/></g>
       <path class="m m-angry m-smug" d="M18.9 15.4 22.6 15.9M29.1 15.4 25.4 15.9" stroke="${L.brow}" stroke-width="1.25" stroke-linecap="round"/>
       <path class="m m-worried m-beaten" d="M19 16 22.6 15M29 16 25.4 15" stroke="${L.brow}" stroke-width="1.25" stroke-linecap="round"/>
       <path d="M24.1 17.6l-.4 3.5h1" fill="none" stroke="#c99a80" stroke-width=".7" stroke-linecap="round" stroke-linejoin="round"/>
@@ -137,13 +166,14 @@
     }
     const hair = {
       helmet: '<path d="M14.6 13.8a9.4 9.4 0 0 1 18.8 0z" fill="#eceff0"/><rect x="13" y="12.6" width="22" height="2.4" rx="1.2" fill="#cfd6d8"/><rect x="23" y="4.6" width="2" height="8" fill="#e52b3c"/>',
+      short: `<path d="M15 16q-.5-9.5 9-9.5q9.5 0 9 9q-3-4-10-4q-5 .5-8 4.5z" fill="${L.hair}"/>`,
       spiky: `<path d="M14.8 15.5l1.4-5.5 2.6 3 1.6-5.5 2.6 4 1.6-5.5 2.4 4.5 2-4 1 5 1.6 4.5q-8.8-3.6-17.4-.5z" fill="${L.hair}"/>`
     }[L.head] || "";
     const face = L.face === "mustache" ? `<path d="M19.4 21.4q2.3-1.6 4.6-.4q2.3-1.2 4.6.4q-2.3 1.4-4.6.5q-2.3.9-4.6-.5z" fill="${L.hair}"/>` : "";
     return `
       <circle cx="15.2" cy="18.5" r="2" fill="${L.skin}"/><circle cx="32.8" cy="18.5" r="2" fill="${L.skin}"/>
       <circle cx="24" cy="17" r="9" fill="${L.skin}"/>${hair}
-      <circle cx="20.6" cy="18.6" r="1.15" fill="#1c1f20"/><circle cx="27.4" cy="18.6" r="1.15" fill="#1c1f20"/>
+      <g stroke="none"><circle cx="20.6" cy="18.6" r="1.15" fill="#1c1f20"/><circle cx="27.4" cy="18.6" r="1.15" fill="#1c1f20"/></g>
       <path class="m m-angry m-smug" d="M17.6 15.2 22 16.7M30.4 15.2 26 16.7" stroke="${L.brow}" stroke-width="1.6" stroke-linecap="round"/>
       <path class="m m-worried m-beaten" d="M18 16.6 22 15.2M30 16.6 26 15.2" stroke="${L.brow}" stroke-width="1.6" stroke-linecap="round"/>
       ${face}${MOUTHS[L.mouth || "basic"]}${sweat}`;
@@ -163,30 +193,36 @@
       clipboard: '<g class="b-hold"><rect x="34" y="47" width="10" height="13" rx="1" fill="#b68a52"/><rect x="35.5" y="49.5" width="7" height="9" fill="#f2f2ee"/><path d="M36.5 52h5M36.5 54.5h5M36.5 57h3" stroke="#9aa2a4" stroke-width=".8"/></g>',
       mug: '<g class="b-hold"><rect x="34.5" y="51" width="7.5" height="8.5" rx="1.2" fill="#f1f1ec"/><path d="M42 53.2h1.6a2 2 0 0 1 0 4H42" fill="none" stroke="#f1f1ec" stroke-width="1.3"/><rect x="34.5" y="53.5" width="7.5" height="2" fill="#9b1f2b"/></g>'
     }[L.hold] || "";
+    const extraMug = L.hold === "mug" ? "" : '<g class="b-mug-extra"><rect x="34.5" y="51" width="7.5" height="8.5" rx="1.2" fill="#f1f1ec"/><path d="M42 53.2h1.6a2 2 0 0 1 0 4H42" fill="none" stroke="#f1f1ec" stroke-width="1.3"/></g>';
     const vb = portrait ? "8 3 32 34" : `0 0 48 ${96 + tall}`;
-    return `<svg class="boss-svg" data-mood="angry" viewBox="${vb}" aria-hidden="true"><g class="b-body">
+    return `<svg class="boss-svg" data-mood="angry" viewBox="${vb}" aria-hidden="true"><g class="b-body" stroke="#1b1c1a" stroke-width=".75" stroke-linejoin="round">
       <g class="b-leg b-leg-l"><rect x="15" y="56" width="8" height="${L.legs}" rx="2.5" fill="#2b3236"/><rect x="13" y="${54 + L.legs}" width="11" height="5" rx="2" fill="#151a1c"/></g>
       <g class="b-leg b-leg-r"><rect x="25" y="56" width="8" height="${L.legs}" rx="2.5" fill="#2b3236"/><rect x="24" y="${54 + L.legs}" width="11" height="5" rx="2" fill="#151a1c"/></g>
       <g class="b-arm b-arm-l"><rect x="${al}" y="29" width="${aw}" height="25" rx="${aw / 2}" fill="${L.top}"/><circle cx="${hl}" cy="55" r="3.1" fill="${L.skin}"/></g>
       <rect x="${tx}" y="27" width="${tw}" height="31" rx="6" fill="${L.top}"/>${torsoExtra}
-      <g class="b-arm b-arm-r"><rect x="${ar}" y="29" width="${aw}" height="25" rx="${aw / 2}" fill="${L.top}"/><circle cx="${hr}" cy="55" r="3.1" fill="${L.skin}"/>${hold}</g>
+      <g class="b-arm b-arm-r"><rect x="${ar}" y="29" width="${aw}" height="25" rx="${aw / 2}" fill="${L.top}"/><circle cx="${hr}" cy="55" r="3.1" fill="${L.skin}"/>${hold}${extraMug}</g>
       <rect x="21.2" y="23" width="5.6" height="6" fill="${L.skin}"/>
       ${bossHead(L)}
     </g></svg>`;
   }
 
-  const forkliftSVG = () => `<svg viewBox="0 0 84 54" aria-hidden="true">
-    <g class="fk-load"><rect x="54" y="33" width="27" height="4" fill="#9b6a3a"/><rect x="56" y="17" width="11" height="16" fill="#b5793f" stroke="#7c4f27" stroke-width=".8"/><rect x="58" y="19" width="4" height="4" rx=".8" fill="#d8293a"/><rect x="68" y="22" width="11" height="11" fill="#8d5a2b" stroke="#5e3a1b" stroke-width=".8"/></g>
-    <rect x="50" y="4" width="4" height="40" fill="#3a4248"/><rect x="54" y="37" width="27" height="3" fill="#3a4248"/>
-    <rect x="4" y="22" width="12" height="18" rx="2" fill="#c8961f"/><rect x="10" y="24" width="38" height="16" rx="3" fill="#e8b23a"/>
-    <path d="M16 24V6h24l6 18" fill="none" stroke="#2b3236" stroke-width="2.6"/><rect x="14" y="4" width="28" height="3" rx="1" fill="#2b3236"/>
-    <circle cx="28" cy="15" r="4" fill="#d6a37c"/><path d="M23.6 14a4.4 4.4 0 0 1 8.8 0z" fill="#e8ecea"/><rect x="24" y="19" width="8" height="6" rx="1.5" fill="#e9c548"/>
-    <rect x="12" y="30" width="8" height="2" fill="#1b2225"/>
-    <g class="fk-wheel"><circle cx="18" cy="43" r="7" fill="#1d2326"/><circle cx="18" cy="43" r="2.5" fill="#6b777b"/><rect x="17.2" y="36.5" width="1.6" height="3" fill="#6b777b"/></g>
-    <g class="fk-wheel"><circle cx="42" cy="44" r="6" fill="#1d2326"/><circle cx="42" cy="44" r="2.2" fill="#6b777b"/><rect x="41.2" y="38.5" width="1.6" height="2.6" fill="#6b777b"/></g>
-  </svg>`;
+  // Электротележка (оранжево-чёрная), водитель стоит на площадке сзади, на вилах паллета с грузом.
+  const forkliftSVG = (me = false) => `<svg viewBox="0 0 84 54" aria-hidden="true"><g stroke="#1b1c1a" stroke-width=".9" stroke-linejoin="round">
+    <g class="fk-load"><rect x="44" y="40" width="37" height="4" fill="#9b6a3a"/><path d="M45 40h35M45 42h35" stroke="#6b4824" stroke-width=".6"/>
+      <rect x="46" y="22" width="16" height="18" fill="#b5793f"/><path d="M46 27h16M54 22v18" stroke="#3f6fc4" stroke-width="1.6"/>
+      <rect x="63" y="18" width="16" height="22" rx="2" fill="#e8eaea"/><path d="M63 24h16M63 33h16" stroke="#c9cdcf" stroke-width=".8"/></g>
+    <rect x="38" y="45" width="44" height="3.4" rx="1" fill="#b9bec0"/><circle cx="78" cy="50" r="2.4" fill="#5b6467"/>
+    <path d="M16 46V30q0-3 3-3h18q3 0 3 3v16z" fill="#232628"/><path d="M16 31q0-4 4-4h16q4 0 4 4v2H16z" fill="#e8692b"/>
+    <rect x="22" y="36" width="9" height="5" fill="#f2f2ee" stroke-width=".6"/>
+    <path d="M28 27l-3-15" stroke="#2b3034" stroke-width="2.4" fill="none"/><rect x="19" y="9" width="12" height="3.4" rx="1.6" fill="#2b3034"/>
+    <rect x="5" y="44" width="12" height="3" fill="#3a4044"/>
+    <g><rect x="8.4" y="29" width="4.2" height="15.4" rx="1.6" fill="#1e2023"/><path d="M7.2 19.6q0-4 3.6-4q3.6 0 3.8 4l.4 10.4h-8.2z" fill="#2b2e32"/><path d="M7.6 21.4h7.4l.2 7.4H7.4z" fill="${me ? "#e9c548" : "#f26a1f"}"/><path d="M7.5 24.4h7.6" stroke="#e8ece8" stroke-width="1.1"/>
+      <circle cx="11" cy="12" r="3.8" fill="#d6a37c"/><path d="M7.2 11.4q.4-4.4 3.8-4.4q3.6 0 3.8 4.2q-3.8-1.4-7.6.2z" fill="${me ? "#3a2a20" : "#1d1f22"}"/>${me ? '<path d="M7.3 11.6q.2-4.6 3.7-4.6t3.7 4.6" fill="none" stroke="#e52b3c" stroke-width="1.1"/><rect x="6.4" y="10.6" width="1.7" height="2.6" rx=".6" fill="#e52b3c" stroke-width=".5"/>' : ""}<path d="M13 19l8-6" stroke="#2b2e32" stroke-width="2.2" stroke-linecap="round"/></g>
+    <g class="fk-wheel"><circle cx="28" cy="48" r="5.4" fill="#1d2326"/><circle cx="28" cy="48" r="2" fill="#6b777b"/><rect x="27.3" y="43" width="1.4" height="2.4" fill="#6b777b"/></g>
+    <circle cx="11" cy="49.4" r="2.6" fill="#1d2326"/>
+  </g></svg>`;
 
-  const robotSVG = () => `<svg viewBox="0 0 64 92" aria-hidden="true">
+  const robotSVG = () => `<svg viewBox="0 0 64 92" aria-hidden="true"><g stroke="#1b1c1a" stroke-width=".9" stroke-linejoin="round">
     <rect x="20" y="80" width="24" height="12" rx="2" fill="#4b575b"/><rect x="26" y="74" width="12" height="8" fill="#3a4248"/>
     <rect x="22" y="84" width="20" height="2" fill="#e9c548"/>
     <g class="r-arm1"><rect x="28.5" y="44" width="7" height="36" rx="3" fill="#e07b2a"/>
@@ -194,7 +230,7 @@
         <path d="M27 16h10M28 16v-5M36 16v-5" stroke="#2b3236" stroke-width="2.4" fill="none"/>
         <rect class="r-box" x="26" y="0" width="12" height="10" fill="#b5793f" stroke="#7c4f27" stroke-width=".8"/></g>
       <circle cx="32" cy="78" r="5" fill="#2b3236"/></g>
-  </svg>`;
+  </g></svg>`;
 
   /* ======================================================================
    * Game data
@@ -294,13 +330,22 @@
     { id: "combo", name: "В потоке", desc: "Набрать комбо 50", icon: "flame", goal: 50, value: s => s.bestCombo },
     { id: "rush10", name: "Ловкие руки", desc: "Поймать 10 срочных посылок", icon: "siren", goal: 10, value: s => s.rushCaught },
     { id: "sort500", name: "Сортировщик года", desc: "Бригада рассортировала 500 посылок", icon: "sorter", goal: 500, value: s => s.sorted },
+    { id: "plan5", name: "Ударник", desc: "Выполнить план 5 смен", icon: "clipboard", goal: 5, value: s => s.plansMet },
+    { id: "tasks10", name: "Слово держит", desc: "Выполнить 10 заданий смены", icon: "check", goal: 10, value: s => s.tasksDone },
+    { id: "fix10", name: "Глаз-алмаз", desc: "Исправить 10 ошибок на смене", icon: "wrench", goal: 10, value: s => s.fixes },
     { id: "pallet25", name: "Паллетный мастер", desc: "Отгрузить 25 паллет", icon: "pallet", goal: 25, value: s => s.palletsShipped },
     { id: "crew10", name: "Своя бригада", desc: "Нанять 10 сотрудников", icon: "helmet", goal: 10, value: s => s.upgrades[2] || 0 },
     { id: "lvl10", name: "Карьерный рост", desc: "Достичь 10 уровня", icon: "chart", goal: 10, value: s => s.level },
     { id: "p10k", name: "Региональный хаб", desc: "Обработать 10 000 посылок", icon: "truck", goal: 10000, value: s => s.parcels },
     { id: "boss6", name: "Реванш", desc: "Пройти 6 проверок", icon: "idcard", goal: 6, value: s => s.bossWins },
     { id: "m250k", name: "Серьёзный бизнес", desc: "Заработать 250 000 zł", icon: "coins", goal: 250000, value: s => s.totalEarned },
-    { id: "p100k", name: "Логистическая империя", desc: "Обработать 100 000 посылок", icon: "pallet", goal: 100000, value: s => s.parcels }
+    { id: "p100k", name: "Логистическая империя", desc: "Обработать 100 000 посылок", icon: "pallet", goal: 100000, value: s => s.parcels },
+    { id: "sort300", name: "Клетки на автомате", desc: "Разложить 300 посылок по клеткам", icon: "cage", goal: 300, value: s => s.sortDone },
+    { id: "streak30", name: "Чистая серия", desc: "Серия 30 у клеток", icon: "flame", goal: 30, value: s => s.bestStreak },
+    { id: "trailer10", name: "Грузчик", desc: "Разгрузить 10 прицепов", icon: "truck", goal: 10, value: s => s.trailers },
+    { id: "gold5", name: "Золотые руки", desc: "5 прицепов на золотое время", icon: "medal", goal: 5, value: s => s.goldTrailers },
+    { id: "trip25", name: "Водила", desc: "Сделать 25 рейсов на вузеке", icon: "forklift", goal: 25, value: s => s.deliveries },
+    { id: "clean10", name: "Ни царапины", desc: "10 рейсов подряд без наездов", icon: "check", goal: 10, value: s => s.bestClean }
   ];
 
   // Польские тексты данных лежат в i18n.js; русские — здесь. При смене языка поля подменяются на месте.
@@ -333,9 +378,12 @@
     bossLevel: 1, bossHp: 100, bossWins: 0,
     eventId: null, eventSeconds: 0, repairLeft: 0, nextEventIn: 40,
     shiftSeconds: 0, shiftsDone: 0, shiftParcels: 0, shiftEarned: 0, bestShift: 0,
-    clicks: 0, bestCombo: 0, rushCaught: 0, playSeconds: 0, palletsShipped: 0, safeShifts: 0, sorted: 0,
+    clicks: 0, bestCombo: 0, rushCaught: 0, playSeconds: 0, palletsShipped: 0, safeShifts: 0, sorted: 0, shiftPlan: 0, plansMet: 0, tasksDone: 0, tasks: [],
+    breakDone: false, rested: false, couriersSent: 0, energyBuff: false, bunBuff: false, giftDone: false, fixes: 0, complaints: 0, ambience: true, volume: 0.8,
     ach: [], sound: false, buyMode: "1", lastSaved: Date.now(),
-    playerName: "", introDone: false
+    playerName: "", introDone: false,
+    role: "scan", shortRole: "", rolesSeen: false, roleXp: { scan: 0, sort: 0, unload: 0, truck: 0 }, trailers: 0, deliveries: 0, bumps: 0,
+    roleHelp: {}, sortDone: 0, bestStreak: 0, goldTrailers: 0, cleanRun: 0, bestClean: 0, shiftSort: 0, shiftSortBad: 0, shiftTrailers: 0, shiftTrips: 0
   });
 
   let state = fresh();
@@ -384,6 +432,8 @@
   const eventMult = () => currentEvent()?.multiplier || 1;
   const autoPaused = () => !!currentEvent()?.paused;
   const comboMult = () => 1 + Math.min(Math.max(combo - 1, 0), COMBO_CAP) / 100;
+  const ENERGY_MULT = 1.25, BUN_COMBO = 1.6;
+  const comboWindow = () => COMBO_WINDOW * (state.bunBuff ? BUN_COMBO : 1);   // булочка: комбо держится дольше
   const rank = () => t(state.level >= 20 ? "rank_dir" : state.level >= 12 ? "rank_boss" : state.level >= 7 ? "rank_brig" : state.level >= 3 ? "rank_senior" : "rank_intern");
 
   function recompute() {
@@ -423,7 +473,7 @@
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(a.destination);
+    o.connect(g).connect(out() || a.destination);
     o.start(t); o.stop(t + dur + 0.03);
   }
   const SFX = {
@@ -438,7 +488,10 @@
     rush: () => { tone(988, 0, 0.07, "square", 0.035); tone(1319, 0.08, 0.09, "square", 0.035); },
     throw: () => tone(640, 0, 0.08, "triangle", 0.05, 1100),
     block: () => tone(520, 0, 0.12, "sine", 0.06, 260),
-    achieve: () => { tone(784, 0, 0.1, "triangle", 0.07); tone(1175, 0.09, 0.18, "triangle", 0.07); }
+    achieve: () => { tone(784, 0, 0.1, "triangle", 0.07); tone(1175, 0.09, 0.18, "triangle", 0.07); },
+    horn: () => { tone(415, 0, 0.16, "square", 0.035); tone(415, 0.24, 0.32, "square", 0.035); },
+    door: () => tone(110, 0, 0.14, "square", 0.05, 60),
+    engine: () => tone(60, 0, 1.3, "sawtooth", 0.025, 120)
   };
   function sfx(name) { if (!state.sound) return; try { SFX[name] && SFX[name](); } catch (e) { /* audio is optional */ } }
 
@@ -547,7 +600,7 @@
 
   /* ---- Boxes & pallet ---- */
   const boxSpeed = () => 0.11 * (1 + Math.min(lvlOf("belt"), 20) * 0.03);
-  function spawnBox(type) {
+  function spawnBox(type, atGate = false) {
     if (reduceMotion || document.hidden || autoPaused()) return;
     const lane = $("boxLane");
     const w = lane.clientWidth;
@@ -555,13 +608,19 @@
     if (boxes.length >= MAX_BOXES) { const old = boxes.shift(); old.anim.cancel(); old.el.remove(); }
     const el = document.createElement("i");
     el.className = `box box-${type}`;
+    if (type === "standard") { const r = Math.random(); if (r < 0.3) el.classList.add("foil"); else if (r < 0.38) el.classList.add("pink"); }
     lane.appendChild(el);
     const bw = el.offsetWidth || 34;
     const endX = w - bw - 2;
-    const anim = el.animate(
-      [{ transform: `translateX(${-bw - 4}px)` }, { transform: `translateX(${endX}px)` }],
-      { duration: (endX + bw + 4) / boxSpeed(), easing: "linear", fill: "forwards" }
-    );
+    let startX = -bw - 4;
+    if (atGate) {   // коробка, которую ты отсканировал, появляется прямо под лучом
+      const lr = lane.getBoundingClientRect(), gr = $("gate").getBoundingClientRect();
+      startX = clamp(gr.left + gr.width / 2 - lr.left - bw / 2, 0, endX);
+    }
+    const frames = atGate
+      ? [{ transform: `translateX(${startX}px) translateY(-8px) scale(.85)`, opacity: 0.4 }, { transform: `translateX(${startX + 6}px) translateY(0) scale(1)`, opacity: 1, offset: 0.06 }, { transform: `translateX(${endX}px)`, opacity: 1 }]
+      : [{ transform: `translateX(${startX}px)` }, { transform: `translateX(${endX}px)` }];
+    const anim = el.animate(frames, { duration: Math.max(300, (endX - startX) / boxSpeed()), easing: "linear", fill: "forwards" });
     const rec = { el, anim };
     boxes.push(rec);
     anim.onfinish = () => {
@@ -600,10 +659,22 @@
         palletCount = 0;
         palletShipping = false;
         state.palletsShipped++;
+        taskEvent("pallet");
         renderSceneInfo();
         checkAchievements();
       }, 700);
     }, 350);
+  }
+  function shipPalletNow() {
+    if (palletShipping || !palletCount) return;
+    palletShipping = true;
+    $("pallet").classList.add("shipping");
+    setTimeout(() => {
+      $("palletStack").innerHTML = "";
+      $("pallet").classList.remove("shipping");
+      palletCount = 0;
+      palletShipping = false;
+    }, 700);
   }
   function clearPallet() {
     $("palletStack").innerHTML = "";
@@ -614,9 +685,9 @@
 
   /* ---- Roll cages: the crew sorts parcels by destination ---- */
   const CAGES = [
-    { city: "KRAKÓW", color: "#e52b3c", x: 26, xm: 24 },
-    { city: "KATOWICE", color: "#4f8fd6", x: 52.5, xm: 47 },
-    { city: "WROCŁAW", color: "#3fa36b", x: 71, xm: 64 }
+    { city: "KRAKÓW", color: "#e52b3c", x: 26, xm: 28 },
+    { city: "KATOWICE", color: "#4f8fd6", x: 52.5, xm: 50 },
+    { city: "WROCŁAW", color: "#3fa36b", x: 71, xm: 72 }
   ];
   const CAGE_SIZE = 9;
   // На телефоне клетки стоят левее, чтобы не закрывать холодильник с энергетиками.
@@ -638,12 +709,21 @@
   }
   function putInCage(cage, type) {
     state.sorted++;
+    taskEvent("sorted");
     if (cage.busy) return;
+    if (couriersOn() && cage.count >= CAGE_SIZE) return;     // клетка полная, ждёт курьера
     const b = document.createElement("i");
     if (type === "heavy" || type === "lost") b.className = type;
     cage.el.appendChild(b);
-    if (++cage.count < CAGE_SIZE) return;
+    dropSound();
+    if (++cage.count < CAGE_SIZE || couriersOn()) return;
+    rollCage(cage);
+  }
+  // Полную (или почти полную) клетку увозят к воротам; через секунду ставят пустую.
+  function rollCage(cage) {
+    if (cage.busy || !cage.count) return;
     cage.busy = true;
+    asfx("rattle");
     setTimeout(() => {
       const s = sceneRect(), r = cage.el.getBoundingClientRect();
       sceneFx("fx-label", `→ ${cage.city}`, r.left - s.left + r.width / 2, Math.max(26, r.top - s.top - 30), 1600);
@@ -677,8 +757,18 @@
 
   /* ---- Crew: player, foreman, hired workers that actually work ---- */
   const crew = { player: null, foreman: null, bots: [] };
-  const HELMETS = ["#e8ecea", "#e9c548", "#4f8fd6", "#e8ecea", "#63c58b", "#f08a2b"];
+  // Внешность нанятых: причёска, цвет волос, наушники (у половины).
+  const CREW_LOOKS = [
+    { hair: "#1d1f22", style: "beanie", top: "#2b2e32", pants: "#1e2023", vest: "#f26a1f", stripe: true, w: 38 },
+    { hair: "#8a4a2a", style: "curly", top: "#33373b", pants: "#1d1f22", vest: "#f26a1f", stripe: true, w: 37 },
+    { hair: "#e6d5a0", style: "short", top: "#17191b", pants: "#2c2e31", vest: "#f26a1f", w: 36 },
+    { hair: "#2c2f33", style: "hood", top: "#2c2f33", pants: "#232528", vest: "#f26a1f", broad: true, w: 41 },
+    { hair: "#2b211b", style: "buzz", phones: "#e52b3c", top: "#7a7f84", pants: "#30343a", vest: null, w: 38 },
+    { hair: "#4a3426", style: "bun", top: "#3a3f45", pants: "#1f2124", vest: "#c9ec3c", stripe: true, w: 35 }
+  ];
   const SKINS = ["#d6a37c", "#c08a64", "#e3b48f", "#a8714e", "#d9a47e", "#e8bd98"];
+  const PLAYER_LOOK = { hair: "#3a2a20", style: "short", phones: "#e52b3c", top: "#2e3440", pants: "#23272c", vest: "#e9c548", tool: "scanner" };
+  const FOREMAN_LOOK = { hair: "#8d9397", style: "buzz", top: "#c42f2a", lower: "#17191b", pants: "#1d1f22", vest: null, broad: true, tool: "clipboard" };
   function makeMember(cls, svg) {
     const m = document.createElement("div");
     m.className = `crew-member ${cls}`;
@@ -692,36 +782,65 @@
     $("crew").innerHTML = "";
     crew.bots = [];
     crew.foreman = null;
-    crew.player = makeMember("player", workerSVG({ helmet: "#e52b3c", tool: "scanner" }));
+    crew.player = makeMember("player face-left", workerSVG(PLAYER_LOOK));
+    const tag = document.createElement("b");
+    tag.className = "you-tag";
+    tag.textContent = nm();
+    crew.player.appendChild(tag);
+    crew.player.dataset.tool = "scanner";
+    placePlayer();
   }
   function syncCrew(fromDoor) {
     const want = Math.min(D.workers, MAX_BOTS);
     while (crew.bots.length < want) addBot(fromDoor);
     while (crew.bots.length > want) { const b = crew.bots.pop(); b.dead = true; clearTimeout(b.timer); b.el.remove(); }
     const hasForeman = lvlOf("brigadier") > 0;
-    if (hasForeman && !crew.foreman) crew.foreman = makeMember("foreman", workerSVG({ vest: "#ee8a2c", vestDark: "#c96f1c", tool: "clipboard" }));
+    if (hasForeman && !crew.foreman) crew.foreman = makeMember("foreman", workerSVG(FOREMAN_LOOK));
     if (!hasForeman && crew.foreman) { crew.foreman.remove(); crew.foreman = null; }
   }
   function addBot(fromDoor) {
     const i = crew.bots.length;
-    const el = makeMember("bot" + (fromDoor ? " enter" : ""), workerSVG({ helmet: HELMETS[i % HELMETS.length], skin: SKINS[i % SKINS.length] }));
-    const bot = { el, x: fromDoor ? -6 : rand(24, 72), dead: false, timer: 0, repairing: false };
+    const look = CREW_LOOKS[i % CREW_LOOKS.length];
+    const el = makeMember("bot" + (fromDoor ? " enter" : ""), workerSVG({ ...look, skin: SKINS[i % SKINS.length] }));
+    el.style.width = `${look.w}px`;
+    el.style.marginLeft = `${-look.w / 2}px`;
+    const bot = { el, x: fromDoor ? -6 : rand(24, 72), dead: false, timer: 0, repairing: false, look: { ...look, skin: SKINS[i % SKINS.length] } };
     el.style.left = `${bot.x}%`;
+    setDepth(bot, rand(0.2, 0.8));
     crew.bots.push(bot);
     if (reduceMotion) { el.style.left = `${24 + i * 9}%`; return bot; }
     bot.timer = setTimeout(() => botThink(bot), fromDoor ? 60 : rand(100, 1500));
     return bot;
   }
   const walkSpeed = () => 46 * (1 + Math.min(lvlOf("energy"), 10) * 0.07);   // px/сек — энергетик ускоряет бригаду
-  function botGo(bot, x, then) {
+  // Глубина: 0 — у самой ленты (ближе к нам, крупнее), 1 — у клеток и ворот (дальше, мельче).
+  const depthRange = () => (narrow.matches ? [28, 40] : [28, 37.5]);
+  function setDepth(m, d) {
+    m.d = clamp(d, 0, 1);
+    const [front, back] = depthRange();
+    m.el.style.bottom = `${front + (back - front) * m.d}%`;
+    m.el.style.scale = (1 - m.d * 0.17).toFixed(3);
+    m.el.style.zIndex = String(60 - Math.round(m.d * 40));
+  }
+  function botGo(bot, x, then, d) {
     if (bot.dead) return;
-    const w = $("crew").clientWidth || 600;
-    const dur = Math.max(0.15, Math.abs(x - bot.x) / 100 * w / walkSpeed());
+    const cr = $("crew");
+    const w = cr.clientWidth || 600, h = cr.clientHeight || 320;
+    const [front, back] = depthRange();
+    const nd = d === undefined ? (bot.d === undefined ? 0.5 : bot.d) : clamp(d, 0, 1);
+    const dy = Math.abs(nd - (bot.d === undefined ? nd : bot.d)) * (back - front) / 100 * h;
+    const dur = Math.max(0.15, Math.hypot(Math.abs(x - bot.x) / 100 * w, dy * 1.6) / walkSpeed());
+    if (Math.abs(x - bot.x) > 0.3) bot.el.classList.toggle("face-left", x < bot.x);
     bot.el.classList.add("walking");
-    bot.el.style.transition = `left ${dur.toFixed(2)}s linear`;
+    bot.el.style.transition = `left ${dur.toFixed(2)}s linear, bottom ${dur.toFixed(2)}s linear, scale ${dur.toFixed(2)}s linear`;
     bot.el.style.left = `${x}%`;
+    setDepth(bot, nd);
     bot.x = x;
     bot.timer = setTimeout(() => { if (bot.dead) return; bot.el.classList.remove("walking"); then(); }, dur * 1000);
+  }
+  function fridgeX() {
+    const cr = $("crew").getBoundingClientRect(), r = $("fridge").getBoundingClientRect();
+    return cr.width && r.width ? clamp((r.left + r.width / 2 - cr.left) / cr.width * 100, 4, 96) : 74;
   }
   function botWait(bot, ms, then) { bot.timer = setTimeout(() => { if (!bot.dead) then(); }, ms); }
   function botBend(bot, then) {
@@ -736,10 +855,11 @@
     if (autoPaused()) {                       // авария: бегут чинить ленту
       if (bot.repairing) return botWait(bot, 800, think);
       el.classList.remove("carrying", "drinking");
-      return botGo(bot, rand(28, 62), () => { bot.repairing = true; el.classList.add("repair"); botWait(bot, 800, think); });
+      return botGo(bot, rand(28, 62), () => { bot.repairing = true; el.classList.add("repair"); botWait(bot, 800, think); }, rand(0, 0.15));
     }
     if (bot.repairing) { bot.repairing = false; el.classList.remove("repair"); }
-    if (boss.active) return botWait(bot, 600, think);   // проверка: все замерли
+    if (boss.active || briefing) return botWait(bot, 600, think);   // проверка или планёрка: все стоят
+    if (brk || outro) return botWait(bot, 800, think);                       // перерыв: все на кухне
     if (el.classList.contains("carrying")) {
       const cage = bot.dest || CAGES[0];
       return botGo(bot, cageX(cage) + rand(-2.5, 2.5), () => botBend(bot, () => {
@@ -747,21 +867,22 @@
         putInCage(cage, bot.cargo);
         bot.dest = null;
         botWait(bot, rand(200, 800), think);
-      }));
+      }), rand(0.82, 0.97));
     }
     if (lvlOf("energy") > 0 && Math.random() < 0.1) {
-      return botGo(bot, rand(73, 76), () => {
+      return botGo(bot, fridgeX() + rand(-1.2, 1.2), () => {
         el.classList.add("drinking");
         botWait(bot, 1500, () => { el.classList.remove("drinking"); think(); });
-      });
+      }, 0.97);
     }
-    botGo(bot, rand(22, 72), () => botBend(bot, () => {
+    const spot = Math.random() < 0.5 ? rand(20, 37) : rand(54, 72);   // у твоего сканера (≈42–52%) не толпятся
+    botGo(bot, spot, () => botBend(bot, () => {
       bot.cargo = takeFromBelt(bot);
       bot.dest = pick(CAGES);
       el.style.setProperty("--tag", bot.dest.color);
       el.classList.add("carrying");
       botWait(bot, 120, think);
-    }));
+    }), rand(0, 0.2));
   }
   function crewMembers() { return [crew.player, crew.foreman, ...crew.bots.map(b => b.el)].filter(Boolean); }
   function crewCheer() {
@@ -781,13 +902,14 @@
     const lvl = lvlOf("forklift");
     const want = lvl >= 8 ? 2 : lvl >= 1 ? 1 : 0;
     const box = $("forklifts");
-    while (box.children.length < want) {
+    const list = () => box.querySelectorAll(".forklift:not(.mine)");
+    while (list().length < want) {
       const f = document.createElement("div");
-      f.className = "forklift" + (box.children.length ? " second" : "");
+      f.className = "forklift" + (list().length ? " second" : "");
       f.innerHTML = `<div class="fk-inner">${forkliftSVG()}</div>`;
-      box.appendChild(f);
+      box.insertBefore(f, $("myTruck"));
     }
-    while (box.children.length > want) box.lastElementChild.remove();
+    while (list().length > want) { const l = list(); l[l.length - 1].remove(); }
   }
   function syncScene(fromDoor = false) {
     const gate = $("gate");
@@ -822,7 +944,7 @@
     const label = lvl > 1 ? t("upg_lvl_label", { name: u.name, lvl }) : `+ ${u.name}`;
     const target = {
       scanner: $("gate"), ring: $("gate"), belt: $("belt"), energy: $("fridge"), sorter: $("sorter"),
-      forklift: $("forklifts").lastElementChild, brigadier: crew.foreman, robot: $("robot")
+      forklift: $("forklifts").querySelector(".forklift:not(.mine):last-of-type"), brigadier: crew.foreman, robot: $("robot")
     }[id];
     if (id === "worker") {
       const s = sceneRect();
@@ -855,6 +977,7 @@
     earn(reward);
     addXP(15);
     state.rushCaught++;
+    taskEvent("rush");
     floatText(`+${money(reward)}`, $("rushParcel"), true);
     log(t("log_rush", { m: money(reward) }), "DONE");
     sfx("rush");
@@ -898,30 +1021,39 @@
     $("parcelInfo").textContent = currentParcel.info;
   }
 
-  const clickReward = () => currentParcel.pay * D.clickPower * eventMult() * comboMult();
+  const clickReward = () => currentParcel.pay * D.clickPower * eventMult() * comboMult() * (state.energyBuff ? ENERGY_MULT : 1);
 
   function scan() {
+    if (outro) return;
+    if (rolePick) { chooseRole(state.role); return; }          // «Остаться на своём участке»
+    if (briefing) { endBriefing(); return; }
+    if (brk) { restartClass($("breakSkip"), "nudge"); return; }   // на перерыве сканер лежит; вернуться можно кнопкой
     if (boss.active) { attackBoss(); return; }
     if (boss.exiting) return;
+    if (state.role !== "scan") { if (roleGame) restartClass(roleGame.root, "nudge"); return; }   // руки заняты на другом участке
     const now = performance.now();
-    combo = (now - lastClickAt < COMBO_WINDOW) ? combo + 1 : 1;
+    combo = (now - lastClickAt < comboWindow()) ? combo + 1 : 1;
     lastClickAt = now;
     if (combo > state.bestCombo) state.bestCombo = combo;
 
     const p = currentParcel;
-    const reward = clickReward();
+    const reward = scanReward();
     earn(reward);
+    roleXpAdd("scan", 0.25);
     state.parcels++;
     state.shiftParcels++;
     state.clicks++;
     state.record = Math.max(state.record, state.parcels);
     addXP(p.xp);
     if (p.pay >= 10) log(t("log_parcel", { p: p.name, m: money(reward) }));
+    taskEvent("scan");
+    taskEvent("scan_" + p.id);
+    if (combo >= 10) taskEvent("combo", combo);
 
-    spawnBox(p.id);
+    spawnBox(p.id, true);
     flashScanner();
     playerSwing();
-    floatText(`+${money(reward)}`, $("workBtn"), p.pay >= 10);
+    floatText(`+${money(reward)}`, mobileBarOn ? $("mbScan") : $("workBtn"), p.pay >= 10);
     sfx("scan");
     chooseParcel();
     checkAchievements();
@@ -956,6 +1088,7 @@
     state.money -= plan.cost;
     state.upgrades[i] += plan.n;
     recompute();
+    taskEvent("buy", plan.n);
     const label = plan.n > 1 ? `${u.name} ×${plan.n}` : u.name;
     toast(`${label}: ${u.scene.toLowerCase()}`);
     log(t("log_bought", { n: label }), "BUY");
@@ -1069,7 +1202,7 @@
 
   function startBoss() {
     const now = performance.now();
-    if (boss.active || boss.exiting || now < boss.cooldownUntil) return;
+    if (boss.active || boss.exiting || now < boss.cooldownUntil || brk || outro) return;
     const info = bossInfo();
     boss = { ...newBossRun(), active: true, endsAt: now + BOSS_TIME * 1000 + 900, nextMechAt: now + 3800, nextTalkAt: now + 5500 };
     boss.maxHp = bossMaxHp();
@@ -1137,7 +1270,7 @@
   function bossTask(info) {
     restartClass(actor, "throw");
     setTimeout(() => actor.classList.remove("throw"), 500);
-    bossSay(pick(info.lines.task), 1600);
+    bossSay(bossLine(info, "task"), 1600);
     const s = sceneRect();
     const x = rand(0.38, 0.84) * s.width, y = rand(0.2, 0.52) * s.height;
     const el = document.createElement("button");
@@ -1169,15 +1302,20 @@
       if (!boss.active) return;
       boss.endsAt -= 3000;
       sceneNum(t("minus3"), x, y - 22, "bad");
-      bossSay(pick(info.lines.miss), 1500);
+      bossSay(bossLine(info, "miss"), 1500);
       sfx("fail");
     }, TASK_LIFETIME);
+  }
+  // У каждого начальника свои реплики; если для приёма их нет (Norbid II кидает задания) — общие.
+  function bossLine(info, kind) {
+    const own = info.lines && info.lines[kind];
+    return own && own.length ? pick(own) : pick(t("gen_" + kind).split("|"));
   }
   function bossShield(info) {
     boss.shieldUntil = performance.now() + SHIELD_TIME;
     actor.classList.add("shielding");
     setMood("smug");
-    bossSay(pick(info.lines.shield), SHIELD_TIME);
+    bossSay(bossLine(info, "shield"), SHIELD_TIME);
     sfx("event");
   }
   function bossTick(now) {
@@ -1187,8 +1325,8 @@
     const info = bossInfo();
     if (info.mechs.length && now >= boss.nextMechAt) {
       const mech = info.mechs[boss.mechTurn++ % info.mechs.length];
+      boss.nextMechAt = now + rand(5200, 7200);      // сначала планируем следующий приём, потом выполняем
       if (mech === "tasks") bossTask(info); else bossShield(info);
-      boss.nextMechAt = now + rand(5200, 7200);
     }
     if (now >= boss.nextTalkAt) {
       if (now >= boss.bubbleUntil) bossSay(pick(info.lines.idle));
@@ -1213,6 +1351,7 @@
     earn(reward);
     addXP(60 + state.bossLevel * 20);
     state.bossWins++;
+    taskEvent("boss");
     state.bossLevel++;
     state.bossHp = bossMaxHp(state.bossLevel);
     boss.cooldownUntil = performance.now() + 10000;
@@ -1250,22 +1389,43 @@
 
   /* ---- Shift ---- */
   function endShift() {
+    xsfx("buzzer");
     const bonus = Math.round(state.shiftEarned * SHIFT_BONUS);
-    const report = { no: state.shiftsDone + 1, parcels: state.shiftParcels, earned: state.shiftEarned, bonus };
-    earn(bonus);
+    const planMet = state.shiftPlan > 0 && state.shiftParcels >= state.shiftPlan;
+    const planBonus = planMet ? Math.round(state.shiftEarned * PLAN_BONUS) : 0;
+    const report = { no: state.shiftsDone + 1, parcels: state.shiftParcels, earned: state.shiftEarned, bonus, plan: state.shiftPlan, planMet, planBonus };
+    const sortAll = state.shiftSort + state.shiftSortBad;
+    report.roles = [
+      state.shiftSort ? t("rep_sort", { n: fmt(state.shiftSort), a: Math.round(state.shiftSort / Math.max(1, sortAll) * 100) }) : "",
+      state.shiftTrailers ? t("rep_unload", { n: fmt(state.shiftTrailers) }) : "",
+      state.shiftTrips ? t("rep_truck", { n: fmt(state.shiftTrips), b: state.bumps }) : ""
+    ].filter(Boolean).join(" · ");
+    earn(bonus + planBonus);
+    if (planMet) { state.plansMet++; log(t("log_plan_ok", { m: money(planBonus) }), "DONE"); }
     state.bestShift = Math.max(state.bestShift, Math.floor(state.shiftParcels));
     state.shiftsDone++;
     state.safeShifts++;
     state.shiftSeconds = 0;
+    state.breakDone = false;
+    state.rested = false;
+    state.energyBuff = false;
+    state.bunBuff = false;
+    state.giftDone = false;
+    state.bumps = 0;
+    state.shiftSort = 0; state.shiftSortBad = 0; state.shiftTrailers = 0; state.shiftTrips = 0;
+    clearCouriers();
+    state.couriersSent = 0;
     state.shiftParcels = 0;
     state.shiftEarned = 0;
+    state.shiftPlan = computePlan();
     renderSceneInfo();
     log(t("log_shift_closed", { n: pad(report.no), m: money(bonus) }), "DONE");
     log(t("log_shift_start", { n: pad(report.no + 1) }));
     sfx("win");
     checkAchievements();
     save(false);
-    openModal({
+    const planText = report.plan ? `${fmt(report.parcels)} / ${fmt(report.plan)} · ${planMet ? t("plan_ok", { m: money(planBonus) }) : t("plan_fail")}` : "—";
+    const showReport = () => openModal({
       icon: "moon", eyebrow: t("report_eyebrow", { n: pad(report.no) }), title: t("report_title", { name: nm() }),
       html: `<p>${t("report_intro")}</p>
         <div class="report">
@@ -1273,10 +1433,2612 @@
           <div><small>${t("lbl_earned")}</small><b>${money(report.earned)}</b></div>
           <div class="accent"><small>${t("lbl_bonus")}</small><b>+${money(report.bonus)}</b></div>
           <div><small>${t("lbl_best")}</small><b>${fmt(state.bestShift)}</b></div>
+          <div class="wide ${planMet ? "ok" : "bad"}"><small>${t("lbl_plan")}</small><b>${planText}</b></div>
+          ${report.roles ? `<div class="wide"><small>${t("lbl_roles")}</small><b>${report.roles}</b></div>` : ""}
         </div>
         <p>${t("report_next")}</p>`,
-      actions: [{ label: t("btn_new_shift"), primary: true }]
+      actions: [
+        { label: t("btn_share"), onClick: () => { shareShift(report); return false; } },
+        { label: t("btn_new_shift"), primary: true, onClick: () => { setTimeout(startBriefing, 350); } }
+      ]
     });
+    if (!document.hidden && !reduceMotion && !introActive) runOutro(showReport);
+    else showReport();
+  }
+
+  /* ---- Shift briefing: the crew gathers, Norbid announces the plan and safety rules ---- */
+  const PLAN_BONUS = 0.15;
+  function computePlan() {
+    const raw = Math.max(80, (D.auto * SHIFT_LEN + 160) * 0.85);
+    const step = Math.pow(10, Math.max(1, Math.floor(Math.log10(raw)) - 1));
+    return Math.round(raw / step) * step;
+  }
+  let briefing = null;
+  const BRIEF_X = 24;                                   // планёрка у зоны приёма, а не у сканера
+  const BRIEF_SPOTS = [13, 36, 18, 41, 8, 46];
+  const BRIEF_DEPTH = [0.12, 0.18, 0.88, 0.82, 0.5, 0.5];
+  function startBriefing() {
+    if (briefing || introActive || document.hidden) return;
+    cancelFight();
+    state.shortRole = pick(ROLE_IDS.filter(r => r !== state.shortRole));   // сегодня здесь не хватает людей
+    if (!state.shiftPlan) state.shiftPlan = computePlan();
+  if (!state.tasks || !state.tasks.length) newTasks();
+    briefing = { timers: [], el: null };
+    scene.classList.add("briefing");
+    dropIncident();
+    goFloor();
+    $("briefPlan").textContent = t("brief_board", { plan: fmt(state.shiftPlan) });
+    $("briefBoard").querySelectorAll("li").forEach(li => li.classList.remove("done"));
+    $("briefBoard").hidden = false;
+    $("briefSkip").hidden = false;
+    // бригада встаёт в круг
+    crew.bots.forEach((b, i) => {
+      clearTimeout(b.timer);
+      b.repairing = false;
+      b.el.classList.remove("carrying", "drinking", "repair", "bend");
+      const spot = BRIEF_SPOTS[i % BRIEF_SPOTS.length];
+      if (!reduceMotion) botGo(b, spot, () => { b.el.classList.toggle("face-left", spot > BRIEF_X); }, BRIEF_DEPTH[i % BRIEF_DEPTH.length]);
+    });
+    if (crew.player) {
+      const pl = crew.player;
+      pl.classList.add("at-briefing", "face-left", "walking");
+      setTimeout(() => pl.classList.remove("walking"), 1250);
+    }
+    // Norbid выходит в центр
+    const el = document.createElement("div");
+    el.className = "crew-member briefer walking";
+    el.innerHTML = `<div class="cm-inner">${bossSVG("norbid")}</div>`;
+    el.style.left = "-8%";
+    $("crew").appendChild(el);
+    briefing.el = el;
+    requestAnimationFrame(() => requestAnimationFrame(() => { el.style.left = `${BRIEF_X}%`; }));
+    const later = (ms, fn) => briefing.timers.push(setTimeout(fn, reduceMotion ? Math.min(ms, 300) : ms));
+    later(1100, () => el.classList.remove("walking"));
+    // Первая смена — полная планёрка; дальше Norbid говорит коротко, все и так всё знают.
+    const lines = state.shiftsDone < 1 ? [
+      ["brief_1"], ["brief_2", { plan: fmt(state.shiftPlan) }], ["brief_3", null, 0], ["brief_4", null, 1],
+      ["brief_5", null, 2], ["brief_6", null, 3], ["brief_8"], ["brief_7", { name: nm() }]
+    ] : [
+      ["brief_1"], ["brief_2", { plan: fmt(state.shiftPlan) }], ["brief_short", null, "all"], ["brief_7", { name: nm() }]
+    ];
+    lines.forEach(([key, vars, tick], i) => later(1600 + i * 2700, () => {
+      const b = $("briefBubble");
+      b.textContent = t(key, vars || undefined);
+      b.hidden = false;
+      restartClass(b, "pop");
+      restartClass(el, "talking");
+      if (tick !== undefined) {
+        const items = [...$("briefBoard").querySelectorAll("li")];
+        (tick === "all" ? items : [items[tick]]).forEach(li => li.classList.add("done"));
+        sfx("scan");
+      }
+    }));
+    later(1600 + lines.length * 2700, endBriefing);
+    sfx("event");
+    requestRender();
+  }
+  // Конец речи или «Пропустить»: Norbid раздаёт участки, смена начнётся после выбора.
+  function endBriefing() {
+    if (!briefing || rolePick) return;
+    briefing.timers.forEach(clearTimeout);
+    briefing.timers = [];
+    $("briefSkip").hidden = true;
+    $("briefBubble").hidden = true;
+    showRolePick("shift");
+  }
+  function finishBriefing() {
+    if (!briefing) return;
+    const b = briefing;
+    briefing = null;
+    b.timers.forEach(clearTimeout);
+    scene.classList.remove("briefing");
+    $("briefBubble").hidden = true;
+    $("briefBoard").hidden = true;
+    $("briefSkip").hidden = true;
+    if (crew.player) {
+      const pl = crew.player;
+      pl.classList.remove("at-briefing", "face-left");
+      pl.classList.add("walking");
+      setTimeout(() => { pl.classList.remove("walking"); pl.classList.add("face-left"); }, 1250);
+    }
+    if (b.el) {
+      b.el.classList.add("walking");
+      b.el.style.left = "-10%";
+      setTimeout(() => b.el.remove(), 1600);
+    }
+    crew.bots.forEach(bot => { clearTimeout(bot.timer); bot.el.classList.remove("walking"); botWait(bot, rand(100, 700), () => botThink(bot)); });
+    lastWall = Date.now();
+    acc = 0;
+    newTasks();
+    log(t("log_plan", { plan: fmt(state.shiftPlan) }), "EVENT");
+    toast(t("toast_plan", { plan: fmt(state.shiftPlan) }));
+    scheduleRush(performance.now());
+    save(false);
+    requestRender();
+  }
+
+  /* ---- 04:00 break: everyone goes to the kitchen ---- */
+  let brk = null;
+  const breakLeft = () => Math.max(1, BREAK_AT + BREAK_LEN - state.shiftSeconds);
+  function startBreak() {
+    if (brk || briefing) return;
+    state.breakDone = true;
+    brk = { timers: [] };
+    dropIncident();
+    if (rush.visible) hideRush(performance.now());
+    scene.classList.add("on-break");
+    goFloor();
+    crew.bots.forEach(b => {
+      clearTimeout(b.timer);
+      b.repairing = false;
+      b.el.classList.remove("carrying", "drinking", "repair", "bend", "cheer");
+      if (!reduceMotion) botGo(b, -8, () => {});
+    });
+    if (crew.player) crew.player.classList.add("to-kitchen", "walking");
+    if (crew.foreman) crew.foreman.classList.add("to-kitchen");
+    brk.timers.push(setTimeout(showKitchen, reduceMotion ? 50 : 1400));
+    log(t("log_break"), "EVENT");
+    toast(t("toast_break"));
+    xsfx("buzzer");
+    requestRender();
+  }
+  // Кухня: стол, микроволновка, чайник. Кто-то греет еду, остальные сидят за столом.
+  function showKitchen() {
+    if (!brk) return;
+    if (crew.player) crew.player.classList.remove("walking");
+    const people = $("kPeople");
+    people.innerHTML = "";
+    const list = [];
+    if (crew.foreman) list.push({ look: FOREMAN_LOOK });
+    crew.bots.forEach(b => list.push({ look: b.look }));
+    // один из нанятых стоит у микроволновки, остальные за столом
+    const standing = list.length > 1 ? list.splice(list.length > 2 ? 1 : 0, 1)[0] : null;
+    const seats = [44, 50, 56, 62, 68, 74];
+    list.slice(0, seats.length).forEach((p, i) => {
+      const el = document.createElement("div");
+      const faceRight = i % 2 === 0;          // сидят парами, лицом друг к другу
+      el.className = `k-person${faceRight ? "" : " face-left"}${p.me ? " me" : ""}`;
+      el.style.left = `${seats[i]}%`;
+      el.innerHTML = workerSVG(p.look);
+      if (p.me) { const tag = document.createElement("b"); tag.className = "you-tag"; tag.textContent = nm(); el.appendChild(tag); }
+      people.appendChild(el);
+    });
+    if (standing) {
+      const el = document.createElement("div");
+      el.className = "k-person standing face-left";
+      el.innerHTML = workerSVG(standing.look);
+      people.appendChild(el);
+    }
+    const k = $("kitchen");
+    k.hidden = false;
+    requestAnimationFrame(() => requestAnimationFrame(() => k.classList.add("show")));
+    $("breakSkip").hidden = false;
+    nextKChatAt = performance.now() + 900;
+    setKitchenClock();
+    buildGarland();
+    spawnWalker();
+    requestRender();
+  }
+  function setKitchenClock() {
+    const m = (SHIFT_START + state.shiftSeconds) % 1440;
+    $("kHour").style.transform = `rotate(${((m / 60) % 12) * 30}deg)`;
+    $("kMin").style.transform = `rotate(${(m % 60) * 6}deg)`;
+    $("kMicro").textContent = `0:${pad(59 - (state.shiftSeconds * 7) % 60)}`;
+  }
+  let nextKChatAt = 0;
+  function kitchenChat(now) {
+    if (now < nextKChatAt || document.hidden) return;
+    nextKChatAt = now + rand(2600, 4200);
+    const people = [...document.querySelectorAll("#kPeople .k-person")];
+    if (!people.length) return;
+    const p = pick(people);
+    p.querySelectorAll(".chat").forEach(c => c.remove());
+    const el = document.createElement("span");
+    el.className = "chat";
+    el.textContent = pick(t("k_chat").split("|"));
+    p.appendChild(el);
+    setTimeout(() => el.remove(), 2800);
+    const sip = pick(people);
+    if (!sip.classList.contains("standing")) { sip.classList.add("drinking"); setTimeout(() => sip.classList.remove("drinking"), 1500); }
+  }
+  // Убрать кухню без последствий (загрузка сохранения, сброс).
+  function dropBreak() {
+    if (!brk) return;
+    brk.timers.forEach(clearTimeout);
+    brk = null;
+    stopWalker();
+    $("kitchen").classList.remove("show");
+    $("kitchen").hidden = true;
+    $("kPeople").innerHTML = "";
+    $("breakSkip").hidden = true;
+    scene.classList.remove("on-break");
+  }
+  function endBreak(skipped) {
+    if (!brk) return;
+    const b = brk;
+    brk = null;
+    b.timers.forEach(clearTimeout);
+    stopWalker();
+    state.rested = !skipped;
+    const k = $("kitchen");
+    k.classList.remove("show");
+    setTimeout(() => { if (!brk) { k.hidden = true; $("kPeople").innerHTML = ""; } }, 450);
+    $("breakSkip").hidden = true;
+    scene.classList.remove("on-break");
+    if (crew.player) {
+      const pl = crew.player;
+      pl.classList.remove("to-kitchen", "face-left");
+      pl.classList.add("walking");
+      setTimeout(() => { pl.classList.remove("walking"); pl.classList.add("face-left"); }, 1250);
+    }
+    if (crew.foreman) crew.foreman.classList.remove("to-kitchen");
+    crew.bots.forEach(bot => {
+      clearTimeout(bot.timer);
+      bot.el.classList.remove("walking");
+      bot.el.style.transition = "none";
+      bot.x = -8;
+      bot.el.style.left = "-8%";
+      botWait(bot, rand(150, 900), () => botThink(bot));
+    });
+    log(t("log_break_end"), "OK");
+    toast(t(skipped ? "toast_break_short" : "toast_rested"));
+    if (!skipped) crewCheer();
+    scheduleRush(performance.now());
+    save(false);
+    requestRender();
+    if (!introActive && !document.hidden) setTimeout(() => { if (!brk && !briefing && !outro) showRolePick("break"); }, reduceMotion ? 50 : 700);
+  }
+
+  /* ======================================================================
+   * Roles: scanner, sorter at the cages, trailer unloading, pallet truck.
+   * The role is picked at the briefing and can be changed after the break.
+   * ==================================================================== */
+  const ROLE_IDS = ["scan", "sort", "unload", "truck"];
+  const ROLE_ICON = { scan: "scanner", sort: "cage", unload: "truck", truck: "forklift" };
+  const SHORT_MULT = 1.5;                         // где не хватает людей, там платят больше
+  const ROLE_XP_STEP = 25;
+  const roleLevel = id => Math.min(10, 1 + Math.floor(Math.sqrt((state.roleXp[id] || 0) / ROLE_XP_STEP)));
+  const roleLevelXp = l => (l - 1) * (l - 1) * ROLE_XP_STEP;
+  const roleProgress = id => {
+    const l = roleLevel(id);
+    if (l >= 10) return 1;
+    return clamp(((state.roleXp[id] || 0) - roleLevelXp(l)) / (roleLevelXp(l + 1) - roleLevelXp(l)), 0, 1);
+  };
+  // Бонусы участка открываются на 3, 5 и 8 уровне.
+  const PERKS = { sort: [3, 5, 8], unload: [3, 5, 8], truck: [3, 5, 8] };
+  const perk = (id, n) => !!PERKS[id] && roleLevel(id) >= PERKS[id][n];
+  const roleMult = (id = state.role) => (1 + (roleLevel(id) - 1) * 0.05) * (state.shortRole === id ? SHORT_MULT : 1);
+  const basePay = () => D.clickPower * eventMult() * (state.energyBuff ? ENERGY_MULT : 1);
+  const scanReward = () => clickReward() * roleMult("scan");
+  let rolePick = null;          // открыт выбор участка: { reason: "shift" | "break" | "new" }
+  let roleGame = null;          // мини-игра текущей роли
+  let roleHelp = false;         // открыта карточка «как работать»
+  let roleRaf = 0, roleLast = 0;
+  const roleKeys = new Set();
+
+  const rolePlaying = () => state.role !== "scan" && !rolePick && !briefing && !brk && !outro && !introActive && !boss.active && !boss.exiting;
+  const roleLive = () => rolePlaying() && !roleHelp && !document.hidden && !modal.open && !(mobileTabs() && document.body.dataset.tab !== "floor");
+
+  function roleXpAdd(id, n) {
+    const before = roleLevel(id);
+    state.roleXp[id] = (state.roleXp[id] || 0) + n;
+    const after = roleLevel(id);
+    if (after > before) {
+      const k = PERKS[id] ? PERKS[id].indexOf(after) : -1;
+      const msg = k >= 0 ? t("toast_role_perk", { r: t("role_" + id), l: after, p: t(`perk_${id}_${k}`) }) : t("toast_role_lvl", { r: t("role_" + id), l: after, p: (after - 1) * 5 });
+      toast(msg);
+      log(msg, "LVL");
+      sfx("level");
+      if (roleGame && roleGame.id === id) { renderRoleHead(); refreshHelp(); }
+    }
+  }
+  // Посылка, обработанная руками на любом участке, считается в план, задания и опыт.
+  function roleCredit(type, reward, xp, anchor, big, count = 1) {
+    earn(reward);
+    state.parcels += count;
+    state.shiftParcels += count;
+    state.record = Math.max(state.record, state.parcels);
+    addXP(xp);
+    taskEvent("scan", count);
+    if (type) taskEvent("scan_" + type);
+    if (anchor) floatText(`+${money(reward)}`, anchor, big);
+    checkAchievements();
+    requestRender();
+  }
+  function playerBend() { if (crew.player) restartClass(crew.player, "bend"); }
+
+  /* ---- where the player stands in the hall ---- */
+  function placePlayer() {
+    const pl = crew.player;
+    if (pl) {
+      ROLE_IDS.forEach(id => pl.classList.toggle("r-" + id, state.role === id));
+      const tool = state.role === "scan" ? "scanner" : "";
+      if (pl.dataset.tool !== tool) {
+        pl.dataset.tool = tool;
+        pl.querySelector(".cm-inner").innerHTML = workerSVG({ ...PLAYER_LOOK, tool });
+      }
+    }
+    let el = $("myTruck");
+    if (state.role === "truck" && !el) {
+      el = document.createElement("div");
+      el.id = "myTruck";
+      el.className = "forklift mine";
+      el.innerHTML = `<div class="fk-inner">${forkliftSVG(true)}</div><b class="you-tag"></b>`;
+      $("forklifts").appendChild(el);
+    } else if (state.role !== "truck" && el) el.remove();
+    if (el) el.querySelector(".you-tag").textContent = nm();
+  }
+
+  /* ---- picking a role ---- */
+  function nextPerk(id) {
+    if (!PERKS[id]) return "";
+    const n = PERKS[id].findIndex(lv => roleLevel(id) < lv);
+    return n < 0 ? t("rp_all_perks") : t("rp_next", { l: PERKS[id][n], p: t(`perk_${id}_${n}`) });
+  }
+  function showRolePick(reason) {
+    if (rolePick || introActive) return;
+    if (!state.shortRole) state.shortRole = pick(ROLE_IDS.filter(r => r !== "scan"));
+    rolePick = { reason };
+    goFloor();
+    $("rpTitle").textContent = t(reason === "break" ? "rp_title_break" : reason === "new" ? "rp_title_new" : "rp_title");
+    $("rpSub").textContent = t(reason === "new" ? "rp_sub_new" : "rp_sub", { r: t("role_" + state.shortRole) });
+    $("rpCards").innerHTML = ROLE_IDS.map((id, i) => {
+      const lvl = roleLevel(id);
+      const np = nextPerk(id);
+      return `
+      <button type="button" class="rp-card${id === state.role ? " cur" : ""}${id === state.shortRole ? " short" : ""}" data-role="${id}">
+        <span class="rp-num">${i + 1}</span>
+        <span class="rp-top"><span class="rp-ic">${icon(ROLE_ICON[id])}</span><b>${t("role_" + id)}</b></span>
+        <p>${t("role_" + id + "_d")}</p>
+        ${np ? `<small class="rp-perk">${np}</small>` : ""}
+        <span class="rp-foot"><span class="rp-lvl">${t("rp_lvl", { n: lvl })}${lvl > 1 ? ` · +${(lvl - 1) * 5}%` : ""}</span>${id === state.role ? `<em class="rp-now">${t("rp_now")}</em>` : ""}</span>
+        <i class="rp-xp" title="${t("rp_xp")}"><span style="width:${(roleProgress(id) * 100).toFixed(0)}%"></span></i>
+        ${id === state.shortRole ? `<em class="rp-short">${t("rp_short")}</em>` : ""}
+      </button>`;
+    }).join("");
+    $("rolePick").hidden = false;
+    scene.classList.add("picking");
+    restartClass($("rolePick"), "pop");
+    sfx("event");
+    requestRender();
+  }
+  function closeRolePick() {
+    rolePick = null;
+    $("rolePick").hidden = true;
+    scene.classList.remove("picking");
+  }
+  function chooseRole(id) {
+    if (!rolePick || !ROLE_IDS.includes(id)) return;
+    const reason = rolePick.reason;
+    closeRolePick();
+    state.rolesSeen = true;
+    const changed = id !== state.role;
+    setRole(id);
+    if (changed || reason !== "break") {
+      const r = t("role_" + id);
+      log(t("log_role", { r }), "EVENT");
+      toast(t(state.shortRole === id ? "toast_role_short" : "toast_role", { r }));
+    }
+    if (roleGame && !state.roleHelp[roleGame.id]) openHelp();
+    if (reason === "shift") finishBriefing();
+    else {
+      if (changed) retargetTasks();
+      lastWall = Date.now(); acc = 0;
+    }
+    save(false);
+    requestRender();
+  }
+  function setRole(id) {
+    if (!ROLE_IDS.includes(id)) id = "scan";
+    if (roleGame && roleGame.id !== id) stopRoleGame();
+    state.role = id;
+    document.body.dataset.role = id;
+    placePlayer();
+    if (id !== "scan" && !roleGame) startRoleGame(id);
+    requestRender();
+  }
+  function startRoleGame(id) {
+    const root = $("roleStage");
+    root.innerHTML = "";
+    roleKeys.clear();
+    roleHelp = false;
+    roleGame = ({ sort: makeSorter, unload: makeUnloader, truck: makeTruck })[id](root);
+    roleGame.id = id;
+    roleGame.root = root;
+    root.querySelector(".rs-q").addEventListener("click", () => openHelp());
+    root.querySelector(".rh-ok").addEventListener("click", () => closeHelp());
+    renderRoleHead();
+    if (!state.roleHelp[id] && !rolePick) openHelp();
+    roleLast = performance.now();
+    cancelAnimationFrame(roleRaf);
+    roleRaf = requestAnimationFrame(roleFrame);
+  }
+  function stopRoleGame() {
+    cancelAnimationFrame(roleRaf);
+    roleHelp = false;
+    if (!roleGame) return;
+    try { if (roleGame.stop) roleGame.stop(); } catch (e) { /* ignore */ }
+    roleGame = null;
+    roleKeys.clear();
+    $("roleStage").innerHTML = "";
+    $("roleStage").className = "role-stage";
+  }
+  function roleFrame(ts) {
+    if (!roleGame) return;
+    const dt = Math.min(0.05, Math.max(0, (ts - roleLast) / 1000));
+    roleLast = ts;
+    const live = roleLive();
+    roleGame.root.classList.toggle("paused", !live && !roleHelp);
+    try { roleGame.frame(live ? dt : 0, live); } catch (e) { if (loopErrors++ < 3) console.error(e); }
+    roleRaf = requestAnimationFrame(roleFrame);
+  }
+
+  /* ---- «Как работать»: правила участка и бонусы уровней ---- */
+  function helpBody(id) {
+    const perks = PERKS[id].map((lv, n) => `<li class="${roleLevel(id) >= lv ? "on" : ""}"><b>${t("rp_lvl", { n: lv })}</b><span>${t(`perk_${id}_${n}`)}</span></li>`).join("");
+    return `<b class="rh-title">${t("rh_title", { r: t("role_" + id) })}</b>
+      <ul class="rh-rules">${t("rh_" + id).split("|").map(x => `<li>${x}</li>`).join("")}</ul>
+      <b class="rh-sub">${t("rh_perks")}</b>
+      <ul class="rh-perks">${perks}</ul>`;
+  }
+  function stageHead(id) {
+    return `<div class="rs-head"><span class="rs-ic">${icon(ROLE_ICON[id])}</span><b class="rs-name">${t("role_" + id)}</b><small class="rs-lvl"></small><i class="rs-xp"><span></span></i><em class="rs-short" hidden>×1,5</em><span class="rs-info"></span><button type="button" class="rs-q" title="${t("rh_btn")}" aria-label="${t("rh_btn")}">?</button></div>
+      <div class="rs-help" hidden><div class="rh-body">${helpBody(id)}</div><button type="button" class="btn btn-primary rh-ok">${t("rh_ok")}</button></div>`;
+  }
+  function refreshHelp() {
+    const b = roleGame && roleGame.root.querySelector(".rh-body");
+    if (b) b.innerHTML = helpBody(roleGame.id);
+  }
+  function openHelp() {
+    if (!roleGame) return;
+    refreshHelp();
+    roleGame.root.querySelector(".rs-help").hidden = false;
+    roleGame.root.classList.add("helping");
+    roleHelp = true;
+    roleKeys.clear();
+  }
+  function closeHelp() {
+    if (!roleGame) return;
+    roleGame.root.querySelector(".rs-help").hidden = true;
+    roleGame.root.classList.remove("helping");
+    roleHelp = false;
+    if (!state.roleHelp[roleGame.id]) { state.roleHelp[roleGame.id] = true; save(false); }
+  }
+  function renderRoleHead() {
+    if (!roleGame) return;
+    const r = roleGame.root;
+    const l = r.querySelector(".rs-lvl");
+    if (l) l.textContent = t("rp_lvl", { n: roleLevel(roleGame.id) });
+    const x = r.querySelector(".rs-xp span");
+    if (x) x.style.width = `${(roleProgress(roleGame.id) * 100).toFixed(1)}%`;
+    const s = r.querySelector(".rs-short");
+    if (s) { s.hidden = state.shortRole !== roleGame.id; s.title = t("rp_short"); }
+  }
+  function roleInfo(text) {
+    const el = $("roleStage").querySelector(".rs-info");
+    if (el && el.textContent !== text) el.textContent = text;
+  }
+  function roleSay(el, text, kind) {
+    el.textContent = text;
+    el.className = `rg-msg show ${kind || ""}`;
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.className = "rg-msg"; }, 1400);
+  }
+  const ratio = m => m.toFixed(2).replace(".", ",");
+  const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+  /* ---- Sorter: parcels slide down the chute, swipe each one into its city's cage ---- */
+  const POSTCODES = [["30", "31"], ["40"], ["50", "51", "52", "53", "54"]];
+  const STREETS = ["ul. Długa", "ul. Krótka", "ul. Polna", "ul. Leśna", "ul. Słoneczna", "ul. Kwiatowa", "ul. Ogrodowa", "ul. Szkolna", "ul. Lipowa", "ul. Brzozowa", "ul. Mickiewicza", "ul. Kościuszki"];
+  const SORT_TYPES = ["standard", "standard", "standard", "standard", "fragile", "fragile", "heavy", "heavy", "express"];
+  const WAVE_FROM = ["Katowice", "Kraków", "Wrocław", "Gliwice", "Tychy", "Opole"];
+  function makeSorter(root) {
+    root.className = "role-stage rg-sort";
+    const range = p => (p.length > 1 ? `${p[0]}–${p[p.length - 1]}` : p[0]);
+    root.innerHTML = `${stageHead("sort")}
+      <div class="sg-wrap">
+        <div class="sg-field">
+          <i class="sg-chute"></i>
+          <div class="sg-side sg-next"><small>${t("sg_next")}</small><div class="sg-q"></div></div>
+          <div class="sg-side sg-stats"><small>${t("sg_acc")}</small><b class="sg-acc">—</b><small>${t("sg_done")}</small><b class="sg-cnt">0</b><b class="sg-wave" hidden>${t("sg_wave_chip")}</b></div>
+          <div class="sg-parcel" hidden></div>
+          <span class="rg-msg"></span>
+        </div>
+        <div class="sg-bins">
+          ${CAGES.map((c, i) => `<button type="button" class="sg-bin" data-bin="${i}" style="--c:${c.color}"><span class="sg-key">${["←", "↑", "→"][i]}</span><b>${c.city}</b><small>${range(POSTCODES[i])}<span class="sg-x">-xxx</span></small></button>`).join("")}
+          <button type="button" class="sg-bin prob" data-bin="3"><span class="sg-key">↓</span><b>${t("sg_problem")}</b><small>???</small></button>
+        </div>
+      </div>`;
+    const field = root.querySelector(".sg-field"), pEl = root.querySelector(".sg-parcel"), msg = root.querySelector(".rg-msg");
+    const qEl = root.querySelector(".sg-q"), waveEl = root.querySelector(".sg-wave");
+    const g = { cur: null, queue: [], streak: 0, wait: 0.6, ptr: null, wave: 0, waveIn: rand(35, 55) };
+    const mult = () => 1 + Math.min(g.streak, 30) * 0.02;
+    const fallTime = () => Math.max(1.25, 3.4 - g.streak * 0.05 - (roleLevel("sort") - 1) * 0.1);
+    function info() {
+      roleInfo(t("sg_streak", { n: g.streak, m: ratio(mult()) }));
+      const all = state.shiftSort + state.shiftSortBad;
+      root.querySelector(".sg-acc").textContent = all ? `${Math.round(state.shiftSort / all * 100)}%` : "—";
+      root.querySelector(".sg-cnt").textContent = fmt(state.shiftSort);
+    }
+    function makeSpec() {
+      const lvl = roleLevel("sort");
+      const lost = Math.random() < 0.07;
+      const type = lost ? "lost" : pick(SORT_TYPES);
+      const bin = lost ? 3 : Math.floor(Math.random() * 3);
+      // с 3-го уровня часть этикеток без названия города — только индекс
+      const hard = !lost && lvl >= 3 && Math.random() < Math.min(0.6, 0.15 + (lvl - 3) * 0.07 + g.streak * 0.01);
+      const code = `${pick(POSTCODES[bin] || ["00"])}-${String(Math.floor(rand(0, 999))).padStart(3, "0")}`;
+      return { type, bin, hard, lost, code, street: `${pick(STREETS)} ${Math.floor(rand(1, 120))}` };
+    }
+    function labelHtml(p) {
+      return p.lost
+        ? `<i class="sg-lbl"><b>???</b><small>${t("sg_lost_lbl")}</small></i>`
+        : `<i class="sg-lbl">${p.hard ? "" : `<b>${CAGES[p.bin].city}</b>`}<span>${p.code}</span><small>${p.street}</small></i>`;
+    }
+    const color = p => (p.lost || p.hard ? "#9aa0a2" : CAGES[p.bin].color);
+    function renderQueue() {
+      const n = perk("sort", 2) ? 2 : 1;
+      qEl.innerHTML = g.queue.slice(0, n).map(p => `<div class="sg-mini t-${p.type}${p.lost ? " lost" : ""}${p.hard ? " hard" : ""}" style="--c:${color(p)}">${labelHtml(p)}</div>`).join("");
+    }
+    function spawn() {
+      while (g.queue.length < 3) g.queue.push(makeSpec());
+      const p = g.queue.shift();
+      const wave = g.wave > 0;
+      if (wave) g.wave--;
+      g.cur = { ...p, y: 0, wave, dur: fallTime() * (p.type === "express" ? 0.72 : 1) * (wave ? 0.65 : 1) };
+      pEl.className = `sg-parcel t-${p.type}${p.lost ? " lost" : ""}${p.hard ? " hard" : ""}${p.again ? " again" : ""}`;
+      pEl.style.setProperty("--c", color(p));
+      pEl.style.setProperty("--y", "0");
+      const tag = { fragile: '<em class="sg-tag">FRAGILE</em>', heavy: '<em class="sg-tag dark">25 kg</em>', express: '<em class="sg-tag ex">EXPRESS</em>' }[p.type] || "";
+      pEl.innerHTML = labelHtml(p) + tag;
+      pEl.getAnimations().forEach(a => a.cancel());
+      pEl.hidden = false;
+      renderQueue();
+      if (!g.wave && !wave) { waveEl.hidden = true; field.classList.remove("wave"); }
+    }
+    function streakLoss() { g.streak = perk("sort", 1) ? Math.floor(g.streak / 2) : 0; }
+    function choose(bin) {
+      const p = g.cur;
+      if (!p || p.flying || !roleLive()) return;
+      p.flying = true;
+      const ok = bin === p.bin;
+      const target = root.querySelector(`.sg-bin[data-bin="${bin}"]`);
+      const pr = pEl.getBoundingClientRect(), tr = target.getBoundingClientRect();
+      const dx = tr.left + tr.width / 2 - (pr.left + pr.width / 2), dy = tr.top + tr.height / 2 - (pr.top + pr.height / 2);
+      const a = pEl.animate([{ translate: "0 0", scale: 1, opacity: 1 }, { translate: `${dx.toFixed(0)}px ${dy.toFixed(0)}px`, scale: 0.35, opacity: 0.2 }], { duration: reduceMotion ? 1 : 200, easing: "ease-in", fill: "forwards" });
+      a.onfinish = () => { if (g.cur === null || g.cur === p) pEl.hidden = true; };
+      restartClass(target, ok ? "hit" : "bad");
+      xsfx("whoosh");
+      if (ok) {
+        g.streak++;
+        state.shiftSort++;
+        state.sortDone++;
+        state.bestStreak = Math.max(state.bestStreak, g.streak);
+        const pp = PARCELS.find(x => x.id === p.type) || PARCELS[0];
+        const reward = pp.pay * basePay() * 4 * mult() * (p.wave ? 1.5 : 1) * (p.hard && perk("sort", 0) ? 1.5 : 1) * roleMult("sort");
+        roleCredit(p.type, reward, pp.xp, target, pp.pay >= 10 || p.wave);
+        roleXpAdd("sort", 1);
+        taskEvent("r_sort");
+        taskEvent("r_streak", g.streak);
+        if (bin < 3) putInCage(CAGES[bin], p.type);   // посылка правда оказывается в клетке на складе
+        else { state.fixes++; taskEvent("fix"); }
+        playerBend();
+        if (g.streak >= 10) taskEvent("combo", g.streak);
+        if (g.streak > 0 && g.streak % 10 === 0) roleSay(msg, t("sg_series", { n: g.streak }), "ok");
+      } else {
+        streakLoss();
+        state.complaints++;
+        state.shiftSortBad++;
+        roleSay(msg, p.bin === 3 ? t("sg_wrong_lost") : t("sg_wrong", { c: CAGES[p.bin].city }), "bad");
+        sfx("block");
+      }
+      g.cur = null;
+      g.wait = g.wave > 0 ? 0.12 : 0.22;
+      info();
+    }
+    // Не успел — посылка не пропадает, а уходит на круг и вернётся чуть позже.
+    function miss() {
+      const p = g.cur;
+      g.cur = null;
+      pEl.hidden = true;
+      streakLoss();
+      state.shiftSortBad++;
+      g.queue.splice(1, 0, { type: p.type, bin: p.bin, hard: p.hard, lost: p.lost, code: p.code, street: p.street, again: true });
+      g.wait = 0.45;
+      roleSay(msg, t("sg_missed"), "warn");
+      sfx("block");
+      renderQueue();
+      info();
+    }
+    function startWave() {
+      g.wave = 8;
+      waveEl.hidden = false;
+      field.classList.add("wave");
+      restartClass(waveEl, "pop");
+      roleSay(msg, t("sg_wave", { c: pick(WAVE_FROM) }), "warn");
+      sfx("event");
+    }
+    field.addEventListener("pointerdown", e => {
+      g.ptr = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      try { field.setPointerCapture(e.pointerId); } catch (err) { /* old browsers */ }
+    });
+    field.addEventListener("pointerup", e => {
+      if (!g.ptr || e.pointerId !== g.ptr.id) return;
+      const dx = e.clientX - g.ptr.x, dy = e.clientY - g.ptr.y;
+      g.ptr = null;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
+      choose(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 0 : 2) : (dy < 0 ? 1 : 3));
+    });
+    field.addEventListener("pointercancel", () => { g.ptr = null; });
+    root.querySelectorAll(".sg-bin").forEach(b => b.addEventListener("click", () => choose(+b.dataset.bin)));
+    while (g.queue.length < 3) g.queue.push(makeSpec());
+    renderQueue();
+    info();
+    return {
+      g,
+      frame(dt, live) {
+        if (!live) return;
+        if (g.wave <= 0 && (g.waveIn -= dt) <= 0) { g.waveIn = rand(45, 75); startWave(); }
+        if (g.wave <= 0 && !waveEl.hidden && !(g.cur && g.cur.wave)) { waveEl.hidden = true; field.classList.remove("wave"); }
+        if (!g.cur) { if ((g.wait -= dt) <= 0) spawn(); return; }
+        if (g.cur.flying) return;
+        g.cur.y += dt / g.cur.dur;
+        if (g.cur.y >= 1) { miss(); return; }
+        pEl.style.setProperty("--y", g.cur.y.toFixed(3));
+      },
+      key(e, down) {
+        const bin = { ArrowLeft: 0, KeyA: 0, Digit1: 0, ArrowUp: 1, KeyW: 1, Digit2: 1, ArrowRight: 2, KeyD: 2, Digit3: 2, ArrowDown: 3, KeyS: 3, Digit4: 3 }[e.code];
+        if (bin === undefined) return false;
+        if (down && !e.repeat) choose(bin);
+        return true;
+      }
+    };
+  }
+
+  /* ---- Unloading: the trailer is several walls deep; take from the top, hold the heavy ones ---- */
+  const UL_COLS = 5;
+  function makeUnloader(root) {
+    root.className = "role-stage rg-unload";
+    root.innerHTML = `${stageHead("unload")}
+      <div class="ul-wrap">
+        <div class="ul-bar"><b class="ul-no"></b><span class="ul-walls"></span><span class="ul-wob" title="${t("ul_wob")}"><small>${t("ul_wob")}</small><i></i><i></i><i></i></span></div>
+        <div class="ul-time"><i class="ul-tbar"><span></span></i><span class="ul-ttext"></span></div>
+        <div class="ul-trailer"><i class="ul-back"></i><div class="ul-wall"></div><div class="ul-dust"></div><span class="rg-msg"></span><b class="ul-banner" hidden></b></div>
+      </div>`;
+    const trailer = root.querySelector(".ul-trailer"), wall = root.querySelector(".ul-wall"), msg = root.querySelector(".rg-msg"), banner = root.querySelector(".ul-banner");
+    const back = root.querySelector(".ul-back"), dust = root.querySelector(".ul-dust");
+    trailer.addEventListener("contextmenu", e => e.preventDefault());
+    const g = { boxes: [], rows: 5, walls: 2, wall: 1, total: 0, time: 0, par: 0, streak: 0, wob: 0, wobT: 0, hold: null, next: 0, no: state.trailers + 1, between: 0 };
+    const mult = () => 1 + Math.min(g.streak, 20) * 0.025;
+    const holdTime = () => (perk("unload", 0) ? 0.3 : 0.5);
+    const wobDecay = () => (perk("unload", 1) ? 1.75 : 3.5);
+    const free = b => !g.boxes.some(o => o !== b && o.row > b.row && o.col < b.col + b.span && b.col < o.col + o.span);
+    function boxType(wide) {
+      const r = Math.random();
+      if (wide) return r < 0.35 ? "heavy" : "standard";
+      return r < 0.15 ? "heavy" : r < 0.27 ? "fragile" : r < 0.33 ? "express" : "standard";
+    }
+    function buildWall() {
+      wall.innerHTML = "";
+      g.boxes = [];
+      // прицеп загружен неровно: у каждой колонки своя высота
+      const heights = Array.from({ length: UL_COLS }, () => g.rows - (Math.random() < 0.45 ? Math.floor(rand(1, 3)) : 0));
+      for (let row = 0; row < g.rows; row++) {
+        for (let col = 0; col < UL_COLS; col++) {
+          if (row >= heights[col] || g.boxes.some(b => b.row === row && b.col + b.span > col && b.col <= col)) continue;
+          const wide = col < UL_COLS - 1 && row < heights[col + 1] && Math.random() < 0.22 && !g.boxes.some(b => b.row === row && b.col === col + 1);
+          g.boxes.push({ row, col, span: wide ? 2 : 1, type: boxType(wide) });
+        }
+      }
+      g.boxes.forEach(b => {
+        const el = document.createElement("button");
+        el.type = "button";
+        const skin = b.type === "standard" ? (Math.random() < 0.2 ? " foil" : Math.random() < 0.08 ? " pink" : "") : "";
+        el.className = `ul-box t-${b.type}${b.span > 1 ? " wide" : ""}${skin}`;
+        el.style.left = `${b.col / UL_COLS * 100}%`;
+        el.style.width = `${b.span / UL_COLS * 100}%`;
+        el.style.bottom = `${b.row / g.rows * 100}%`;
+        el.style.height = `${100 / g.rows}%`;
+        el.innerHTML = b.type === "heavy" ? "<i>25 kg</i>" : b.type === "fragile" ? "<i>FRAGILE</i>" : b.type === "express" ? "<i>EXPRESS</i>" : "<i></i>";
+        el.addEventListener("pointerdown", e => press(b, e));
+        b.el = el;
+        wall.appendChild(el);
+      });
+      g.total += g.boxes.length;
+      g.par += g.boxes.length * 0.7 + 2;          // «золотое» время растёт вместе с прицепом
+      back.hidden = g.wall >= g.walls;
+      info();
+    }
+    function newTrailer() {
+      g.rows = roleLevel("unload") >= 4 ? 6 : 5;
+      g.walls = roleLevel("unload") >= 4 ? 3 : 2;
+      g.wall = 1;
+      g.total = 0;
+      g.par = 0;
+      g.time = 0;
+      g.no = state.trailers + 1;
+      banner.hidden = true;
+      buildWall();
+      trailer.classList.remove("leaving");
+      if (!reduceMotion) restartClass(trailer, "arriving");
+    }
+    function info() {
+      root.querySelector(".ul-no").textContent = t("ul_trailer", { n: g.no });
+      root.querySelector(".ul-walls").textContent = t("ul_wall", { n: g.wall, m: g.walls, b: g.boxes.length });
+      root.querySelectorAll(".ul-wob i").forEach((i, k) => i.classList.toggle("on", k < g.wob));
+      const gold = g.time <= g.par;
+      const bar = root.querySelector(".ul-tbar span");
+      bar.style.width = `${clamp(g.time / Math.max(1, g.par), 0, 1) * 100}%`;
+      root.querySelector(".ul-time").classList.toggle("over", !gold);
+      root.querySelector(".ul-ttext").textContent = gold ? t("ul_gold", { t: mmss(g.time), g: mmss(g.par) }) : t("ul_over", { t: mmss(g.time) });
+      roleInfo(t("sg_streak", { n: g.streak, m: ratio(mult()) }));
+    }
+    function press(b, e) {
+      if (!roleLive() || g.next > 0 || g.between > 0 || !g.boxes.includes(b)) return;
+      e.preventDefault();
+      if (!free(b)) return wobble(b);
+      if (b.type === "heavy") {          // тяжёлую надо придержать
+        g.hold = { b, t: 0, id: e.pointerId };
+        try { b.el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+        b.el.classList.add("holding");
+        b.el.style.setProperty("--p", "0");
+        const end = ev => {
+          if (!g.hold || g.hold.b !== b || ev.pointerId !== g.hold.id) return;
+          g.hold = null;
+          b.el.classList.remove("holding");
+          roleSay(msg, t("ul_heavy"), "warn");
+        };
+        b.el.onpointerup = end;
+        b.el.onpointercancel = end;
+        return;
+      }
+      take(b);
+    }
+    function take(b) {
+      const i = g.boxes.indexOf(b);
+      if (i < 0) return;
+      g.boxes.splice(i, 1);
+      g.hold = null;
+      g.streak++;
+      const pp = PARCELS.find(x => x.id === b.type) || PARCELS[0];
+      const reward = pp.pay * basePay() * 2.6 * (b.span > 1 ? 1.7 : 1) * mult() * roleMult("unload");
+      roleCredit(b.type, reward, pp.xp, b.el, pp.pay >= 10);
+      roleXpAdd("unload", 1);
+      spawnBox(b.type);                 // коробка уезжает по ленте на складе
+      playerBend();
+      dropSound();
+      const el = b.el;
+      el.classList.remove("holding");
+      el.disabled = true;
+      const a = el.animate([{ translate: "0 0", opacity: 1 }, { translate: "0 40px", scale: 0.7, opacity: 0 }], { duration: reduceMotion ? 1 : 260, easing: "ease-in", fill: "forwards" });
+      a.onfinish = () => el.remove();
+      if (!g.boxes.length) wallDone();
+      info();
+    }
+    function wobble(b) {
+      g.streak = 0;
+      g.wob = Math.min(3, g.wob + 1);
+      g.wobT = wobDecay();
+      restartClass(wall, "shake");
+      restartClass(b.el, "nope");
+      sfx("block");
+      if (g.wob >= 3) collapse();
+      else roleSay(msg, t("ul_blocked"), "bad");
+      info();
+    }
+    function puff(x, y) {
+      if (reduceMotion) return;
+      for (let k = 0; k < 5; k++) {
+        const d = document.createElement("i");
+        d.style.left = `${x + rand(-6, 6)}%`;
+        d.style.bottom = `${y}%`;
+        d.style.setProperty("--dx", `${rand(-28, 28).toFixed(0)}px`);
+        d.style.setProperty("--s", rand(0.7, 1.4).toFixed(2));
+        dust.appendChild(d);
+        setTimeout(() => d.remove(), 900);
+      }
+    }
+    function collapse() {
+      g.wob = 0;
+      const n = perk("unload", 2) ? 1 : 2;
+      const tops = [];
+      for (let k = 0; k < n; k++) {
+        const cand = g.boxes.filter(o => free(o) && !tops.includes(o));
+        if (cand.length) tops.push(pick(cand));
+      }
+      let broken = 0;
+      tops.forEach(b => {
+        g.boxes.splice(g.boxes.indexOf(b), 1);
+        if (b.type === "fragile") broken++;
+        const el = b.el;
+        el.disabled = true;
+        const a = el.animate([{ translate: "0 0", rotate: "0deg", opacity: 1 }, { translate: `${rand(-30, 30).toFixed(0)}px 160px`, rotate: `${rand(-50, 50).toFixed(0)}deg`, opacity: 0 }], { duration: reduceMotion ? 1 : 600, easing: "ease-in", fill: "forwards" });
+        a.onfinish = () => el.remove();
+        setTimeout(() => puff((b.col + b.span / 2) / UL_COLS * 100, 0), reduceMotion ? 0 : 420);
+      });
+      state.complaints += broken;
+      roleSay(msg, broken ? t("ul_collapse_glass", { n: tops.length }) : t("ul_collapse", { n: tops.length }), "bad");
+      log(t("ul_collapse", { n: tops.length }), "EVENT");
+      xsfx("slam");
+      setTimeout(() => xsfx("crunch"), 380);
+      if (!g.boxes.length) wallDone();
+    }
+    // Стена кончилась: дальше следующая (она стояла за ней) или прицеп пуст.
+    function wallDone() {
+      if (g.wall < g.walls) {
+        g.wall++;
+        g.between = reduceMotion ? 0.05 : 0.6;
+        banner.textContent = t("ul_next_wall", { n: g.wall, m: g.walls });
+        banner.hidden = false;
+        xsfx("rattle");
+        return;
+      }
+      done();
+    }
+    function done() {
+      const gold = g.time <= g.par;
+      const bonus = basePay() * 8 * g.total * (gold ? 1 : 0.5) * roleMult("unload");
+      earn(bonus);
+      state.trailers++;
+      state.shiftTrailers++;
+      taskEvent("r_trailer");
+      if (gold) { state.goldTrailers++; taskEvent("r_gold"); }
+      roleXpAdd("unload", 4 + g.walls);
+      const text = t(gold ? "ul_done_gold" : "ul_done", { m: money(bonus), s: mmss(g.time) });
+      banner.textContent = text;
+      banner.hidden = false;
+      banner.classList.toggle("gold", gold);
+      log(text, "DONE");
+      floatText(`+${money(bonus)}`, trailer, true);
+      sfx("achieve");
+      checkAchievements();
+      g.next = reduceMotion ? 0.3 : 1.8;
+      setTimeout(() => { if (roleGame && roleGame.g === g && !reduceMotion) trailer.classList.add("leaving"); }, 1100);
+      requestRender();
+    }
+    newTrailer();
+    return {
+      g,
+      frame(dt, live) {
+        if (!live) return;
+        if (g.next > 0) { if ((g.next -= dt) <= 0) { g.next = 0; banner.classList.remove("gold"); newTrailer(); } return; }
+        if (g.between > 0) {
+          if ((g.between -= dt) <= 0) {
+            g.between = 0;
+            banner.hidden = true;
+            buildWall();
+            if (!reduceMotion) restartClass(wall, "forward");
+          }
+          return;
+        }
+        g.time += dt;
+        if (g.wob > 0 && (g.wobT -= dt) <= 0) { g.wob--; g.wobT = wobDecay(); }
+        if (g.hold) {
+          g.hold.t += dt;
+          g.hold.b.el.style.setProperty("--p", Math.min(1, g.hold.t / holdTime()).toFixed(2));
+          if (g.hold.t >= holdTime()) take(g.hold.b);
+        }
+        info();
+      }
+    };
+  }
+
+  /* ---- Pallet truck: top view of the hall; pick up loads and bring them where they belong ---- */
+  const TK = {
+    W: 100, H: 60,
+    rects: [
+      { x: 16, y: 23, w: 64, h: 8, kind: "belt" },
+      { x: 40, y: 12.5, w: 2.6, h: 2.6, kind: "pillar" }, { x: 62, y: 12.5, w: 2.6, h: 2.6, kind: "pillar" },
+      { x: 51, y: 40.5, w: 2.6, h: 2.6, kind: "pillar" }
+    ],
+    docks: [{ x: 30, n: 24 }, { x: 52, n: 25 }, { x: 74, n: 26 }],
+    inbound: [{ x: 7, y: 43 }, { x: 7, y: 53 }],
+    beltDrop: { x: 10, y: 27 },
+    cages: [{ x: 30, y: 53 }, { x: 52, y: 53 }, { x: 74, y: 53 }],
+    robot: { x: 90, y: 45 },
+    ring: [[8, 17], [26, 18], [50, 18], [72, 18], [90, 17], [91, 33], [80, 40], [62, 37], [40, 37], [22, 40], [9, 33]]
+  };
+  function makeTruck(root) {
+    root.className = "role-stage rg-truck";
+    root.innerHTML = `${stageHead("truck")}
+      <div class="tk-wrap">
+        <div class="tk-job"><span class="tk-step"></span><b class="tk-text"></b><span class="tk-time"></span></div>
+        <div class="tk-box"><canvas class="tk-map"></canvas><span class="rg-msg"></span>
+          <button type="button" class="tk-horn" title="${t("tr_horn")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h3l7-5v14l-7-5H4z" fill="currentColor"/><path d="M17 9.5q2 2.5 0 5M19.4 7.5q3.6 4.5 0 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>${t("tr_horn")}</span></button>
+        </div>
+      </div>`;
+    const cv = root.querySelector(".tk-map"), ctx = cv.getContext("2d"), msg = root.querySelector(".rg-msg"), hornBtn = root.querySelector(".tk-horn");
+    const g = {
+      x: 22, y: 48, a: 0, vx: 0, vy: 0, stun: 0, load: null, lift: 0, job: null, joy: null,
+      people: [], cw: 0, ch: 0, s: 1, bg: null, bumpCool: 0, t: 0, run: 0, horn: 0, hornRing: 0
+    };
+    for (let i = 0; i < 3; i++) {
+      const k = Math.floor(i * TK.ring.length / 3);
+      g.people.push({ x: TK.ring[k][0], y: TK.ring[k][1], k, dir: i % 2 ? -1 : 1, wait: rand(0, 1.5), say: 0, sayText: "", look: CREW_LOOKS[(i + 2) % CREW_LOOKS.length] });
+    }
+    const dockPt = i => ({ x: TK.docks[i].x, y: 5.5 });
+    const runMult = () => 1 + Math.min(g.run, 10) * 0.05;
+    function newJob(force) {
+      const r = { in: 0, cage: 0.5, out: 0.9 }[force] ?? Math.random();
+      let job;
+      if (r < 0.38) job = { kind: "in", from: pick(TK.inbound), to: TK.beltDrop, text: t("tr_job_in"), load: "pallet" };
+      else if (r < 0.78) {
+        const i = Math.floor(Math.random() * 3);
+        job = { kind: "cage", from: TK.cages[i], to: dockPt(i), text: t("tr_job_cage", { c: CAGES[i].city, d: TK.docks[i].n }), load: "cage", color: CAGES[i].color, dock: i, cage: i };
+      } else job = { kind: "out", from: TK.robot, to: dockPt(2), text: t("tr_job_out", { d: TK.docks[2].n }), load: "pallet", dock: 2 };
+      const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 1.6;
+      job.par = (dist(g, job.from) + dist(job.from, job.to)) / 9 + 5 + (perk("truck", 2) ? 3 : 0);
+      job.left = job.par;
+      job.phase = "pick";
+      job.clean = true;
+      g.job = job;
+      root.querySelector(".tk-text").textContent = job.text;
+      info();
+    }
+    function info() {
+      const j = g.job;
+      roleInfo(g.run > 1 ? t("tr_count_run", { n: state.shiftTrips, r: g.run }) : t("tr_count", { n: state.shiftTrips }));
+      if (!j) return;
+      root.querySelector(".tk-step").textContent = t(j.phase === "pick" ? "tr_pick" : "tr_drop");
+      const te = root.querySelector(".tk-time");
+      te.textContent = j.left > 0 ? `${Math.ceil(j.left)} ${t("sec_short")}` : t("tr_late");
+      te.classList.toggle("late", j.left <= 0);
+    }
+    function hits(x, y, r) {
+      if (x < 1 + r || x > TK.W - 1 - r || y < 3 + r || y > TK.H - 1 - r) return true;
+      return TK.rects.some(o => x + r > o.x && x - r < o.x + o.w && y + r > o.y && y - r < o.y + o.h);
+    }
+    function input() {
+      let x = 0, y = 0;
+      if (g.joy) { x = g.joy.x; y = g.joy.y; }
+      if (roleKeys.has("ArrowLeft") || roleKeys.has("KeyA")) x -= 1;
+      if (roleKeys.has("ArrowRight") || roleKeys.has("KeyD")) x += 1;
+      if (roleKeys.has("ArrowUp") || roleKeys.has("KeyW")) y -= 1;
+      if (roleKeys.has("ArrowDown") || roleKeys.has("KeyS")) y += 1;
+      const len = Math.hypot(x, y);
+      return len > 1 ? { x: x / len, y: y / len } : { x, y };
+    }
+    const forks = () => ({ x: g.x + Math.cos(g.a) * 3, y: g.y + Math.sin(g.a) * 3 });
+    // Клаксон: кто рядом, отходит в сторону и ждёт, пока проедешь.
+    function honk() {
+      if (!roleLive() || g.horn > 0) return;
+      g.horn = 1.1;
+      g.hornRing = 0.5;
+      restartClass(hornBtn, "on");
+      xsfx("horn");
+      const rad = perk("truck", 1) ? 22 : 14;
+      g.people.forEach(p => {
+        const dx = p.x - g.x, dy = p.y - g.y, d = Math.hypot(dx, dy);
+        if (d > rad) return;
+        const ux = d > 0.1 ? dx / d : 0, uy = d > 0.1 ? dy / d : 1;
+        p.dodge = { x: ux, y: uy, t: 0.45 };
+        p.wait = Math.max(p.wait, 1.6);
+        p.say = 1.1;
+        p.sayText = pick(["OK!", "Już!", "Jadę…"]);
+      });
+    }
+    function deliver() {
+      const j = g.job;
+      state.deliveries++;
+      state.shiftTrips++;
+      const onTime = j.left > 0;
+      g.run = onTime ? g.run + 1 : 0;
+      if (j.clean) { state.cleanRun++; state.bestClean = Math.max(state.bestClean, state.cleanRun); }
+      const reward = basePay() * 8 * 24 * (onTime ? 1.35 : 1) * (j.clean ? 1.1 : 1) * runMult() * roleMult("truck");
+      roleCredit(null, reward, 30, cv, true, 8);
+      taskEvent("pallet");
+      taskEvent("r_trip");
+      taskEvent("r_ontime", g.run);
+      roleXpAdd("truck", 5);
+      roleSay(msg, onTime ? (g.run > 1 ? t("tr_done_run", { m: money(reward), r: g.run }) : t("tr_done", { m: money(reward) })) : t("tr_done_late", { m: money(reward) }), onTime ? "ok" : "warn");
+      // То, что ты привёз, видно на складе.
+      if (j.kind === "in" && !reduceMotion) for (let k = 0; k < 4; k++) setTimeout(() => spawnBox(pick(["standard", "standard", "fragile", "heavy"])), k * 420);
+      if (j.kind === "cage" && !(docks[j.cage] && docks[j.cage].busy)) rollCage(CAGES[j.cage]);
+      if (j.kind === "out") { state.palletsShipped++; shipPalletNow(); renderSceneInfo(); }
+      if (j.dock !== undefined) {           // ворота на складе на секунду открываются
+        const d = docks[j.dock];
+        if (d && !d.busy && !d.el.classList.contains("open")) {
+          d.el.classList.add("open");
+          asfx("shutterUp");
+          setTimeout(() => { if (!d.busy) { d.el.classList.remove("open"); asfx("shutterDown"); } }, 1800);
+        }
+      }
+      sfx("buy");
+      checkAchievements();
+      g.load = null;
+      setTimeout(() => { if (roleGame && roleGame.g === g) newJob(); }, 500);
+      g.job = null;
+    }
+    function bump(p) {
+      g.vx = -g.vx * 0.4; g.vy = -g.vy * 0.4;
+      g.stun = 0.8;
+      g.bumpCool = 1.2;
+      p.say = 1.3;
+      p.sayText = "Ej!";
+      p.wait = 1.2;
+      if (g.job) g.job.clean = false;
+      state.bumps++;
+      state.cleanRun = 0;
+      sfx("block");
+      if (state.bumps === 3) {
+        state.safeShifts = 0;
+        renderSceneInfo();
+        roleSay(msg, t("tr_crash"), "bad");
+        toast(t("tr_crash"));
+        log(t("tr_crash"), "EVENT");
+        sfx("alarm");
+      } else roleSay(msg, state.bumps < 3 ? t("tr_bump", { n: 3 - state.bumps }) : t("tr_bump_more"), "bad");
+    }
+    function stepPeople(dt) {
+      g.people.forEach(p => {
+        if (p.say > 0) p.say -= dt;
+        if (p.dodge) {
+          const v = 7 * dt;
+          const nx = p.x + p.dodge.x * v, ny = p.y + p.dodge.y * v;
+          if (!hits(nx, ny, 1.2)) { p.x = nx; p.y = ny; }
+          if ((p.dodge.t -= dt) <= 0) p.dodge = null;
+        }
+        if (p.wait > 0) { p.wait -= dt; return; }
+        const n = TK.ring[p.k];
+        const dx = n[0] - p.x, dy = n[1] - p.y, d = Math.hypot(dx, dy);
+        if (d < 0.3) {
+          p.k = (p.k + p.dir + TK.ring.length) % TK.ring.length;
+          if (Math.random() < 0.25) p.wait = rand(0.6, 2);
+          if (Math.random() < 0.1) p.dir = -p.dir;
+          return;
+        }
+        const v = Math.min(d, 6 * dt);
+        p.x += dx / d * v; p.y += dy / d * v;
+        p.face = Math.atan2(dy, dx);
+      });
+    }
+    function step(dt) {
+      g.t += dt;
+      stepPeople(dt);
+      if (g.bumpCool > 0) g.bumpCool -= dt;
+      if (g.horn > 0) g.horn -= dt;
+      if (g.hornRing > 0) g.hornRing -= dt;
+      const v = input();
+      const max = (g.load ? 15 : 20) * (perk("truck", 0) ? 1.1 : 1);
+      const k = g.stun > 0 ? 0 : 1;
+      if (g.stun > 0) g.stun -= dt;
+      const ax = v.x * max * k, ay = v.y * max * k;
+      const blend = Math.min(1, dt * 7);
+      g.vx += (ax - g.vx) * blend;
+      g.vy += (ay - g.vy) * blend;
+      const r = 2.3;
+      const nx = g.x + g.vx * dt;
+      if (!hits(nx, g.y, r)) g.x = nx; else g.vx = 0;
+      const ny = g.y + g.vy * dt;
+      if (!hits(g.x, ny, r)) g.y = ny; else g.vy = 0;
+      const sp = Math.hypot(g.vx, g.vy);
+      if (sp > 1.5) {                       // кабина плавно поворачивается по ходу
+        const want = Math.atan2(g.vy, g.vx);
+        let da = want - g.a;
+        while (da > Math.PI) da -= Math.PI * 2;
+        while (da < -Math.PI) da += Math.PI * 2;
+        g.a += da * Math.min(1, dt * 9);
+      }
+      if (g.bumpCool <= 0 && sp > 3) {
+        const f = forks();
+        const p = g.people.find(q => Math.hypot(q.x - g.x, q.y - g.y) < 3.6 || Math.hypot(q.x - f.x, q.y - f.y) < 2.6);
+        if (p) bump(p);
+      }
+      const j = g.job;
+      if (j) {
+        j.left -= dt;
+        const target = j.phase === "pick" ? j.from : j.to;
+        const f = forks();
+        const inside = Math.hypot(f.x - target.x, f.y - target.y) < 4.2 && sp < 10;
+        g.lift = inside ? g.lift + dt : Math.max(0, g.lift - dt * 2);
+        if (g.lift >= 0.35) {
+          g.lift = 0;
+          xsfx("hiss");
+          if (j.phase === "pick") { j.phase = "drop"; g.load = { kind: j.load, color: j.color }; xsfx("clang"); }
+          else deliver();
+        }
+      }
+      syncSceneTruck(sp);
+      info();
+    }
+    // Твой вузек на складе едет туда же, куда на схеме.
+    function syncSceneTruck(sp) {
+      const el = $("myTruck");
+      if (!el) return;
+      const u = clamp((g.x - 2) / 96, 0, 1);
+      el.style.left = `calc(${(2 + u * 76).toFixed(2)}% - ${(u * 84).toFixed(1)}px)`;
+      if (Math.abs(g.vx) > 1) el.classList.toggle("left", g.vx < 0);
+      el.classList.toggle("loaded", !!g.load);
+      el.classList.toggle("moving", sp > 1.5);
+    }
+    function resize() {
+      const w = cv.clientWidth, h = cv.clientHeight;
+      if (!w || !h || (w === g.cw && h === g.ch)) return;
+      g.cw = w; g.ch = h;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+      g.s = w / TK.W;
+      g.dpr = dpr;
+      g.bg = drawStatic();
+    }
+    function drawStatic() {
+      const c = document.createElement("canvas");
+      c.width = cv.width; c.height = cv.height;
+      const x = c.getContext("2d");
+      const s = g.s * g.dpr;
+      x.scale(s, s);
+      x.lineJoin = "round";
+      x.fillStyle = "#8d918b";
+      x.fillRect(0, 0, TK.W, TK.H);
+      x.strokeStyle = "#81857f"; x.lineWidth = 0.25;
+      for (let i = 10; i < TK.W; i += 10) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, TK.H); x.stroke(); }
+      for (let i = 10; i < TK.H; i += 10) { x.beginPath(); x.moveTo(0, i); x.lineTo(TK.W, i); x.stroke(); }
+      // жёлтые линии проходов
+      x.strokeStyle = "#e3c23a"; x.lineWidth = 0.6;
+      x.strokeRect(14.5, 21.5, 67, 11);
+      x.beginPath(); x.moveTo(1, 11); x.lineTo(99, 11); x.stroke();
+      // зона приёма
+      x.fillStyle = "#7f837d"; x.fillRect(1, 36, 13, 23);
+      x.setLineDash([1, 1]); x.strokeStyle = "#e3c23a"; x.strokeRect(1.3, 36, 12.4, 22.7); x.setLineDash([]);
+      // стены и ворота
+      x.fillStyle = "#3a3d3b"; x.fillRect(0, 0, TK.W, 3); x.fillRect(0, 0, 1, TK.H); x.fillRect(TK.W - 1, 0, 1, TK.H); x.fillRect(0, TK.H - 1, TK.W, 1);
+      x.font = `700 3px Archivo, Arial, sans-serif`;
+      x.textAlign = "center"; x.textBaseline = "middle";
+      TK.docks.forEach(d => {
+        x.fillStyle = "#d9dcd6"; x.fillRect(d.x - 6, 0.6, 12, 2.6);
+        x.fillStyle = "#161715"; x.fillText(String(d.n), d.x, 2);
+        x.strokeStyle = "#1616154d"; x.lineWidth = 0.3; x.strokeRect(d.x - 6, 3.2, 12, 6.5);
+      });
+      // лента со сканером и сортером
+      const b = TK.rects[0];
+      x.fillStyle = "#c8252f"; x.fillRect(b.x, b.y, b.w, b.h);
+      x.fillStyle = "#c3c7c9"; x.fillRect(b.x + 0.8, b.y + 1, b.w - 1.6, b.h - 2);
+      x.strokeStyle = "#9da3a5"; x.lineWidth = 0.35;
+      for (let i = b.x + 2; i < b.x + b.w - 1; i += 2) { x.beginPath(); x.moveTo(i, b.y + 1); x.lineTo(i, b.y + b.h - 1); x.stroke(); }
+      x.fillStyle = "#161715"; x.fillRect(44, 22, 3.2, 10);
+      x.fillStyle = "#f3d23b"; for (let i = 0; i < 5; i++) x.fillRect(44, 22 + i * 2, 3.2, 1);
+      x.fillStyle = "#b5262f"; x.fillRect(60, 21.5, 7, 11); x.strokeStyle = "#161715"; x.lineWidth = 0.4; x.strokeRect(60, 21.5, 7, 11);
+      x.fillStyle = "#161715"; x.font = `700 2.4px Archivo, Arial, sans-serif`;
+      x.fillText("SCAN", 45.6, 34); x.fillText("SORT", 63.5, 34);
+      TK.rects.filter(o => o.kind === "pillar").forEach(o => {
+        x.fillStyle = "#c2c6c0"; x.fillRect(o.x, o.y, o.w, o.h);
+        x.strokeStyle = "#161715"; x.lineWidth = 0.35; x.strokeRect(o.x, o.y, o.w, o.h);
+      });
+      // места клеток и робот
+      TK.cages.forEach((p, i) => {
+        x.setLineDash([0.8, 0.8]); x.strokeStyle = CAGES[i].color; x.lineWidth = 0.4; x.strokeRect(p.x - 3.4, p.y - 3.4, 6.8, 6.8); x.setLineDash([]);
+        x.fillStyle = "#161715"; x.font = `700 2px Archivo, Arial, sans-serif`; x.fillText(CAGES[i].city, p.x, p.y + 5);
+      });
+      x.fillStyle = "#3a4248"; x.beginPath(); x.arc(94, 52, 3.2, 0, Math.PI * 2); x.fill();
+      x.strokeStyle = "#e07b2a"; x.lineWidth = 1.4; x.beginPath(); x.moveTo(94, 52); x.lineTo(91, 47.5); x.stroke();
+      x.fillStyle = "#161715"; x.font = `700 2.2px Archivo, Arial, sans-serif`;
+      x.fillText(t("tr_robot"), 92, 57.5);
+      x.save(); x.translate(4.2, 47); x.rotate(-Math.PI / 2); x.fillText(t("tr_inbound"), 0, 0); x.restore();
+      return c;
+    }
+    function drawPallet(x, cx, cy, kind, color, a) {
+      x.save(); x.translate(cx, cy); if (a) x.rotate(a);
+      x.lineWidth = 0.3; x.strokeStyle = "#161715";
+      if (kind === "cage") {
+        x.fillStyle = "#e3e5e2"; x.fillRect(-2.6, -2.6, 5.2, 5.2);
+        x.strokeStyle = "#7d8285";
+        for (let i = -2; i <= 2; i += 1.3) { x.beginPath(); x.moveTo(i, -2.6); x.lineTo(i, 2.6); x.stroke(); x.beginPath(); x.moveTo(-2.6, i); x.lineTo(2.6, i); x.stroke(); }
+        x.fillStyle = "#c4935c"; x.fillRect(-1.8, -1.6, 2, 1.6); x.fillRect(0.2, 0.2, 1.8, 1.7);
+        x.fillStyle = color || "#e52b3c"; x.fillRect(-2.6, -2.9, 5.2, 0.8);
+        x.strokeStyle = "#161715"; x.strokeRect(-2.6, -2.6, 5.2, 5.2);
+      } else {
+        x.fillStyle = "#a87645"; x.fillRect(-2.5, -2.5, 5, 5); x.strokeRect(-2.5, -2.5, 5, 5);
+        x.fillStyle = "#c4935c"; x.fillRect(-2.1, -2.1, 2, 2); x.fillRect(0.1, -2.1, 2, 2); x.fillRect(-2.1, 0.1, 4.2, 2);
+        x.strokeRect(-2.1, -2.1, 2, 2); x.strokeRect(0.1, -2.1, 2, 2); x.strokeRect(-2.1, 0.1, 4.2, 2);
+        x.fillStyle = "#e5e8e9"; x.fillRect(-1.6, 0.6, 1.1, 0.7);
+      }
+      x.restore();
+    }
+    function drawPerson(x, p) {
+      x.save(); x.translate(p.x, p.y);
+      x.fillStyle = "#00000030"; x.beginPath(); x.ellipse(0.3, 0.4, 1.7, 1.5, 0, 0, Math.PI * 2); x.fill();
+      x.rotate((p.face || 0) + Math.PI / 2);
+      x.fillStyle = p.look.vest || "#f26a1f"; x.strokeStyle = "#161715"; x.lineWidth = 0.3;
+      x.beginPath(); x.ellipse(0, 0, 1.6, 1, 0, 0, Math.PI * 2); x.fill(); x.stroke();
+      x.fillStyle = p.look.hair || "#2b211b"; x.beginPath(); x.arc(0, 0, 0.75, 0, Math.PI * 2); x.fill(); x.stroke();
+      x.restore();
+      if (p.say > 0 && p.sayText) {
+        const w = Math.max(6, p.sayText.length * 1.25 + 2);
+        x.fillStyle = "#fff"; x.strokeStyle = "#161715"; x.lineWidth = 0.3;
+        x.fillRect(p.x - w / 2, p.y - 6.4, w, 3); x.strokeRect(p.x - w / 2, p.y - 6.4, w, 3);
+        x.fillStyle = p.sayText === "Ej!" ? "#c8252f" : "#1f7a45"; x.font = `800 2px Archivo, Arial, sans-serif`; x.textAlign = "center"; x.textBaseline = "middle";
+        x.fillText(p.sayText, p.x, p.y - 4.9);
+      }
+    }
+    function drawTruck(x) {
+      x.save(); x.translate(g.x, g.y);
+      x.fillStyle = "#00000033"; x.beginPath(); x.ellipse(0.6, 0.6, 4.2, 2.6, g.a, 0, Math.PI * 2); x.fill();
+      x.rotate(g.a);
+      x.lineWidth = 0.32; x.strokeStyle = "#161715";
+      x.fillStyle = "#b9bec0"; x.fillRect(0.4, -1.6, 5.4, 0.9); x.fillRect(0.4, 0.7, 5.4, 0.9);
+      x.strokeRect(0.4, -1.6, 5.4, 0.9); x.strokeRect(0.4, 0.7, 5.4, 0.9);
+      if (g.load) drawPallet(x, 3.2, 0, g.load.kind, g.load.color);
+      x.fillStyle = "#f26a1f"; x.fillRect(-3.4, -1.9, 3.9, 3.8); x.strokeRect(-3.4, -1.9, 3.9, 3.8);
+      x.fillStyle = "#232628"; x.fillRect(-3.4, -1.9, 1.3, 3.8);
+      x.fillStyle = "#e9c548"; x.beginPath(); x.arc(-4.6, 0, 1.15, 0, Math.PI * 2); x.fill(); x.stroke();
+      x.fillStyle = "#3a2a20"; x.beginPath(); x.arc(-4.6, 0, 0.6, 0, Math.PI * 2); x.fill();
+      x.fillStyle = "#e52b3c"; x.fillRect(-4.9, -1.05, 0.6, 0.45); x.fillRect(-4.9, 0.6, 0.6, 0.45);
+      x.restore();
+    }
+    // Стрелка у вузека показывает, куда ехать, если цель далеко.
+    function drawArrow(x, tg) {
+      const dx = tg.x - g.x, dy = tg.y - g.y, d = Math.hypot(dx, dy);
+      if (d < 10) return;
+      const a = Math.atan2(dy, dx);
+      x.save(); x.translate(g.x + Math.cos(a) * 7.5, g.y + Math.sin(a) * 7.5); x.rotate(a);
+      x.fillStyle = g.job.phase === "pick" ? "#f3d23b" : "#3fd06b"; x.strokeStyle = "#161715"; x.lineWidth = 0.3;
+      x.beginPath(); x.moveTo(1.8, 0); x.lineTo(-1.1, -1.4); x.lineTo(-0.5, 0); x.lineTo(-1.1, 1.4); x.closePath(); x.fill(); x.stroke();
+      x.restore();
+    }
+    function draw() {
+      resize();
+      if (!g.bg) return;
+      const s = g.s * g.dpr;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(g.bg, 0, 0);
+      ctx.setTransform(s, 0, 0, s, 0, 0);
+      const j = g.job;
+      // груз, который ждёт, и цель
+      if (j && j.phase === "pick") drawPallet(ctx, j.from.x, j.from.y, j.load, j.color);
+      if (j) {
+        const tg = j.phase === "pick" ? j.from : j.to;
+        const pulse = 4.4 + Math.sin(g.t * 6) * 0.6;
+        ctx.strokeStyle = j.phase === "pick" ? "#f3d23b" : "#3fd06b"; ctx.lineWidth = 0.7;
+        ctx.beginPath(); ctx.arc(tg.x, tg.y, pulse, 0, Math.PI * 2); ctx.stroke();
+        if (g.lift > 0) {
+          ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 0.9;
+          ctx.beginPath(); ctx.arc(tg.x, tg.y, 2.6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, g.lift / 0.35)); ctx.stroke();
+        }
+      }
+      if (g.hornRing > 0) {
+        const k = 1 - g.hornRing / 0.5, rad = (perk("truck", 1) ? 22 : 14) * k;
+        ctx.globalAlpha = 0.6 * (1 - k);
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 0.6;
+        ctx.beginPath(); ctx.arc(g.x, g.y, rad, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      g.people.forEach(p => drawPerson(ctx, p));
+      drawTruck(ctx);
+      if (j) drawArrow(ctx, j.phase === "pick" ? j.from : j.to);
+      if (g.joy) {
+        const o = g.joy.o;
+        ctx.globalAlpha = 0.5;
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 0.5;
+        ctx.beginPath(); ctx.arc(o.x, o.y, 6, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "#f3d23b";
+        ctx.beginPath(); ctx.arc(o.x + g.joy.x * 6, o.y + g.joy.y * 6, 2.4, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    }
+    // Палец на схеме — плавающий джойстик: где коснулся, там центр.
+    const toMap = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * TK.W, y: (e.clientY - r.top) / r.height * TK.H }; };
+    cv.addEventListener("pointerdown", e => {
+      if (!roleLive()) return;
+      e.preventDefault();
+      try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      g.joy = { id: e.pointerId, o: toMap(e), x: 0, y: 0 };
+    });
+    cv.addEventListener("pointermove", e => {
+      if (!g.joy || e.pointerId !== g.joy.id) return;
+      const p = toMap(e);
+      let dx = (p.x - g.joy.o.x) / 6, dy = (p.y - g.joy.o.y) / 6;
+      const len = Math.hypot(dx, dy);
+      if (len > 1) { dx /= len; dy /= len; }
+      g.joy.x = dx; g.joy.y = dy;
+    });
+    const endJoy = e => { if (g.joy && e.pointerId === g.joy.id) g.joy = null; };
+    cv.addEventListener("pointerup", endJoy);
+    cv.addEventListener("pointercancel", endJoy);
+    hornBtn.addEventListener("click", honk);
+    newJob();
+    return {
+      g,
+      newJob,
+      frame(dt, live) {
+        if (live) step(dt);
+        else { g.joy = null; if (!roleKeys.size) { g.vx = 0; g.vy = 0; } }
+        draw();
+      },
+      key(e, down) {
+        if (e.code === "Space" || e.code === "KeyH" || e.code === "KeyE") { if (down && !e.repeat) honk(); return true; }
+        if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyA", "KeyD", "KeyW", "KeyS"].includes(e.code)) return false;
+        if (down) roleKeys.add(e.code); else roleKeys.delete(e.code);
+        return true;
+      },
+      stop() { const el = $("myTruck"); if (el) el.classList.remove("moving"); }
+    };
+  }
+
+  /* ---- Parallax: far layers move less than near ones (mouse on a computer, tilt on Android) ---- */
+  function initParallax() {
+    if (reduceMotion) return;
+    let target = 0, cur = 0, raf = 0;
+    const apply = () => {
+      raf = 0;
+      cur += (target - cur) * 0.16;
+      scene.style.setProperty("--par", cur.toFixed(3));
+      if (Math.abs(target - cur) > 0.003) raf = requestAnimationFrame(apply);
+    };
+    const set = v => { target = clamp(v, -1, 1); if (!raf) raf = requestAnimationFrame(apply); };
+    scene.addEventListener("pointermove", e => {
+      if (e.pointerType !== "mouse") return;
+      const r = scene.getBoundingClientRect();
+      set(((e.clientX - r.left) / r.width - 0.5) * 2);
+    });
+    scene.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") set(0); });
+    // На iPhone наклон требует отдельного разрешения — не спрашиваем, там сцена просто стоит.
+    if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission !== "function") {
+      window.addEventListener("deviceorientation", e => { if (typeof e.gamma === "number" && !document.hidden) set(e.gamma / 25); });
+    }
+  }
+
+  /* ---- Kitchen: walk around with a joystick or the arrow keys, vending machine, tree ---- */
+  const kw = { el: null, x: 50, y: 5, raf: 0, last: 0, joy: null, near: "", moved: false, treeSaid: false, sayTimer: 0 };
+  const keysDown = new Set();
+  const MOVE_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyA", "KeyD", "KeyW", "KeyS"];
+  function spawnWalker() {
+    stopWalker();
+    const el = document.createElement("div");
+    el.className = "crew-member k-walker face-left";
+    el.innerHTML = `<div class="cm-inner">${workerSVG(PLAYER_LOOK)}</div>`;
+    const tag = document.createElement("b");
+    tag.className = "you-tag";
+    tag.textContent = nm();
+    el.appendChild(tag);
+    $("kRoom").appendChild(el);
+    Object.assign(kw, { el, x: 50, y: 5, near: "", moved: false, treeSaid: false });
+    placeWalker();
+    $("kHint").hidden = false;
+    $("kTree").classList.toggle("opened", state.giftDone);
+    kw.last = performance.now();
+    kw.raf = requestAnimationFrame(walkFrame);
+  }
+  function stopWalker() {
+    cancelAnimationFrame(kw.raf);
+    clearTimeout(kw.sayTimer);
+    if (kw.el) kw.el.remove();
+    kw.el = null;
+    kw.joy = null;
+    kw.near = "";
+    keysDown.clear();
+    $("kKnob").style.transform = "";
+    $("kMenu").hidden = true;
+    $("kGift").hidden = true;
+  }
+  function placeWalker() {
+    const el = kw.el;
+    el.style.left = `${kw.x}%`;
+    el.style.bottom = `${kw.y}%`;
+    el.style.scale = (1 - (kw.y - 2) / 12 * 0.1).toFixed(3);   // чуть дальше от зрителя — чуть меньше
+  }
+  function walkInput() {
+    let x = 0, y = 0;
+    if (kw.joy) { x = kw.joy.x; y = kw.joy.y; }
+    if (keysDown.has("ArrowLeft") || keysDown.has("KeyA")) x -= 1;
+    if (keysDown.has("ArrowRight") || keysDown.has("KeyD")) x += 1;
+    if (keysDown.has("ArrowUp") || keysDown.has("KeyW")) y += 1;
+    if (keysDown.has("ArrowDown") || keysDown.has("KeyS")) y -= 1;
+    const len = Math.hypot(x, y);
+    return len > 1 ? { x: x / len, y: y / len } : { x, y };
+  }
+  function walkFrame(ts) {
+    if (!brk || !kw.el) return;
+    const dt = Math.min(0.05, Math.max(0, (ts - kw.last) / 1000));
+    kw.last = ts;
+    const room = $("kitchen");
+    const W = room.clientWidth || 600, H = room.clientHeight || 320;
+    const v = walkInput();
+    const moving = Math.hypot(v.x, v.y) > 0.15;
+    if (moving) {
+      kw.x = clamp(kw.x + v.x * 150 * dt / W * 100, 3, 97);
+      kw.y = clamp(kw.y + v.y * 55 * dt / H * 100, 2, 14);
+      if (Math.abs(v.x) > 0.15) kw.el.classList.toggle("face-left", v.x < 0);
+      placeWalker();
+      if (!kw.moved) { kw.moved = true; $("kHint").hidden = true; }
+    }
+    kw.el.classList.toggle("walking", moving);
+    checkNear();
+    kw.raf = requestAnimationFrame(walkFrame);
+  }
+  // Границы предмета в процентах ширины кухни.
+  function roomSpan(el) {
+    const k = $("kitchen").getBoundingClientRect(), r = el.getBoundingClientRect();
+    return k.width ? [(r.left - k.left) / k.width * 100, (r.right - k.left) / k.width * 100] : [0, 0];
+  }
+  function checkNear() {
+    const v = roomSpan($("kVend")), tr = roomSpan($("kTree"));
+    const near = kw.x > v[0] - 3 && kw.x < v[1] + 3 ? "vend" : kw.x > tr[0] - 2 ? "tree" : "";
+    if (near === kw.near) return;
+    kw.near = near;
+    $("kMenu").hidden = near !== "vend";
+    if (near === "vend") renderVend();
+    $("kGift").hidden = !(near === "tree" && !state.giftDone);
+    if (near === "tree" && !kw.treeSaid) { kw.treeSaid = true; walkerSay(t("tree_say")); }
+  }
+  function walkerSay(text) {
+    if (!kw.el) return;
+    kw.el.querySelectorAll(".chat").forEach(c => c.remove());
+    const el = document.createElement("span");
+    el.className = "chat";
+    el.textContent = text;
+    kw.el.appendChild(el);
+    clearTimeout(kw.sayTimer);
+    kw.sayTimer = setTimeout(() => el.remove(), 2400);
+  }
+  // Гирлянда на стене: два провиса, лампочки мигают по очереди.
+  function buildGarland() {
+    const g = $("kGarland");
+    if (g.childElementCount) return;
+    g.innerHTML = '<svg viewBox="0 0 100 20" preserveAspectRatio="none"><path d="M0 0Q25 16 50 0Q75 16 100 0" fill="none" stroke="#1b1c1a" stroke-width="1.2" vector-effect="non-scaling-stroke"/></svg>';
+    const cols = ["#d8262f", "#f3d23b", "#3fa36b", "#4f8fd6"];
+    let n = 0;
+    [0, 50].forEach(x0 => {
+      for (let i = 1; i <= 8; i++) {
+        const tt = i / 9;
+        const b = document.createElement("i");
+        b.style.left = `${x0 + 50 * tt}%`;
+        b.style.top = `${32 * tt * (1 - tt) - 1}px`;
+        b.style.background = cols[n % cols.length];
+        b.className = n % 2 ? "b" : "a";
+        g.appendChild(b);
+        n++;
+      }
+    });
+  }
+  const VEND = {
+    energy: { price: 4.99, key: "energyBuff", say: "say_energy", no: "vend_enough", name: "vend_energy" },
+    bun: { price: 3.5, key: "bunBuff", say: "say_bun", no: "vend_full", name: "vend_bun" }
+  };
+  function renderVend() {
+    $("kMenu").querySelectorAll("[data-item]").forEach(b => {
+      const v = VEND[b.dataset.item];
+      b.classList.toggle("sold", !!state[v.key]);
+      b.querySelector("small").textContent = state[v.key] ? t("vend_sold") : t(v.name + "_fx");
+    });
+  }
+  function vendBuy(item) {
+    const v = VEND[item];
+    if (!v || !brk) return;
+    if (state[v.key]) { walkerSay(t(v.no)); return; }
+    if (state.money < v.price) { walkerSay(t("vend_nomoney")); sfx("block"); return; }
+    state.money -= v.price;
+    state[v.key] = true;
+    const drop = document.createElement("i");
+    drop.className = `kv-drop ${item}`;
+    $("kTray").appendChild(drop);
+    setTimeout(() => drop.remove(), 1700);
+    if (kw.el && item === "energy") {
+      const el = kw.el;
+      setTimeout(() => { el.classList.add("drinking"); setTimeout(() => el.classList.remove("drinking"), 1500); }, 700);
+    }
+    walkerSay(t(v.say));
+    log(t("log_vend", { item: t(v.name) }), "OK");
+    xsfx("vend");
+    renderVend();
+    requestRender();
+    save(false);
+  }
+  function openGift() {
+    if (!brk || state.giftDone) return;
+    state.giftDone = true;
+    const g = pick(t("gift_items").split("|"));
+    const m = Math.round(taskReward() * 0.6);
+    earn(m);
+    addXP(20);
+    $("kTree").classList.add("opened");
+    $("kGift").hidden = true;
+    walkerSay(t("gift_say", { g }));
+    xsfx("rustle");
+    toast(t("gift_toast", { g, m: money(m) }));
+    log(t("gift_toast", { g, m: money(m) }), "DONE");
+    sfx("achieve");
+    save(false);
+    requestRender();
+  }
+  function initKitchenControls() {
+    const joy = $("kJoy"), knob = $("kKnob");
+    const moveJoy = e => {
+      const r = joy.getBoundingClientRect();
+      let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+      const max = r.width * 0.32, len = Math.hypot(dx, dy);
+      if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+      knob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+      kw.joy.x = dx / max;
+      kw.joy.y = -dy / max;
+    };
+    joy.addEventListener("pointerdown", e => {
+      if (!brk) return;
+      e.preventDefault();
+      try { joy.setPointerCapture(e.pointerId); } catch (err) { /* old browsers */ }
+      kw.joy = { x: 0, y: 0, id: e.pointerId };
+      joy.classList.add("held");
+      moveJoy(e);
+    });
+    joy.addEventListener("pointermove", e => { if (kw.joy && e.pointerId === kw.joy.id) moveJoy(e); });
+    const endJoy = e => {
+      if (!kw.joy || e.pointerId !== kw.joy.id) return;
+      kw.joy = null;
+      joy.classList.remove("held");
+      knob.style.transform = "";
+    };
+    joy.addEventListener("pointerup", endJoy);
+    joy.addEventListener("pointercancel", endJoy);
+    document.addEventListener("keydown", e => {
+      if (!brk || !kw.el || modal.open || !MOVE_KEYS.includes(e.code)) return;
+      e.preventDefault();
+      keysDown.add(e.code);
+    });
+    document.addEventListener("keyup", e => keysDown.delete(e.code));
+    window.addEventListener("blur", () => keysDown.clear());
+    $("kMenu").addEventListener("click", e => { const b = e.target.closest("[data-item]"); if (b) vendBuy(b.dataset.item); });
+    $("kGift").addEventListener("click", openGift);
+  }
+
+  /* ---- Buffs: rested crew, energy drink, bun ---- */
+  let lastBuffs = null;
+  function renderBuffs() {
+    const list = [];
+    if (state.rested && !brk) list.push(t("chip_rested"));
+    if (state.energyBuff) list.push(t("buff_energy"));
+    if (state.bunBuff) list.push(t("buff_bun"));
+    const html = list.map(x => `<span>${escapeHtml(x)}</span>`).join("");
+    if (html === lastBuffs) return;
+    lastBuffs = html;
+    $("buffRow").innerHTML = html;
+    $("buffRow").hidden = !list.length;
+  }
+
+  /* ---- Phones: tabs at the bottom, balance and level in the top bar ---- */
+  const tabsQuery = window.matchMedia ? matchMedia("(max-width: 800px)") : { matches: false };
+  const mobileTabs = () => tabsQuery.matches;
+  function renderMobileHud() {
+    if (!mobileTabs()) return;
+    $("tbMoney").textContent = money(state.money);
+    $("tbRate").textContent = $("incomeRate").textContent;
+    $("tbClock").textContent = gameClock();
+    $("tbLvl").textContent = t("lvl_short", { n: state.level });
+    $("tbXp").style.width = `${Math.min(100, state.xp / (state.level * 100) * 100)}%`;
+    const badge = $("upgBadge"), tb = $("tabUpgBadge");
+    tb.hidden = badge.hidden;
+    tb.textContent = badge.textContent;
+  }
+  function setTab(name) {
+    document.body.dataset.tab = name;
+    document.querySelectorAll("[data-tab-btn]").forEach(b => {
+      const on = b.dataset.tabBtn === name;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-current", on ? "page" : "false");
+    });
+    window.scrollTo({ top: 0, behavior: "instant" });
+    requestRender();
+  }
+  function goFloor() { if (mobileTabs() && document.body.dataset.tab !== "floor") setTab("floor"); }
+  function initTabs() {
+    document.querySelectorAll("[data-tab-btn]").forEach(b => b.addEventListener("click", () => setTab(b.dataset.tabBtn)));
+    $("bossBtn").addEventListener("click", () => setTimeout(() => { if (boss.active) goFloor(); }, 0));
+  }
+
+  /* ======================================================================
+   * Warehouse sound: one output with volume, ambience layers, sound effects
+   * ==================================================================== */
+  // Общий выход: громкость из настроек + мягкий компрессор, чтобы ничего не хрипело.
+  let outGain = null;
+  const vol = () => { const v = Number(state.volume); return Number.isFinite(v) ? clamp(v, 0, 1) : 0.8; };
+  function out() {
+    const a = audio();
+    if (!a) return null;
+    if (!outGain || outGain.context !== a) {
+      const comp = a.createDynamicsCompressor();
+      comp.threshold.value = -16; comp.knee.value = 10; comp.ratio.value = 4;
+      comp.attack.value = 0.004; comp.release.value = 0.25;
+      outGain = a.createGain();
+      outGain.gain.value = vol();
+      outGain.connect(comp).connect(a.destination);
+    }
+    return outGain;
+  }
+  function setVolume(v) {
+    state.volume = clamp(v, 0, 1);
+    if (outGain) outGain.gain.setTargetAtTime(vol(), outGain.context.currentTime, 0.05);
+  }
+  let whiteBuf = null, brownBuf = null;
+  function buffers(a) {
+    if (whiteBuf && whiteBuf.sampleRate === a.sampleRate) return;
+    const n = a.sampleRate * 2;
+    whiteBuf = a.createBuffer(1, n, a.sampleRate);
+    brownBuf = a.createBuffer(1, n * 2, a.sampleRate);
+    const w = whiteBuf.getChannelData(0);
+    for (let i = 0; i < n; i++) w[i] = Math.random() * 2 - 1;
+    const b = brownBuf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < b.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; b[i] = last * 3.5; }
+  }
+  function noiseSrc(a, brown) {
+    const s = a.createBufferSource();
+    s.buffer = brown ? brownBuf : whiteBuf;
+    s.loop = true;
+    return s;
+  }
+  function panned(a, node, pan) {
+    if (pan === undefined || !a.createStereoPanner) return node;
+    const p = a.createStereoPanner();
+    p.pan.value = clamp(pan, -1, 1);
+    return node.connect(p);
+  }
+  // Короткий шумовой удар: картон, щелчок, хруст снега, шипение рации.
+  function nb(start, dur, peak, type, freq, q = 1, o = {}) {
+    const a = audio(), dst = out();
+    if (!a || !dst) return;
+    buffers(a);
+    const t = a.currentTime + start;
+    const s = noiseSrc(a, o.brown), f = a.createBiquadFilter(), g = a.createGain();
+    f.type = type;
+    f.frequency.setValueAtTime(freq, t);
+    if (o.to) f.frequency.exponentialRampToValueAtTime(o.to, t + dur);
+    f.Q.value = q;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + (o.attack || 0.004));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    panned(a, s.connect(f).connect(g), o.pan).connect(dst);
+    s.start(t, Math.random() * 1.5);
+    s.stop(t + dur + 0.05);
+  }
+  // Тон с панорамой (tone() из старой части игры звучит по центру).
+  function pt(freq, start, dur, type, v, pan, slideTo) {
+    const a = audio(), dst = out();
+    if (!a || !dst) return;
+    const t = a.currentTime + start;
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(v, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    panned(a, o.connect(g), pan).connect(dst);
+    o.start(t);
+    o.stop(t + dur + 0.03);
+  }
+  // Что-то похожее на голос: пила через полосовой фильтр (водила ворчит, рация бубнит).
+  function voice(start, f0, f1, dur, formant, v, pan) {
+    const a = audio(), dst = out();
+    if (!a || !dst) return;
+    const t = a.currentTime + start;
+    const o = a.createOscillator(), f = a.createBiquadFilter(), g = a.createGain();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    f.type = "bandpass"; f.frequency.value = formant; f.Q.value = 4;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(v, t + 0.03);
+    g.gain.setValueAtTime(v, t + dur * 0.7);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    panned(a, o.connect(f).connect(g), pan).connect(dst);
+    o.start(t);
+    o.stop(t + dur + 0.03);
+  }
+  const side = () => rand(-0.75, 0.75);
+  const SND = {
+    drop: () => { nb(0, 0.08, 0.16, "lowpass", 380, 0.7, { pan: rand(-0.4, 0.4) }); },
+    whoosh: () => nb(0, 0.16, 0.035, "bandpass", 700, 1.3, { to: 2600, pan: rand(-0.3, 0.3) }),
+    horn: () => { [0, 0.36].forEach(t0 => { pt(392, t0, 0.28, "square", 0.02, 0); pt(494, t0, 0.28, "square", 0.015, 0); }); },
+    hiss: () => { nb(0, 0.4, 0.016, "highpass", 3200, 0.7); pt(70, 0, 0.4, "sawtooth", 0.008, 0, 96); },
+    rattle: () => {
+      const p = rand(-0.3, 0.3);
+      nb(0, 1.1, 0.035, "lowpass", 260, 0.8, { brown: true, pan: p });
+      for (let i = 0; i < 14; i++) nb(i * 0.07 + rand(0, 0.02), 0.03, 0.032, "bandpass", rand(1900, 2700), 3, { pan: p });
+    },
+    shutterUp: () => {
+      pt(62, 0, 0.95, "sawtooth", 0.018, 0, 84);
+      for (let i = 0; i < 15; i++) nb(i * 0.058, 0.025, 0.02, "bandpass", 1700, 4);
+    },
+    shutterDown: () => {
+      pt(84, 0, 0.8, "sawtooth", 0.016, 0, 60);
+      for (let i = 0; i < 12; i++) nb(i * 0.06, 0.025, 0.018, "bandpass", 1500, 4);
+      nb(0.78, 0.18, 0.06, "lowpass", 320, 0.8);
+    },
+    forklift: () => {
+      const p = side(), n = 3 + Math.floor(rand(0, 3));
+      for (let i = 0; i < n; i++) pt(1046, i * 0.5, 0.26, "square", 0.018, p);
+    },
+    radio: () => {
+      const p = side();
+      nb(0, 0.12, 0.018, "highpass", 2600, 0.7, { pan: p });
+      let tt = 0.14;
+      const n = 5 + Math.floor(rand(0, 5));
+      for (let i = 0; i < n; i++) {
+        const d = rand(0.07, 0.17);
+        voice(tt, rand(150, 220), rand(130, 240), d, rand(1100, 1600), 0.022, p);
+        nb(tt, d, 0.008, "bandpass", 1400, 1.5, { pan: p });
+        tt += d + rand(0.01, 0.06);
+      }
+      nb(tt + 0.02, 0.2, 0.018, "highpass", 2600, 0.7, { pan: p });
+    },
+    clang: () => {
+      const p = side();
+      nb(0, 0.2, 0.05, "lowpass", 140, 0.7, { brown: true, pan: p });
+      [523, 1347, 2210, 3170].forEach((f, i) => pt(f * rand(0.97, 1.03), 0.005, 1.2 - i * 0.2, "sine", 0.012 / (i + 1), p));
+    },
+    botScan: () => pt(1850, 0, 0.05, "square", 0.012, side()),
+    buzzer: () => { pt(196, 0, 1.1, "square", 0.02, 0); pt(233, 0, 1.1, "square", 0.014, 0); },
+    ding: () => { pt(1568, 0, 1.1, "sine", 0.03, -0.6); pt(2093, 0, 0.8, "sine", 0.012, -0.6); },
+    chair: () => nb(0, 0.32, 0.12, "bandpass", 650, 5, { to: 1150, pan: side() }),
+    kettle: () => { nb(0, 2.2, 0.012, "bandpass", 3200, 2, { attack: 1.2, pan: -0.7 }); pt(980, 1.9, 0.08, "square", 0.01, -0.7); },
+    vend: () => {
+      pt(2637, 0, 0.06, "square", 0.02); pt(3520, 0.05, 0.08, "triangle", 0.02);
+      pt(84, 0.2, 0.75, "sawtooth", 0.022, 0, 96);
+      nb(0.98, 0.1, 0.08, "lowpass", 320, 0.8);
+      nb(1.0, 0.05, 0.03, "bandpass", 1600, 2);
+    },
+    rustle: () => { for (let i = 0; i < 6; i++) nb(i * 0.07 + rand(0, 0.03), 0.07, 0.02, "highpass", 2800, 0.8); },
+    step: () => nb(0, 0.05, 0.14, "lowpass", 520, 0.8),
+    crunch: () => { nb(0, 0.08, 0.09, "bandpass", rand(1500, 2100), 1.2, { pan: rand(-0.5, 0.5) }); nb(0.01, 0.06, 0.05, "lowpass", 420, 0.7); },
+    car: () => {
+      const a = audio(), dst = out();
+      if (!a || !dst) return;
+      buffers(a);
+      const t = a.currentTime, dur = 3;
+      const s = noiseSrc(a, true), f = a.createBiquadFilter(), g = a.createGain();
+      f.type = "lowpass"; f.frequency.value = 420;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.05, t + dur / 2);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      let node = s.connect(f).connect(g);
+      if (a.createStereoPanner) {
+        const p = a.createStereoPanner();
+        const dir = Math.random() < 0.5 ? -1 : 1;
+        p.pan.setValueAtTime(-0.9 * dir, t);
+        p.pan.linearRampToValueAtTime(0.9 * dir, t + dur);
+        node = node.connect(p);
+      }
+      node.connect(dst);
+      s.start(t); s.stop(t + dur + 0.05);
+    },
+    doorSlide: () => { nb(0, 0.45, 0.12, "bandpass", 420, 1.2, { to: 1200 }); nb(0.42, 0.08, 0.1, "lowpass", 600, 0.8); },
+    slam: () => { pt(72, 0, 0.3, "sine", 0.14, 0, 42); nb(0, 0.14, 0.09, "lowpass", 900, 0.8); },
+    grumble: () => {
+      const base = rand(95, 120);
+      let tt = 0;
+      const n = 2 + Math.floor(rand(0, 3));
+      for (let i = 0; i < n; i++) {
+        const d = rand(0.1, 0.22);
+        voice(tt, base * rand(1, 1.35), base * rand(0.8, 1.1), d, rand(550, 850), 0.08, -0.2);
+        tt += d + 0.03;
+      }
+    }
+  };
+  // Звуки обстановки (фон) зависят ещё и от переключателя «Фон склада».
+  function asfx(name) {
+    if (!state.sound || !state.ambience || document.hidden) return;
+    try { SND[name] && SND[name](); } catch (e) { /* audio is optional */ }
+  }
+  function xsfx(name) {
+    if (!state.sound || document.hidden) return;
+    try { SND[name] && SND[name](); } catch (e) { /* audio is optional */ }
+  }
+  let lastDropAt = 0;
+  function dropSound() {
+    const now = performance.now();
+    if (now - lastDropAt < 220) return;
+    lastDropAt = now;
+    asfx("drop");
+  }
+
+  // Дизель буса: тихий холостой ход, газ при отъезде.
+  let engine = null;
+  function engineStart() {
+    if (!state.sound || engine) return;
+    const a = audio(), dst = out();
+    if (!a || !dst) return;
+    const t = a.currentTime;
+    const o1 = a.createOscillator(), o2 = a.createOscillator(), f = a.createBiquadFilter(), g = a.createGain(), knock = a.createOscillator(), kd = a.createGain(), am = a.createGain();
+    o1.type = "sawtooth"; o1.frequency.setValueAtTime(58, t); o1.frequency.exponentialRampToValueAtTime(36, t + 2.6);
+    o2.type = "square"; o2.frequency.setValueAtTime(116, t); o2.frequency.exponentialRampToValueAtTime(72, t + 2.6);
+    f.type = "lowpass"; f.frequency.value = 260;
+    knock.frequency.value = 12; kd.gain.value = 0.35; am.gain.value = 0.65;
+    knock.connect(kd).connect(am.gain);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.022, t + 0.8);
+    o1.connect(f); o2.connect(f);
+    f.connect(am).connect(g).connect(dst);
+    [o1, o2, knock].forEach(o => o.start(t));
+    engine = { o1, o2, knock, g, f };
+  }
+  function engineRev() {
+    if (!engine) return;
+    const a = engine.g.context, t = a.currentTime;
+    engine.o1.frequency.cancelScheduledValues(t);
+    engine.o2.frequency.cancelScheduledValues(t);
+    engine.o1.frequency.setTargetAtTime(64, t, 0.5);
+    engine.o2.frequency.setTargetAtTime(128, t, 0.5);
+    engine.f.frequency.setTargetAtTime(520, t, 0.4);
+    engine.g.gain.setTargetAtTime(0.034, t, 0.3);
+  }
+  function engineStop(fade = 1.2) {
+    if (!engine) return;
+    const e = engine;
+    engine = null;
+    const t = e.g.context.currentTime;
+    e.g.gain.cancelScheduledValues(t);
+    e.g.gain.setTargetAtTime(0.0001, t, fade / 4);
+    [e.o1, e.o2, e.knock].forEach(o => { try { o.stop(t + fade + 0.1); } catch (err) { /* already stopped */ } });
+  }
+
+  // Фон: гул зала, лента, кухня, улица. Работает слоями, громкость каждого плавно меняется.
+  const AMB = { hall: 0.025, belt: 0.017, kitchen: 0.03, outside: 0.035 };
+  const amb = { a: null, L: null, t: 0, off: 0, next: {} };
+  function ambBuild(a) {
+    buffers(a);
+    const dst = out();
+    const L = { srcs: [] };
+    const bus = () => { const g = a.createGain(); g.gain.value = 0.0001; g.connect(dst); return g; };
+    const start = (...nodes) => nodes.forEach(n => { n.start(); L.srcs.push(n); });
+    // зал: вентиляция и далёкий гул
+    L.hall = bus();
+    {
+      const s = noiseSrc(a, true), f = a.createBiquadFilter();
+      f.type = "lowpass"; f.frequency.value = 300;
+      s.connect(f).connect(L.hall);
+      start(s);
+    }
+    // лента: мотор + дребезг роликов
+    L.belt = bus();
+    {
+      const o = a.createOscillator(), f = a.createBiquadFilter(), g = a.createGain();
+      o.type = "sawtooth"; o.frequency.value = 49;
+      f.type = "lowpass"; f.frequency.value = 150;
+      g.gain.value = 0.5;
+      o.connect(f).connect(g).connect(L.belt);
+      const n = noiseSrc(a, false), bp = a.createBiquadFilter(), am = a.createGain(), lfo = a.createOscillator(), depth = a.createGain();
+      bp.type = "bandpass"; bp.frequency.value = 1500; bp.Q.value = 1.4;
+      am.gain.value = 0.35; lfo.frequency.value = 9; depth.gain.value = 0.3;
+      lfo.connect(depth).connect(am.gain);
+      n.connect(bp).connect(am).connect(L.belt);
+      start(o, n, lfo);
+    }
+    // кухня: холодильник и бубнёж за столом
+    L.kitchen = bus();
+    {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = "sine"; o.frequency.value = 100; g.gain.value = 0.18;
+      o.connect(g).connect(L.kitchen);
+      const n = noiseSrc(a, true), bp = a.createBiquadFilter(), mg = a.createGain();
+      bp.type = "bandpass"; bp.frequency.value = 520; bp.Q.value = 0.9; mg.gain.value = 1;
+      n.connect(bp).connect(mg).connect(L.kitchen);
+      L.murmur = mg;
+      start(o, n);
+    }
+    // улица: ветер
+    L.outside = bus();
+    {
+      const n = noiseSrc(a, false), lp = a.createBiquadFilter(), lfo = a.createOscillator(), d = a.createGain();
+      lp.type = "lowpass"; lp.frequency.value = 520; lp.Q.value = 1.5;
+      lfo.frequency.value = 0.13; d.gain.value = 280;
+      lfo.connect(d).connect(lp.frequency);
+      n.connect(lp).connect(L.outside);
+      start(n, lfo);
+    }
+    return L;
+  }
+  function ambDestroy() {
+    if (!amb.L) return;
+    const t = amb.a.currentTime;
+    amb.L.srcs.forEach(s => { try { s.stop(t + 0.05); } catch (e) { /* ignore */ } });
+    ["hall", "belt", "kitchen", "outside"].forEach(k => { try { amb.L[k].disconnect(); } catch (e) { /* ignore */ } });
+    amb.L = null;
+  }
+  const ambSet = (g, v, tc = 0.6) => g.gain.setTargetAtTime(Math.max(0.0001, v), g.context.currentTime, tc);
+  function due(key, now, min, max) {
+    if (!amb.next[key]) amb.next[key] = now + rand(min, max) * 1000;
+    if (now < amb.next[key]) return false;
+    amb.next[key] = now + rand(min, max) * 1000;
+    return true;
+  }
+  function ambTick(now) {
+    if (now < amb.t) return;
+    amb.t = now + 300;
+    const want = state.sound && state.ambience && !document.hidden && !introActive;
+    if (!want) {
+      if (amb.L) {
+        ["hall", "belt", "kitchen", "outside"].forEach(k => ambSet(amb.L[k], 0, 0.15));
+        if (!amb.off) amb.off = now;
+        else if (now - amb.off > 3000) ambDestroy();
+      }
+      if (engine && (!state.sound || document.hidden)) engineStop(0.3);
+      return;
+    }
+    amb.off = 0;
+    const a = audio();
+    if (!a) return;
+    if (!amb.L || amb.a !== a) { ambDestroy(); amb.a = a; amb.L = ambBuild(a); }
+    const L = amb.L;
+    const kitchenOn = brk && !$("kitchen").hidden;
+    const place = outro ? "outside" : kitchenOn ? "kitchen" : "hall";
+    const beltOn = place === "hall" && D.auto > 0 && !autoPaused() && !brk && !briefing;
+    ambSet(L.hall, place === "hall" ? AMB.hall : place === "kitchen" ? AMB.hall * 0.25 : 0);
+    ambSet(L.belt, beltOn ? AMB.belt * Math.min(1.3, 0.7 + lvlOf("belt") / 25) : 0);
+    ambSet(L.kitchen, place === "kitchen" ? AMB.kitchen : 0);
+    ambSet(L.outside, place === "outside" ? AMB.outside : 0);
+    if (place === "kitchen") L.murmur.gain.setTargetAtTime(rand(0.35, 1.25), a.currentTime, 0.25);
+
+    // Случайные звуки обстановки.
+    if (place === "hall" && !briefing) {
+      if (lvlOf("forklift") > 0 && due("fork", now, 20, 45)) asfx("forklift");
+      if (due("radio", now, 28, 60)) asfx("radio");
+      if (due("clang", now, 35, 75)) asfx("clang");
+      if (crew.bots.length && due("bscan", now, 2.5, 6)) asfx("botScan");
+    } else if (place === "kitchen") {
+      if (due("ding", now, 14, 26)) asfx("ding");
+      if (due("chair", now, 8, 16)) asfx("chair");
+      if (due("kettle", now, 20, 35)) asfx("kettle");
+      if (kw.el && kw.el.classList.contains("walking")) asfx("step");
+    } else if (place === "outside") {
+      if (due("car", now, 9, 18)) asfx("car");
+      if (outro && outro.people.some(p => p.el.classList.contains("walking"))) asfx("crunch");
+    }
+  }
+
+  /* ---- After the shift: outside, waiting for the bus, the driver ---- */
+  let outro = null;
+  const BUS_STOP = () => (narrow.matches ? 14 : 22);      // где останавливается бус, % слева
+  const SKIN_HEADS = ["#d6a37c", "#c08a64", "#e3b48f", "#a8714e", "#e8bd98"];
+  const HAIR_HEADS = ["#2b211b", "#c9a25a", "#17191b", "#5a3b26", "#8d9397", "#3a2a20"];
+  function buildSnow() {
+    const box = $("oSnow");
+    if (box.childElementCount) return;
+    for (let i = 0; i < 26; i++) {
+      const f = document.createElement("i");
+      const size = rand(2, 4);
+      f.style.cssText = `left:${rand(0, 100).toFixed(1)}%;width:${size.toFixed(1)}px;height:${size.toFixed(1)}px;animation-duration:${rand(6, 11).toFixed(1)}s;animation-delay:${(-rand(0, 11)).toFixed(1)}s`;
+      box.appendChild(f);
+    }
+  }
+  function addHead(win, pressed) {
+    const h = document.createElement("i");
+    h.className = "ob-head" + (pressed ? " pressed" : "");
+    h.style.left = `${rand(18, 82).toFixed(0)}%`;
+    h.style.setProperty("--skin", pick(SKIN_HEADS));
+    h.style.setProperty("--hair", pick(HAIR_HEADS));
+    $(win).appendChild(h);
+  }
+  function resetHeads() {
+    ["oWin2", "oWin3", "oWinD"].forEach(id => { $(id).innerHTML = ""; });
+    addHead("oWin2"); addHead("oWin3"); addHead("oWin3");   // в бусе уже сидят люди с других складов
+  }
+  function busHeadIn() {
+    const wins = ["oWin2", "oWin3"].map(id => ({ id, n: $(id).childElementCount })).sort((a, b) => a.n - b.n);
+    if (wins[0].n < 3) addHead(wins[0].id);
+  }
+  function outroX(el) {
+    const o = $("outro").getBoundingClientRect(), r = el.getBoundingClientRect();
+    return o.width ? (r.left + r.width / 2 - o.left) / o.width * 100 : 50;
+  }
+  function oMove(p, x, y, sec) {
+    const el = p.el;
+    el.style.transition = `left ${sec}s linear, bottom ${sec}s linear, opacity .35s, scale ${sec}s linear`;
+    if (Math.abs(x - p.x) > 0.5) el.classList.toggle("face-left", x < p.x);
+    el.style.left = `${x}%`;
+    el.style.bottom = `${y}%`;
+    el.style.scale = (1 - y / 37 * 0.28).toFixed(3);   // дальше от зрителя — меньше
+    el.classList.add("walking");
+    p.x = x; p.y = y;
+    clearTimeout(p.walkT);
+    p.walkT = setTimeout(() => el.classList.remove("walking"), sec * 1000);
+  }
+  function oSay(el, text, ms = 2200) {
+    el.querySelectorAll(".chat").forEach(c => c.remove());
+    const b = document.createElement("span");
+    b.className = "chat";
+    b.textContent = text;
+    el.appendChild(b);
+    setTimeout(() => b.remove(), ms);
+    return b;
+  }
+  function driverSay(key, big) {
+    const b = $("oBubble");
+    $("oSay").textContent = t(key);
+    const sub = t(key + "_sub");
+    $("oSub").textContent = sub === key + "_sub" ? "" : sub;
+    b.classList.toggle("big", !!big);
+    b.hidden = false;
+    restartClass(b, "pop");
+    const d = $("oDriver");
+    d.classList.add("yell");
+    xsfx("grumble");
+    clearTimeout(driverSay.t);
+    clearTimeout(driverSay.h);
+    driverSay.t = setTimeout(() => d.classList.remove("yell"), 1300);
+    driverSay.h = setTimeout(() => { b.hidden = true; }, 2700);
+  }
+  function busFx(cls) { restartClass($("oBus"), cls); }
+  function runOutro(done) {
+    if (outro) return;
+    cancelFight();
+    dropBreak();
+    goFloor();
+    const o = $("outro");
+    outro = { timers: [], done, people: [] };
+    dropIncident();
+    const later = (ms, fn) => outro.timers.push(setTimeout(() => { if (outro) fn(); }, ms));
+    buildSnow();
+    resetHeads();
+    const bus = $("oBus");
+    bus.className = "o-bus";
+    bus.style.transition = "none";
+    bus.style.left = "112%";
+    $("oDoor").className = "ob-door";
+    $("oDriver").classList.remove("yell");
+    $("oBubble").hidden = true;
+    o.classList.remove("morning");
+    $("oClock").textContent = t("outro_wait", { t: "08:00" });
+    const black = $("oBlack");
+    black.className = "o-black on";
+    $("oBlackText").textContent = "";
+    o.hidden = false;
+    $("outroSkip").hidden = false;
+    scene.classList.add("outro-on");
+    requestAnimationFrame(() => requestAnimationFrame(() => black.classList.remove("on")));
+
+    // Выходим из склада: сначала ты, потом бригадир и остальные.
+    const box = $("oCrew");
+    box.innerHTML = "";
+    const list = [{ look: PLAYER_LOOK, me: true }];
+    if (crew.foreman) list.push({ look: FOREMAN_LOOK });
+    crew.bots.forEach(b => list.push({ look: b.look }));
+    const DOOR_X = 11;
+    const offsets = [0, -10, 10, -20, 20, -30, 30, -37];
+    list.forEach((item, i) => {
+      const el = document.createElement("div");
+      el.className = "crew-member o-person face-left";
+      el.innerHTML = `<div class="cm-inner">${workerSVG(item.look)}</div>`;
+      if (item.me) {
+        const tag = document.createElement("b");
+        tag.className = "you-tag";
+        tag.textContent = nm();
+        el.appendChild(tag);
+      }
+      el.style.left = `${DOOR_X}%`;
+      el.style.bottom = "37%";
+      el.style.opacity = "0";
+      el.style.scale = ".72";
+      box.appendChild(el);
+      const p = { el, me: !!item.me, x: DOOR_X, y: 37, spot: { x: clamp(52 + offsets[i % offsets.length], 8, 92), y: 3 + (i % 2) * 4 } };
+      outro.people.push(p);
+      later(500 + i * 380, () => { el.style.opacity = "1"; oMove(p, p.spot.x, p.spot.y, 2); });
+    });
+    const people = outro.people;
+    const others = people.filter(p => !p.me);
+    const me = people.find(p => p.me);
+
+    // Ждём полчаса: часы бегут, светает, все ноют.
+    const tWait = 500 + people.length * 380 + 2100, WAIT = 5600;
+    later(tWait, () => {
+      o.classList.add("morning");
+      let m = 0;
+      const tick = () => {
+        if (!outro) return;
+        m++;
+        $("oClock").textContent = t("outro_wait", { t: `08:${pad(m)}` });
+        if (m < 30) outro.timers.push(setTimeout(tick, WAIT / 30));
+      };
+      tick();
+    });
+    const lines = t("outro_lines").split("|");
+    [600, 2100, 3600].forEach((ms, k) => later(tWait + ms, () => {
+      const who = k === 1 || !others.length ? me : pick(others);
+      oSay(who.el, lines[(k * 3 + Math.floor(rand(0, 3))) % lines.length], 1900);
+    }));
+
+    // Подъезжает белый бус.
+    const tBus = tWait + WAIT;
+    later(tBus, () => {
+      bus.style.transition = "left 2.6s cubic-bezier(.15,.6,.25,1)";
+      bus.classList.add("driving");
+      bus.style.left = `${BUS_STOP()}%`;
+      engineStart();
+    });
+    later(tBus + 2600, () => { bus.classList.remove("driving"); busFx("brake"); sfx("horn"); });
+    const tDrv = tBus + 3000;
+    later(tDrv, () => driverSay("drv_1"));
+    later(tDrv + 500, () => { $("oDoor").classList.add("open"); xsfx("doorSlide"); });
+
+    // Садимся по одному.
+    const tBoard = tDrv + 1700;
+    later(tBoard, () => driverSay("drv_2"));
+    const board = p => {
+      const doorX = outroX($("oDoor")) + rand(-1.5, 1.5);
+      const sec = Math.max(0.35, Math.abs(p.x - doorX) / 38);
+      oMove(p, doorX, 6, sec);
+      outro.timers.push(setTimeout(() => {
+        if (!outro) return;
+        p.el.classList.remove("walking");
+        p.el.style.transition = "bottom .4s ease-in, opacity .4s ease-in, scale .4s ease-in";
+        p.el.style.bottom = "18%";
+        p.el.style.opacity = "0";
+        p.el.style.scale = ".78";
+        busFx("sag");
+        busHeadIn();
+      }, sec * 1000));
+      return sec;
+    };
+    others.forEach((p, k) => later(tBoard + k * 700, () => board(p)));
+
+    // Ты последний — места нет.
+    const tMe = tBoard + others.length * 700 + 600;
+    let meWalk = 1;
+    later(tMe, () => {
+      const doorX = outroX($("oDoor"));
+      meWalk = Math.max(0.35, Math.abs(me.x - doorX) / 38);
+      oMove(me, doorX, 6, meWalk);
+    });
+    const tFail = tMe + 1700;
+    later(tFail, () => { restartClass(me.el, "o-push"); busFx("shake"); driverSay("drv_3"); });
+    later(tFail + 2100, () => driverSay("drv_4", true));
+    later(tFail + 3900, () => { me.el.classList.remove("face-left"); oSay(me.el, t("say_squeeze"), 1500); });
+    later(tFail + 5300, () => {
+      me.el.style.transition = "bottom .35s ease-in, opacity .35s ease-in, scale .35s ease-in";
+      me.el.style.bottom = "18%";
+      me.el.style.opacity = "0";
+      me.el.style.scale = ".78";
+    });
+    later(tFail + 5650, () => {
+      $("oDoor").classList.remove("open");
+      xsfx("slam");
+      bus.classList.add("packed");
+      addHead("oWinD", true);
+      addHead("oWinD", true);
+      busFx("shake");
+    });
+    later(tFail + 6100, () => oSay(bus, t("say_ouch"), 1500).classList.add("ob-ouch"));
+    later(tFail + 7000, () => driverSay("drv_5"));
+
+    // Уезжаем, затемнение.
+    const tGo = tFail + 8600;
+    later(tGo, () => {
+      $("oBubble").hidden = true;
+      bus.style.transition = "left 2.8s cubic-bezier(.55,0,.9,.55)";
+      bus.classList.add("driving");
+      bus.style.left = "-75%";
+      engineRev();
+      for (let i = 0; i < 6; i++) {
+        outro.timers.push(setTimeout(() => {
+          if (!outro) return;
+          const puff = document.createElement("i");
+          puff.className = "ob-puff";
+          bus.appendChild(puff);
+          setTimeout(() => puff.remove(), 1100);
+        }, i * 260));
+      }
+    });
+    later(tGo + 1500, () => { $("oBlackText").textContent = t("outro_home"); black.classList.add("on"); });
+    later(tGo + 3900, finishOutro);
+    requestRender();
+  }
+  function finishOutro() {
+    if (!outro) return;
+    const o = outro;
+    outro = null;
+    o.timers.forEach(clearTimeout);
+    o.people.forEach(p => clearTimeout(p.walkT));
+    engineStop();
+    $("outro").hidden = true;
+    $("oCrew").innerHTML = "";
+    $("outroSkip").hidden = true;
+    scene.classList.remove("outro-on");
+    lastWall = Date.now();
+    acc = 0;
+    requestRender();
+    o.done();
+  }
+  function skipOutro() {
+    if (!outro) return;
+    outro.timers.forEach(clearTimeout);
+    outro.timers = [];
+    engineStop(0.3);
+    $("oBlackText").textContent = t("outro_home");
+    $("oBlack").classList.add("on", "fast");
+    setTimeout(finishOutro, 350);
+  }
+
+  /* ---- Mistakes on the shift: a parcel in the wrong cage, a torn label ---- */
+  const INC_TIME = 12000;
+  let incident = null;
+  let nextIncidentIn = 60;
+  const fixReward = () => Math.max(20, Math.round(taskReward() * 0.35));
+  function incidentTick() {                       // раз в игровую секунду из step()
+    if (incident) return;
+    if (boss.active || boss.exiting || brk || briefing || outro || introActive || rolePick || document.hidden || state.level < 2 || state.role !== "scan") return;
+    if (state.shiftSeconds < 30 || state.shiftSeconds > SHIFT_LEN - 20) return;
+    if (--nextIncidentIn > 0) return;
+    nextIncidentIn = Math.round(rand(70, 120));
+    const withBoxes = CAGES.filter(c => !c.busy && c.count > 0);
+    if (withBoxes.length && Math.random() < 0.55) startWrongCage(pick(withBoxes));
+    else startTornLabel();
+  }
+  function showIncCard(title, text, actions) {
+    $("incTitle").textContent = title;
+    $("incText").textContent = text;
+    const box = $("incActions");
+    box.innerHTML = "";
+    actions.forEach(a => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "inc-btn" + (a.main ? " main" : "");
+      b.innerHTML = `<span>${escapeHtml(a.label)}</span>${a.note ? `<small>${escapeHtml(a.note)}</small>` : ""}`;
+      b.addEventListener("click", a.onClick);
+      box.appendChild(b);
+    });
+    const card = $("incCard");
+    card.hidden = false;
+    card.parentElement.classList.add("has-inc");
+    restartClass(card, "pop");
+    const bar = $("incBar");
+    bar.style.transition = "none";
+    bar.style.width = "100%";
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      bar.style.transition = `width ${INC_TIME / 1000}s linear`;
+      bar.style.width = "0%";
+    }));
+    sfx("event");
+  }
+  function endIncidentUi() {
+    if (incident) clearTimeout(incident.timer);
+    $("incCard").hidden = true;
+    $("incCard").parentElement.classList.remove("has-inc");
+    $("incSpot").hidden = true;
+  }
+  function startWrongCage(cage) {
+    const box = cage.el.querySelector("i:last-of-type");
+    if (!box) return startTornLabel();
+    const dest = pick(CAGES.filter(c => c !== cage));
+    box.classList.add("wrong");
+    box.style.setProperty("--wc", dest.color);
+    incident = { type: "cage", cage, dest, box, timer: setTimeout(incidentTimeout, INC_TIME) };
+    const s = sceneRect(), r = cage.el.getBoundingClientRect();
+    const spot = $("incSpot");
+    spot.style.left = `${r.left - s.left - 7}px`;
+    spot.style.top = `${r.top - s.top - 7}px`;
+    spot.style.width = `${r.width + 14}px`;
+    spot.style.height = `${r.height + 14}px`;
+    spot.hidden = false;
+    showIncCard(t("inc_cage_t"), t("inc_cage_x", { w: dest.city, c: cage.city }), [{ label: t("inc_cage_btn"), main: true, onClick: fixWrongCage }]);
+  }
+  function fixWrongCage() {
+    const inc = incident;
+    if (!inc || inc.type !== "cage") return;
+    if (!inc.box.isConnected) { incidentTimeout(); return; }   // клетку уже увезли вместе с ней
+    endIncidentUi();
+    incident = null;
+    const s = sceneRect(), a = inc.box.getBoundingClientRect(), d = inc.dest.el.getBoundingClientRect();
+    const fly = document.createElement("i");
+    fly.className = "inc-fly";
+    fly.style.setProperty("--wc", inc.dest.color);
+    fly.style.cssText += `;left:${a.left - s.left}px;top:${a.top - s.top}px;width:${a.width}px;height:${a.height}px`;
+    scene.appendChild(fly);
+    inc.box.remove();
+    inc.cage.count = Math.max(0, inc.cage.count - 1);
+    const dx = d.left + d.width / 2 - (a.left + a.width / 2), dy = d.top + d.height * 0.6 - (a.top + a.height / 2);
+    const anim = fly.animate([
+      { transform: "translate(0, 0)" },
+      { transform: `translate(${dx / 2}px, ${dy / 2 - 46}px)`, offset: 0.5 },
+      { transform: `translate(${dx}px, ${dy}px)` }
+    ], { duration: reduceMotion ? 10 : 650, easing: "ease-in-out" });
+    anim.onfinish = () => {
+      fly.remove();
+      if (!inc.dest.busy) {
+        const b = document.createElement("i");
+        inc.dest.el.appendChild(b);
+        inc.dest.count++;
+      }
+    };
+    incidentWin(t("inc_cage_ok", { c: inc.dest.city }), fixReward());
+  }
+  function startTornLabel() {
+    incident = { type: "label", timer: setTimeout(incidentTimeout, INC_TIME) };
+    const r = fixReward();
+    showIncCard(t("inc_label_t"), t("inc_label_x"), [
+      { label: t("inc_label_safe"), note: `+${money(r * 0.6)}`, onClick: () => labelChoice(false) },
+      { label: t("inc_label_risk"), note: t("inc_label_risk_note", { m: money(r * 2.2) }), main: true, onClick: () => labelChoice(true) }
+    ]);
+  }
+  function labelChoice(risky) {
+    const inc = incident;
+    if (!inc || inc.type !== "label") return;
+    endIncidentUi();
+    incident = null;
+    const r = fixReward();
+    if (!risky) incidentWin(t("inc_label_ok_safe"), r * 0.6);
+    else if (Math.random() < 0.55) incidentWin(t("inc_label_lucky"), r * 2.2);
+    else incidentLose(t("inc_label_bad"), r * 0.8);
+  }
+  function incidentTimeout() {
+    const inc = incident;
+    if (!inc) return;
+    endIncidentUi();
+    incident = null;
+    if (inc.type === "cage") {
+      if (inc.box.isConnected) { inc.box.remove(); inc.cage.count = Math.max(0, inc.cage.count - 1); }
+      incidentLose(t("inc_cage_fail", { w: inc.dest.city }), fixReward() * 0.5);
+    } else {
+      toast(t("inc_label_auto"));
+      log(t("inc_label_auto"), "OK");
+    }
+  }
+  function incidentWin(text, m) {
+    m = Math.round(m);
+    earn(m);
+    addXP(15);
+    state.fixes++;
+    taskEvent("fix");
+    toast(`${text} · +${money(m)}`);
+    log(`${text} · +${money(m)}`, "DONE");
+    sfx("achieve");
+    checkAchievements();
+    requestRender();
+  }
+  function incidentLose(text, penalty) {
+    const p = Math.max(0, Math.min(Math.round(penalty), Math.floor(state.money)));
+    state.money -= p;
+    state.complaints++;
+    toast(`${text} · −${money(p)}`);
+    log(`${text} · −${money(p)}`, "EVENT");
+    sfx("fail");
+    requestRender();
+  }
+  // Убрать без последствий: перерыв, конец смены, загрузка сохранения.
+  function dropIncident() {
+    if (!incident) return;
+    endIncidentUi();
+    if (incident.box) { incident.box.classList.remove("wrong"); incident.box.style.removeProperty("--wc"); }
+    incident = null;
+  }
+
+  /* ---- Share the shift result with friends ---- */
+  function shareShift(r) {
+    const url = location.origin + location.pathname;
+    const plan = r.plan ? t(r.planMet ? "share_plan_ok" : "share_plan_no", { plan: fmt(r.plan) }) : "—";
+    const text = t("share_text", { n: pad(r.no), name: nm(), p: fmt(r.parcels), plan, m: money(r.earned + r.bonus + r.planBonus), best: fmt(state.bestShift) });
+    const copied = () => toast(t("share_copied"));
+    if (navigator.share) {
+      navigator.share({ text: `${text}\n${url}` }).catch(() => {});
+    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(`${text}\n${url}`).then(copied, () => {});
+    }
+  }
+
+  /* ---- 05:30 couriers: vans back up to the docks one by one and take the sorted parcels ---- */
+  const couriersOn = () => state.shiftSeconds >= COURIER_AT;
+  let docks = [];
+  let courierPlan = null;
+  const PLATE_L = "ABCEGKLMNPRSTWXY";
+  const plate = () => `SB ${Math.floor(rand(1, 9.99))}${PLATE_L[Math.floor(rand(0, PLATE_L.length))]}${Math.floor(rand(100, 999))}`;
+  const COURIER_LOOKS = [     // курьеры в красно-чёрных куртках
+    { hair: "#1d1f22", style: "beanie", top: "#c42f2a", lower: "#17191b", pants: "#1d1f22", vest: null, tool: "scanner" },
+    { hair: "#b98b54", style: "buzz", top: "#c42f2a", lower: "#17191b", pants: "#24282b", vest: null, broad: true, tool: "scanner" },
+    { hair: "#2c2f33", style: "hood", top: "#17191b", lower: "#c42f2a", pants: "#1d1f22", vest: null, tool: "scanner" },
+    { hair: "#3b2a1e", style: "short", top: "#c42f2a", lower: "#17191b", pants: "#2b2f33", vest: null, tool: "scanner" }
+  ];
+  function initDocks() {
+    docks = [...document.querySelectorAll(".scene-wall .dock")].slice(0, CAGES.length).map((el, i) => ({ el, cage: CAGES[i], queue: [], busy: null }));
+  }
+  // Убрать машины и курьеров со сцены (конец смены, загрузка).
+  function clearCouriers() {
+    docks.forEach(d => {
+      if (d.busy) { d.busy.dead = true; clearTimeout(d.busy.timer); d.busy.el.remove(); }
+      d.busy = null;
+      d.queue = [];
+      d.el.classList.remove("open", "has-queue");
+      d.el.dataset.q = "";
+      d.el.querySelector(".dock-light").classList.remove("on");
+    });
+    courierPlan = null;
+  }
+  function courierTick() {
+    if (!couriersOn() || !docks.length) return;
+    const now = state.shiftSeconds;
+    if (!courierPlan) {
+      // по очереди: Краков, Катовице, Вроцлав, снова Краков…
+      courierPlan = Array.from({ length: COURIERS }, (_, k) => ({ d: k % docks.length, at: COURIER_AT + k * COURIER_GAP + Math.floor(rand(0, 3)), done: k < state.couriersSent }));
+      if (now < COURIER_AT + 2) { toast(t("toast_couriers")); log(t("toast_couriers"), "EVENT"); sfx("event"); }
+    }
+    courierPlan.forEach(c => { if (!c.done && c.at <= now) { c.done = true; docks[c.d].queue.push(c); } });
+    docks.forEach(d => {
+      if (!d.busy && d.queue.length && !document.hidden) { d.queue.shift(); startCourier(d); }
+      const q = d.queue.length;
+      d.el.classList.toggle("has-queue", q > 0);
+      d.el.dataset.q = q ? `+${q}` : "";
+    });
+  }
+  function dockX(d) {
+    const cr = $("crew").getBoundingClientRect(), r = d.el.getBoundingClientRect();
+    return cr.width ? (r.left + r.width / 2 - cr.left) / cr.width * 100 : 50;
+  }
+  function startCourier(d) {
+    const look = pick(COURIER_LOOKS);
+    const x = dockX(d);
+    d.el.querySelector(".plate").textContent = plate();
+    d.el.classList.add("open");
+    asfx("shutterUp");
+    d.el.querySelector(".dock-light").classList.add("on");
+    const el = makeMember("courier", workerSVG({ ...look, skin: pick(SKINS) }));
+    el.style.left = `${x}%`;
+    el.style.setProperty("--tag", d.cage.color);
+    const c = { el, x, dead: false, timer: 0, taken: 0, trips: 0, waits: 0, dock: d };
+    setDepth(c, 1);
+    d.busy = c;
+    c.timer = setTimeout(() => {
+      if (c.dead) return;
+      el.classList.add("out");
+      c.timer = setTimeout(() => { if (!c.dead) courierThink(c); }, reduceMotion ? 20 : 650);
+    }, reduceMotion ? 30 : 900);
+  }
+  function takeFromCage(cage, n) {
+    if (cage.busy) return 0;
+    const items = [...cage.el.querySelectorAll("i")].slice(-n);
+    items.forEach(i => i.remove());
+    cage.count = Math.max(0, cage.count - items.length);
+    return items.length;
+  }
+  function courierThink(c) {
+    if (c.dead) return;
+    const d = c.dock, el = c.el;
+    if (document.hidden) return botWait(c, 1000, () => courierThink(c));
+    if (el.classList.contains("carrying")) {
+      return botGo(c, dockX(d), () => botBend(c, () => { el.classList.remove("carrying"); c.trips++; botWait(c, 200, () => courierThink(c)); }), 1);
+    }
+    if (c.trips >= 3 || c.waits >= 3) return courierLeave(c);
+    botGo(c, cageX(d.cage) + rand(-2, 2), () => botBend(c, () => {
+      const got = takeFromCage(d.cage, 3);
+      if (!got) { c.waits++; return botWait(c, 1400, () => courierThink(c)); }
+      c.taken += got;
+      el.classList.add("carrying");
+      botWait(c, 150, () => courierThink(c));
+    }), 0.85);
+  }
+  function courierLeave(c) {
+    const d = c.dock;
+    botGo(c, dockX(d), () => {
+      c.el.classList.add("leaving");
+      c.timer = setTimeout(() => {
+        c.dead = true;
+        c.el.remove();
+        d.el.classList.remove("open");
+        asfx("shutterDown");
+        d.el.querySelector(".dock-light").classList.remove("on");
+        state.couriersSent++;
+        taskEvent("courier");
+        if (c.taken) {
+          const pay = Math.round(c.taken * Math.max(3, clickReward() * 0.75));
+          earn(pay);
+          addXP(c.taken * 2);
+          log(t("log_courier", { c: d.cage.city, n: c.taken, m: money(pay) }), "DONE");
+          const s = sceneRect(), r = d.el.getBoundingClientRect();
+          sceneFx("fx-label", `${d.cage.city} · ${c.taken} · +${money(pay)}`, r.left - s.left + r.width / 2, Math.max(26, r.top - s.top + 10), 1800);
+          sfx("buy");
+        } else {
+          log(t("log_courier_empty", { c: d.cage.city }), "EVENT");
+        }
+        // следующей машине нужно пару секунд, чтобы подъехать
+        setTimeout(() => { if (d.busy === c) d.busy = null; }, reduceMotion ? 50 : 1600);
+        requestRender();
+      }, reduceMotion ? 30 : 700);
+    }, 1);
+  }
+
+  /* ---- Shift tasks: three small goals per shift ---- */
+  const TASK_POOL = [
+    { id: "fragile", kind: "scan_fragile", goals: [10, 15, 20], roles: ["scan", "sort", "unload"] },
+    { id: "express", kind: "scan_express", goals: [5, 8, 10], roles: ["scan", "sort", "unload"] },
+    { id: "lost", kind: "scan_lost", goals: [3, 5], roles: ["scan", "sort"] },
+    { id: "manual", kind: "scan", goals: [80, 120, 160] },
+    { id: "combo", kind: "combo", goals: [25, 35, 50], max: true, roles: ["scan", "sort"] },
+    { id: "rush", kind: "rush", goals: [1, 2] },
+    { id: "boss", kind: "boss", goals: [1] },
+    { id: "buy", kind: "buy", goals: [3, 5] },
+    { id: "pallets", kind: "pallet", goals: [3, 5, 8] },
+    { id: "sort", kind: "sorted", goals: [30, 50, 80], workers: true },
+    { id: "courier", kind: "courier", goals: [4, 6, 8] },
+    { id: "fix", kind: "fix", goals: [2, 3], roles: ["scan", "sort"] },
+    { id: "r_sort", kind: "r_sort", goals: [40, 60, 90], roles: ["sort"] },
+    { id: "r_streak", kind: "r_streak", goals: [15, 20, 30], max: true, roles: ["sort"] },
+    { id: "r_trailer", kind: "r_trailer", goals: [2, 3, 4], roles: ["unload"] },
+    { id: "r_gold", kind: "r_gold", goals: [1, 2], roles: ["unload"] },
+    { id: "r_trip", kind: "r_trip", goals: [4, 6, 8], roles: ["truck"] },
+    { id: "r_ontime", kind: "r_ontime", goals: [3, 4, 5], max: true, roles: ["truck"] }
+  ];
+  const taskDef = id => TASK_POOL.find(x => x.id === id);
+  const taskReward = () => Math.max(100, Math.round(D.auto * 50 + D.clickPower * 40));
+  const taskFits = d => (!d.workers || D.workers > 0) && (!d.roles || d.roles.includes(state.role));
+  const ownTask = d => !!d.roles && d.roles.length === 1;
+  function newTasks() {
+    const pool = TASK_POOL.filter(taskFits);
+    const out = [];
+    const own = pool.filter(ownTask);                 // хотя бы одно задание своего участка
+    if (own.length) {
+      const d = pick(own);
+      pool.splice(pool.indexOf(d), 1);
+      out.push({ id: d.id, goal: pick(d.goals), prog: 0, done: false });
+    }
+    while (out.length < 3 && pool.length) {
+      const d = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+      out.push({ id: d.id, goal: pick(d.goals), prog: 0, done: false });
+    }
+    state.tasks = out;
+    lastTasksHtml = "";
+  }
+  // Поменял участок после перерыва — задания, которые теперь не сделать, меняются на подходящие.
+  function retargetTasks() {
+    const have = new Set((state.tasks || []).map(x => x.id));
+    state.tasks = (state.tasks || []).map(task => {
+      const d = taskDef(task.id);
+      if (task.done || !d || taskFits(d)) return task;
+      const pool = TASK_POOL.filter(x => taskFits(x) && !have.has(x.id));
+      if (!pool.length) return task;
+      const own = pool.filter(ownTask);
+      const nd = pick(own.length ? own : pool);
+      have.add(nd.id);
+      return { id: nd.id, goal: pick(nd.goals), prog: 0, done: false };
+    });
+    lastTasksHtml = "";
+  }
+  function taskEvent(kind, amount = 1) {
+    let changed = false;
+    (state.tasks || []).forEach(task => {
+      const d = taskDef(task.id);
+      if (!d || task.done || d.kind !== kind) return;
+      const before = task.prog;
+      task.prog = Math.min(task.goal, d.max ? Math.max(task.prog, amount) : task.prog + amount);
+      if (task.prog !== before) changed = true;
+      if (task.prog >= task.goal) {
+        task.done = true;
+        state.tasksDone++;
+        const reward = taskReward();
+        earn(reward);
+        addXP(30);
+        toast(t("task_done_toast", { m: money(reward) }));
+        log(t("task_done_log", { m: money(reward) }), "DONE");
+        sfx("achieve");
+        if (state.tasks.every(x => x.done)) {
+          const bonus = reward * 2;
+          earn(bonus);
+          log(t("task_all", { m: money(bonus) }), "DONE");
+          setTimeout(() => toast(t("task_all", { m: money(bonus) })), 1400);
+          crewCheer();
+        }
+        checkAchievements();
+      }
+    });
+    if (changed) requestRender();
+  }
+  let lastTasksHtml = "";
+  function renderTasks() {
+    const html = (state.tasks || []).map(task => {
+      const d = taskDef(task.id);
+      if (!d) return "";
+      const text = t("task_" + d.kind, { n: fmt(task.goal) });
+      return `<div class="st-row${task.done ? " done" : ""}"><span class="st-check"></span><div><b>${escapeHtml(text)}</b><small>${task.done ? "✓" : `${fmt(task.prog)} / ${fmt(task.goal)}`} · +${money(taskReward())}</small><i class="st-bar"><span style="width:${task.prog / task.goal * 100}%"></span></i></div></div>`;
+    }).join("");
+    if (html !== lastTasksHtml) { $("taskList").innerHTML = html; lastTasksHtml = html; }
+  }
+
+  /* ---- Crew chatter ---- */
+  let nextChatAt = performance.now() + 8000;
+  function chatter(now) {
+    if (now < nextChatAt) return;
+    nextChatAt = now + rand(9000, 16000);
+    if (boss.active || briefing || !crew.bots.length || document.hidden) return;
+    const bot = pick(crew.bots);
+    const el = document.createElement("span");
+    el.className = "chat";
+    el.textContent = pick(t("chat").split("|"));
+    bot.el.appendChild(el);
+    setTimeout(() => el.remove(), 3200);
   }
 
   /* ---- Achievements ---- */
@@ -1453,7 +4215,7 @@
     const btn = $("bossBtn"), hint = $("bossHint"), panel = $("bossPanel"), ready = $("bossReady");
     panel.classList.toggle("fighting", boss.active);
     $("bossTimeWrap").hidden = !boss.active;
-    const canStart = !boss.active && !boss.exiting && now >= boss.cooldownUntil;
+    const canStart = !boss.active && !boss.exiting && !briefing && !brk && now >= boss.cooldownUntil;
     if (boss.active) {
       const left = Math.max(0, (boss.endsAt - now) / 1000);
       $("bossTimeBar").style.width = `${clamp(left / BOSS_TIME * 100, 0, 100)}%`;
@@ -1470,12 +4232,12 @@
       hint.textContent = t("boss_cd_hint");
     } else {
       btn.disabled = false;
-      btn.textContent = t("boss_call", { b: info.name.toUpperCase(), n: BOSS_TIME });
+      btn.textContent = t("boss_call", { b: info.name, n: BOSS_TIME });
       hint.textContent = t("boss_reward_hint", { m: money(bossReward()) });
     }
     ready.hidden = !canStart;
     if (canStart && readyKey !== key) {
-      ready.innerHTML = `<span class="mini-face">${bossSVG(info.id, true)}</span>${escapeHtml(t("boss_ready", { b: info.fullName.toUpperCase() }))}`;
+      ready.innerHTML = `<span class="mini-face">${bossSVG(info.id, true)}</span>${escapeHtml(t("boss_ready", { b: info.fullName }))}`;
       readyKey = key;
     }
   }
@@ -1504,17 +4266,44 @@
     $("shiftTime").textContent = `${pad(Math.floor(s / 60))}:${pad(s % 60)} / 08:00`;
     $("shiftBar").style.width = `${s / SHIFT_LEN * 100}%`;
     $("gameClock").textContent = gameClock();
-    $("shiftNo").textContent = `SHIFT ${pad(state.shiftsDone + 1)}`;
+    $("ledClock").textContent = gameClock();
+    $("shiftNo").textContent = t("nav_shift", { n: pad(state.shiftsDone + 1) });
     $("shiftParcels").textContent = fmt(state.shiftParcels);
+    $("shiftPlanText").textContent = state.shiftPlan ? t("of_plan", { p: fmt(state.shiftPlan) }) : t("parcels_word");
+    $("planBar").style.width = `${state.shiftPlan ? clamp(state.shiftParcels / state.shiftPlan * 100, 0, 100) : 0}%`;
+    $("planBar").parentElement.classList.toggle("met", state.shiftPlan > 0 && state.shiftParcels >= state.shiftPlan);
+    const affordable = UPGRADES.filter((u, i) => !isLocked(i) && state.money >= unitCost(i, state.upgrades[i])).length;
+    const badge = $("upgBadge");
+    badge.hidden = affordable === 0;
+    badge.textContent = affordable;
+    badge.title = t("upg_ready", { n: affordable });
+    $("mbMoney").textContent = money(state.money);
+    const youTag = crew.player && crew.player.querySelector(".you-tag");
+    if (youTag && youTag.textContent !== nm()) youTag.textContent = nm();
+    renderTasks();
+    scene.style.setProperty("--dawn", clamp((state.shiftSeconds / SHIFT_LEN - 0.72) / 0.28, 0, 1).toFixed(2));
     $("shiftEarned").textContent = money(state.shiftEarned);
     $("shiftBonus").textContent = money(state.shiftEarned * SHIFT_BONUS);
     $("bestShift").textContent = fmt(Math.max(state.bestShift, state.shiftParcels));
 
     const wb = $("workBtn");
     wb.classList.toggle("attack", boss.active);
-    $("workLabel").textContent = t(boss.active ? "report_btn" : "scan_btn");
-    $("clickReward").textContent = boss.active ? `−${fmt(bossDamage())} HP` : `+${money(clickReward())}`;
-    $("gateScreen").textContent = `+${fmt(currentParcel.pay * D.clickPower * eventMult())} zł`;
+    $("workLabel").textContent = outro ? t("outro_home") : rolePick ? t("rp_keep", { r: t("role_" + state.role) }) : brk ? t("break_btn", { n: breakLeft() }) : t(briefing ? "brief_go" : boss.active ? "report_btn" : "scan_btn");
+    wb.classList.toggle("resting", !!brk || !!outro);
+    if (brk) { $("kLeft").textContent = t("break_left", { n: breakLeft() }); $("kBar").style.width = `${clamp((state.shiftSeconds - BREAK_AT) / BREAK_LEN * 100, 0, 100)}%`; setKitchenClock(); }
+    wb.classList.toggle("go", !!briefing || !!rolePick);
+    $("mbLabel").textContent = $("workLabel").textContent;
+    $("mobileBar").classList.toggle("go", !!briefing || !!rolePick);
+    document.body.classList.toggle("role-on", state.role !== "scan");
+    document.body.classList.toggle("role-play", rolePlaying());
+    renderRoleHead();
+    $("mobileBar").classList.toggle("resting", !!brk || !!outro);
+    renderBuffs();
+    renderMobileHud();
+    $("mobileBar").classList.toggle("attack", boss.active);
+    $("clickReward").textContent = rolePick ? t("rp_hint") : brk ? t("break_hint") : briefing ? t("brief_board", { plan: fmt(state.shiftPlan) }) : boss.active ? `−${fmt(bossDamage())} HP` : `+${money(scanReward())}`;
+    $("mbReward").textContent = $("clickReward").textContent;
+    $("gateScreen").textContent = `+${fmt(currentParcel.pay * D.clickPower * eventMult() * (state.energyBuff ? ENERGY_MULT : 1) * roleMult("scan"))} zł`;
     $("record").textContent = fmt(Math.max(state.record, state.parcels));
     $("totalEarned").textContent = money(state.totalEarned);
     $("upgradeCount").textContent = fmt(state.upgrades.reduce((a, b) => a + b, 0));
@@ -1522,6 +4311,8 @@
     $("bossWins").textContent = fmt(state.bossWins);
     $("bestCombo").textContent = fmt(state.bestCombo);
     $("sortedCount").textContent = fmt(state.sorted);
+    $("fixCount").textContent = fmt(state.fixes);
+    $("complaintCount").textContent = fmt(state.complaints);
     $("playTime").textContent = fmtDuration(state.playSeconds);
 
     const sb = $("soundBtn");
@@ -1547,7 +4338,7 @@
 
   function renderCombo() {
     const el = $("combo");
-    const active = combo >= 3 && performance.now() - lastClickAt < COMBO_WINDOW;
+    const active = combo >= 3 && performance.now() - lastClickAt < comboWindow();
     el.classList.toggle("active", active);
     el.classList.toggle("hot", active && combo >= 25);
     $("comboMult").textContent = `×${(active ? comboMult() : 1).toFixed(2).replace(".", ",")}`;
@@ -1563,7 +4354,7 @@
     if (!saved || typeof saved !== "object") return s;
     const num = (v, d = 0) => (typeof v === "number" && isFinite(v) && v >= 0) ? v : d;
     ["money", "parcels", "xp", "totalEarned", "record", "bossWins", "shiftsDone", "shiftParcels", "shiftEarned",
-      "bestShift", "clicks", "bestCombo", "rushCaught", "playSeconds", "eventSeconds", "repairLeft", "palletsShipped", "safeShifts", "sorted"]
+      "bestShift", "clicks", "bestCombo", "rushCaught", "playSeconds", "eventSeconds", "repairLeft", "palletsShipped", "safeShifts", "sorted", "shiftPlan", "plansMet", "tasksDone", "fixes", "complaints", "trailers", "deliveries", "bumps", "sortDone", "bestStreak", "goldTrailers", "cleanRun", "bestClean", "shiftSort", "shiftSortBad", "shiftTrailers", "shiftTrips"]
       .forEach(k => { s[k] = num(saved[k], s[k]); });
     s.level = Math.max(1, Math.floor(num(saved.level, 1)));
     s.bossLevel = Math.max(1, Math.floor(num(saved.bossLevel, 1)));
@@ -1583,6 +4374,24 @@
     s.buyMode = ["1", "10", "max"].includes(saved.buyMode) ? saved.buyMode : "1";
     s.lastSaved = num(saved.lastSaved, Date.now());
     s.record = Math.max(s.record, s.parcels);
+    if (Array.isArray(saved.tasks)) s.tasks = saved.tasks.filter(x => x && TASK_POOL.some(p => p.id === x.id) && x.goal > 0)
+      .slice(0, 3).map(x => ({ id: x.id, goal: Math.floor(x.goal), prog: Math.min(num(x.prog, 0), x.goal), done: x.done === true }));
+    s.breakDone = saved.breakDone === true || s.shiftSeconds >= BREAK_AT + BREAK_LEN;
+    s.rested = saved.rested === true;
+    s.energyBuff = saved.energyBuff === true;
+    s.bunBuff = saved.bunBuff === true;
+    s.giftDone = saved.giftDone === true;
+    s.ambience = saved.ambience !== false;
+    s.volume = clamp(num(saved.volume, 0.8), 0, 1);
+    s.couriersSent = Math.floor(num(saved.couriersSent, 0));
+    const roles = ["scan", "sort", "unload", "truck"];
+    s.role = roles.includes(saved.role) ? saved.role : "scan";
+    s.shortRole = roles.includes(saved.shortRole) ? saved.shortRole : "";
+    s.rolesSeen = saved.rolesSeen === true;
+    const rx = saved.roleXp && typeof saved.roleXp === "object" ? saved.roleXp : {};
+    s.roleXp = { scan: num(rx.scan, 0), sort: num(rx.sort, 0), unload: num(rx.unload, 0), truck: num(rx.truck, 0) };
+    const rh = saved.roleHelp && typeof saved.roleHelp === "object" ? saved.roleHelp : {};
+    s.roleHelp = { sort: rh.sort === true, unload: rh.unload === true, truck: rh.truck === true };
     s.playerName = typeof saved.playerName === "string" ? saved.playerName.replace(/\s+/g, " ").trim().slice(0, 20) : "";
     // У тех, кто уже играл до 1.4, вступление не показываем принудительно (его можно открыть в настройках).
     s.introDone = saved.introDone === true || (saved.introDone === undefined && (s.parcels > 0 || s.totalEarned > 0));
@@ -1630,15 +4439,24 @@
   }
 
   function applyState(next) {
+    if (rolePick) closeRolePick();
+    if (briefing) finishBriefing();
     cancelFight();
+    stopRoleGame();
     state = next;
     combo = 0;
     recompute();
+    if (!state.tasks || !state.tasks.length) newTasks();
+    lastTasksHtml = "";
     setBeltPaused(autoPaused());
     clearPallet();
+    dropBreak();
+    dropIncident();
+    clearCouriers();
     initCages();
     initCrew();
     syncScene(false);
+    setRole(state.role);
     upgradeRows.forEach(r => { r.lockedShown = null; });
     achRows.forEach(r => { r.done = null; });
     portraitKey = null; readyKey = null;
@@ -1673,7 +4491,11 @@
   function openSettings() {
     openModal({
       icon: "sliders", eyebrow: t("set_eyebrow"), title: t("set_title"), noAutofocus: true,
-      html: `<p>${t("set_text")}</p>
+      html: `<h4>${t("set_sound")}</h4>
+        ${state.sound ? "" : `<p class="set-note">${t("set_sound_off")}</p>`}
+        <label class="set-check"><input type="checkbox" id="ambToggle" ${state.ambience ? "checked" : ""}><span>${t("set_amb")}</span></label>
+        <div class="row set-vol"><span>${t("set_vol")}</span><input type="range" id="volRange" min="0" max="100" step="5" value="${Math.round(vol() * 100)}"><b id="volVal">${Math.round(vol() * 100)}%</b></div>
+        <p>${t("set_text")}</p>
         <h4>${t("set_lang")}</h4>
         <div class="row lang-switch big" role="group"><button type="button" data-lang="ru" class="${window.I18N && I18N.lang === "ru" ? "active" : ""}">Русский</button><button type="button" data-lang="pl" class="${window.I18N && I18N.lang === "pl" ? "active" : ""}">Polski</button></div>
         <h4>${t("set_name")}</h4>
@@ -1686,6 +4508,17 @@
         <div class="row"><button type="button" class="btn" id="importBtn">${t("btn_import")}</button><button type="button" class="btn btn-danger" id="resetFromSettings">${t("btn_reset_all")}</button></div>`,
       actions: [{ label: t("btn_close"), primary: true }],
       onOpen: body => {
+        body.querySelector("#ambToggle").addEventListener("change", e => {
+          state.ambience = e.target.checked;
+          save(false);
+          if (state.ambience) asfx("radio");
+        });
+        const vr = body.querySelector("#volRange");
+        vr.addEventListener("input", () => {
+          setVolume(vr.value / 100);
+          body.querySelector("#volVal").textContent = `${vr.value}%`;
+        });
+        vr.addEventListener("change", () => { save(false); sfx("scan"); });
         const out = body.querySelector("#exportCode");
         out.value = encodeSave();
         body.querySelector("#copyCode").addEventListener("click", async () => {
@@ -1754,8 +4587,8 @@
     state.playSeconds++;
     state.shiftSeconds++;
 
-    if (D.auto > 0 && !autoPaused()) {
-      const produced = D.auto;
+    if (D.auto > 0 && !autoPaused() && !brk) {
+      const produced = D.auto * (state.rested ? RESTED_MULT : 1);
       state.parcels += produced;
       state.shiftParcels += produced;
       state.record = Math.max(state.record, state.parcels);
@@ -1774,10 +4607,14 @@
     if (state.eventId) {
       state.eventSeconds--;
       if (state.eventSeconds <= 0) endEvent();
-    } else if (!boss.active && --state.nextEventIn <= 0) {   // во время проверки события ждут
+    } else if (!boss.active && !brk && --state.nextEventIn <= 0) {   // во время проверки и перерыва события ждут
       triggerEvent();
     }
 
+    if (brk && state.shiftSeconds >= BREAK_AT + BREAK_LEN) endBreak(false);
+    else if (!brk && !state.breakDone && state.shiftSeconds >= BREAK_AT && !boss.active && !boss.exiting && !introActive) startBreak();
+    courierTick();
+    incidentTick();
     if (state.shiftSeconds >= SHIFT_LEN) endShift();
     if (state.playSeconds % 15 === 0) save(false);
     checkAchievements();
@@ -1788,8 +4625,13 @@
   let lastWall = Date.now();
   let acc = 0;
   let introActive = false;
+  let loopErrors = 0;
   function loop() {
-    if (introActive) { lastWall = Date.now(); acc = 0; return; }
+    try { loopBody(); } catch (e) { if (loopErrors++ < 3) console.error(e); }
+    try { ambTick(performance.now()); } catch (e) { /* звук не обязателен */ }
+  }
+  function loopBody() {
+    if (introActive || briefing || outro || rolePick) { lastWall = Date.now(); acc = 0; if (briefing) renderCombo(); return; }
     const wall = Date.now();
     acc += clamp(wall - lastWall, 0, 24 * 3600 * 1000);
     lastWall = wall;
@@ -1810,14 +4652,15 @@
       const left = (rush.endsAt - now) / RUSH_LIFETIME;
       $("rushBar").style.width = `${clamp(left * 100, 0, 100)}%`;
       if (left <= 0) hideRush(now);
-    } else if (now >= rush.nextAt && !document.hidden && !boss.active && !boss.exiting) {
+    } else if (now >= rush.nextAt && !document.hidden && !boss.active && !boss.exiting && !brk) {
       showRush(now);
     }
-    if (D.auto > 0 && !autoPaused() && now >= nextAutoBoxAt) {
+    if (D.auto > 0 && !autoPaused() && !brk && now >= nextAutoBoxAt) {
       spawnBox(randomBoxType());
       nextAutoBoxAt = now + clamp(2600 / Math.sqrt(D.auto), 380, 2600) * rand(0.7, 1.3);
     }
-    if (combo > 0 && now - lastClickAt >= COMBO_WINDOW) { combo = 0; renderCombo(); }
+    if (brk) kitchenChat(now); else chatter(now);
+    if (combo > 0 && now - lastClickAt >= comboWindow()) { combo = 0; renderCombo(); }
     else if (combo >= 3) renderCombo();
   }
 
@@ -1860,6 +4703,9 @@
       buildUpgrades();
       buildAchievements();
       portraitKey = null; readyKey = null;
+      lastTasksHtml = "";
+      if (roleGame) { const id = roleGame.id; stopRoleGame(); startRoleGame(id); }
+      if (rolePick) { const r = rolePick.reason; closeRolePick(); showRolePick(r); }
       $("parcelName").textContent = currentParcel.name;
       $("parcelInfo").textContent = currentParcel.info;
       renderSceneInfo();
@@ -1870,6 +4716,25 @@
   }
 
   $("workBtn").addEventListener("click", scan);
+  $("mbScan").addEventListener("click", scan);
+  $("briefSkip").addEventListener("click", endBriefing);
+  $("rpCards").addEventListener("click", e => { const c = e.target.closest("[data-role]"); if (c) chooseRole(c.dataset.role); });
+  $("breakSkip").addEventListener("click", () => endBreak(true));
+  $("outroSkip").addEventListener("click", skipOutro);
+  $("incSpot").addEventListener("click", fixWrongCage);
+  if (/[?&]rtest/.test(location.search)) window.__rt = { get game() { return roleGame; }, get state() { return state; }, chooseRole, showRolePick, startBriefing, startBoss };
+  if (/[?&]sndtest/.test(location.search)) window.__snd = { SND, SFX, out, state, ambBuild, AMB, engineStart, engineStop, amb };
+  initKitchenControls();
+  initParallax();
+  initTabs();
+  // Нижняя панель на телефоне видна, только когда большая кнопка ушла с экрана.
+  let mobileBarOn = false;
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(([en]) => {
+      mobileBarOn = !en.isIntersecting && window.matchMedia("(max-width: 800px)").matches;
+      document.body.classList.toggle("mb-on", mobileBarOn);
+    }).observe($("workBtn"));
+  }
   $("bossBtn").addEventListener("click", () => boss.active ? attackBoss() : startBoss());
   $("bossReady").addEventListener("click", startBoss);
   $("bossBody").addEventListener("click", attackBoss);
@@ -1892,9 +4757,15 @@
   }));
 
   document.addEventListener("keydown", e => {
-    if (introActive || e.repeat || modal.open || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (introActive || modal.open || e.ctrlKey || e.metaKey || e.altKey) return;
     const tag = (e.target && e.target.tagName || "").toLowerCase();
     if (["input", "textarea", "select", "button", "a"].includes(tag)) return;
+    if (rolePick && !e.repeat) {
+      const n = ["Digit1", "Digit2", "Digit3", "Digit4"].indexOf(e.code.replace("Numpad", "Digit"));
+      if (n >= 0) { e.preventDefault(); chooseRole(ROLE_IDS[n]); return; }
+    }
+    if (roleGame && roleGame.key && roleLive() && roleGame.key(e, true)) { e.preventDefault(); return; }
+    if (e.repeat) return;
     if (e.code === "Space" || e.code === "Enter") {
       e.preventDefault();
       const btn = $("workBtn");
@@ -1904,7 +4775,33 @@
     }
   });
 
-  document.addEventListener("visibilitychange", () => { if (document.hidden) save(false); });
+  document.addEventListener("keyup", e => { if (roleGame && roleGame.key) roleGame.key(e, false); });
+  window.addEventListener("blur", () => roleKeys.clear());
+  document.addEventListener("visibilitychange", () => { if (document.hidden) save(false); else checkUpdate(false); });
+
+  /* ---- Auto-update: a page left open on a phone (or a home-screen icon) reloads itself when a new version is out ---- */
+  let lastUpdateCheck = 0;
+  function checkUpdate(force) {
+    const now = Date.now();
+    if (!force && now - lastUpdateCheck < 3 * 60 * 1000) return;
+    lastUpdateCheck = now;
+    if (!window.fetch || location.protocol === "file:") return;
+    fetch(`version.json?t=${now}`, { cache: "no-store" })
+      .then(r => (r.ok ? r.json() : null))
+      .then(v => {
+        if (!v || typeof v.build !== "string" || v.build === BUILD) return;
+        if (introActive || boss.active || modal.open || outro) { lastUpdateCheck = 0; return; }   // не мешаем бою и окнам, проверим позже
+        let tried = "";
+        try { tried = sessionStorage.getItem("dpd-upd") || ""; } catch (e) { /* ignore */ }
+        if (tried === v.build) return;                       // уже перезагружались ради этой версии — без циклов
+        try { sessionStorage.setItem("dpd-upd", v.build); } catch (e) { /* ignore */ }
+        save(false);
+        location.replace(`${location.pathname}?v=${encodeURIComponent(v.build)}`);
+      })
+      .catch(() => { /* нет сети — не страшно */ });
+  }
+  setTimeout(() => checkUpdate(true), 4000);
+  setInterval(() => checkUpdate(false), 60 * 1000);
   // После клика мышью/пальцем снимаем фокус с кнопки, чтобы Пробел не нажимал её повторно
   // (иначе после покупки Пробел покупал бы улучшение вместо сканирования).
   document.addEventListener("click", e => {
@@ -1924,9 +4821,13 @@
   buildAchievements();
   checkAchievements(true);
   chooseParcel();
+  if (!state.shiftPlan) state.shiftPlan = computePlan();
+  if (!state.tasks || !state.tasks.length) newTasks();
   initCages();
+  initDocks();
   initCrew();
   syncScene(false);
+  setRole(state.role);
   setBeltPaused(autoPaused());
   scheduleRush(performance.now() - 20000);
   log(t("log_boot", { n: pad(state.shiftsDone + 1) }));
@@ -1958,9 +4859,11 @@
       toast(t("toast_welcome", { n: name }));
       save(false);
       requestRender();
+      if (first) setTimeout(startBriefing, 900);
     });
   }
 
+  if (state.introDone && !state.rolesSeen && !brk) setTimeout(() => { if (!briefing && !brk && !outro && !introActive) showRolePick("new"); }, 1200);
   if (!state.introDone) runIntro();
   else if (offline) {
     log(t("log_offline", { m: money(offline.produced) }), "DONE");

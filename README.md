@@ -36,6 +36,143 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
+## Stations, second pass 1.20.0
+
+- **How to work** card: the first time you go to a station, a short card explains the rules. The **?** button in the station header opens it again.
+- **Station bonuses** unlock at levels 3, 5 and 8 and are listed on that card:
+  - Sorter: postcode-only labels pay ×1.5; a mistake halves the streak instead of resetting it; you see two parcels ahead.
+  - Unloading: heavy boxes need only a 0.3 s hold; the wobble fades twice as fast; a collapse drops one box instead of two.
+  - Pallet truck: 10% faster; the horn reaches further; +3 s on every job.
+- The station picker shows your level progress and the next bonus.
+- **Sorter**: the next parcel is shown on the left, and your accuracy and count for the shift on the right. A parcel you miss is no longer a complaint: it goes round the loop and comes back. Express parcels fall faster. Sometimes a wave arrives: 8 parcels in a row, faster, paying ×1.5.
+- **Unloading**: a trailer is now 2 walls deep (3 from level 4), and the next wall waits behind the current one. A gold timer runs for each trailer: empty it in time for the full bonus. A collapse raises dust and makes a crash.
+- **Pallet truck**: a horn (button, Space or H) makes nearby colleagues step aside. An arrow next to the truck points to the target. On-time trips build a streak with higher pay. What you deliver shows up in the hall: a pallet at the belt puts boxes on the line, a cage taken to its dock rolls away, and a pallet from the robot is shipped.
+- New shift goals for each station, such as unloading trailers, keeping a streak at the cages or making trips on time. After the break, goals you can no longer do are swapped for ones that fit your new station.
+- 6 new achievements for the stations.
+- The shift report shows how each station went: cages with accuracy, trailers, trips and bumps.
+- New sounds: a swoosh at the cages, the truck horn and the lift.
+
+## Stations 1.19.0
+
+You now choose where to work. Norbid hands out the stations at the briefing, and after the 04:00 break you can switch. The game clock waits while you choose.
+
+- **Scanner**: the classic: scan parcels on the belt, keep the combo going.
+- **Sorter (cages)**: parcels slide down a chute. Swipe each one (or press ← ↑ →) into the cage of its city: Kraków, Katowice or Wrocław. Unreadable labels (↓) go to the problem shelf. From level 3, some labels show only the postcode (30–31 Kraków, 40 Katowice, 50–54 Wrocław). The parcels really land in the cages in the hall, so couriers have more to take.
+- **Unloading**: a wall of boxes in a trailer. Take boxes from the top. Pulling a box from underneath makes the wall wobble, and on the third wobble boxes fall (broken fragile boxes mean a complaint). Hold the 25 kg boxes. Empty the trailer fast for a bonus, then the next trailer backs in. The boxes you unload ride along the belt in the hall.
+- **Pallet truck**: a top view of the hall. Drive with the arrow keys or WASD; on a phone, drag your finger anywhere on the map like a joystick. Jobs: a pallet from the inbound area to the belt, a full cage to its dock, a pallet from the robot to dock 26. Deliver on time for a bonus. Do not hit colleagues: the third bump in a shift is an accident, and the "shifts without accidents" board drops to 0. Your truck also drives in the hall, with your name above it.
+
+Every station has its own level (up to 10, +5% pay per level). Each shift one station is short of people and pays ×1.5. During a boss check you report as usual, and the station waits. Wrong-cage and torn-label incidents only happen on the scanner.
+
+## More depth 1.18.0
+
+- People walk in depth: near the belt they are closer and bigger, at the cages and dock gates they are farther and smaller, and they overlap each other properly.
+- The morning briefing stands in a real circle.
+- Couriers come out of the dock gate at the back and walk forward to the cage.
+- Parallax: move the mouse over the hall (or tilt an Android phone) and near layers shift more than far ones.
+- Clothes have a shaded side, so figures look rounded.
+- The conveyor shows its top surface with rollers; boxes stand on it.
+- Room corners and the ceiling line are darker, in the hall and in the break room.
+
+## Depth update 1.17.0
+
+The view is still from the side, but the scene now has volume:
+
+- The hall reads as a room: side walls on the left and right, concrete floor joints that run into the distance, a contact shadow where the wall meets the floor, and brighter patches under the lamps. The floor is darker than the walls, so the walls, floor and cages no longer blend together.
+- Parcels on the conveyor, in the cages and on the pallet are drawn as boxes with a visible top and side. Mesh cages show their side, pillars cast a shadow on the wall, and the dock doors sit back into the wall.
+- People, pallet trucks, bosses, the conveyor, the bus, the tree and Santa all cast shadows on the floor.
+- In the break room the floor tiles run into the distance, and the vending machines, coffee machines and table have depth.
+
+## Real warehouse look 1.16.0
+
+The scene and the break room were redrawn from real photos of the warehouse.
+
+- **Hall:** light sandwich-panel walls, sectional dock doors numbered 24, 25 and 26 with small dock codes and red/green traffic lights, concrete pillars with red sprinkler pipes, a green exit sign, a steel truss ceiling with LED lamps, and a red dot-matrix LED display on the pillar that shows the shift time. The floor is light concrete with yellow painted lines.
+- **Cages:** black mesh cages with wooden floors and a red roll cage on wheels, packed with a mix of boxes, grey poly mailers, pink and black parcels. City names are on taped paper signs. Oversize goods sit on the left (big boxes, foil-wrapped rolls, tyres) and a red cage of mailers on the right.
+- **Conveyor:** a roller conveyor on a red frame with silver rollers, plus a red scanner portal. Grey mailers and pink boxes travel on the line too.
+- **Pallet trucks:** orange and black electric pallet trucks with the driver standing at the back replace the yellow forklifts.
+- **People:** orange hi-vis vests over black hoodies, beanies, hoods, curly and bleached hair, track pants with a stripe. The foreman and the couriers wear red and black jackets.
+- **Break room:** white walls, a ceiling with LED panels, grey tiles, a row of vending and coffee machines, a light table with red chairs and an Advent wreath with candles, a Christmas tree with Santa, a TV, a notice board and doors with round porthole windows.
+
+## Sound update 1.15.0
+
+All sounds are generated in the browser (Web Audio), with no audio files.
+
+- **Warehouse background:** ventilation hum, the belt motor and rattling rollers (louder with more belt upgrades), distant scanner beeps from the crew, forklift reversing beepers (once you have forklifts), walkie-talkie chatter and the occasional metal clang somewhere in the hall.
+- **Events:** a soft cardboard thud when a parcel lands in a cage, a rattling roll cage when a full cage leaves, the roller shutter going up and down for couriers, and a factory buzzer at the 04:00 break and at the end of the shift.
+- **Kitchen:** the fridge, people murmuring at the table, the microwave beeping, chairs scraping, the kettle, your footsteps, and the vending machine (coin, motor, the item falling).
+- **Outside:** wind, cars passing from left to right, snow crunching under the crew, the bus diesel idling and revving off, the sliding door, the slam, and the driver grumbling with every shout.
+- **Settings:** the "Фон склада" switch (turn off only the background) and a volume slider. Levels were measured and balanced so the background stays quieter than the action sounds.
+
+## Mistakes update 1.14.0
+
+- **Mistakes on the shift:** every minute or two something goes wrong. Sometimes a parcel ends up in the wrong cage (it blinks, and the cage gets a dashed frame): tap the cage or the "Move it" button within 12 seconds and it flies to the right cage, otherwise you get a complaint and a small fine. Sometimes a label is torn: put the parcel aside "in wyjaśnienia" (safe, small reward) or scan it blind (a big reward or a complaint). The card with the timer sits under the scene, in place of the current parcel.
+- New shift task "fix N mistakes", the achievement "Глаз-алмаз" (10 fixes), and records for fixed mistakes and complaints.
+- **Short briefing:** the full briefing plays only on the first shift. After that Norbid says four lines (about 12 seconds instead of 20).
+- **Share:** the shift report has a "Поделиться" button. On a phone it opens the share sheet, on a computer it copies the result (parcels, plan, earnings, best shift and the link) so you can paste it into the group chat.
+
+## After-shift update 1.13.0
+
+- **After the shift:** at 08:00 the crew walks out of the warehouse, and you wait in the snow for about half an hour (the clock runs 08:00 → 08:30 and everyone complains). A white minibus pulls up. The driver is a stocky, gloomy guy who yells in Georgian (with a translation underneath). Everyone squeezes in one by one, there is no room left for you, and he says "Ара, пешком!". You squeeze in anyway, the door slams, the bus drives off, and the screen fades to black before the shift report. You can skip it with the button.
+- The shift report text now matches the 00:00–08:00 shift.
+
+## 1.12.1
+
+- **Auto-update:** the game checks `version.json` when it opens, when you come back to the tab and every few minutes. If a newer version is out, it saves and reloads itself, so an old tab or home-screen icon on a phone no longer stays stuck on an old version. When you publish a new version, change `BUILD` in `game.js` and `build` in `version.json` together.
+
+## Phone & kitchen update 1.12.0
+
+- **Phone layout:** a compact top bar shows your balance, income, in-game clock and level (with an XP line). Sections live in tabs at the bottom: Floor, Upgrades, Bosses, Goals, Log. One big scan button sits above the tabs on every tab. The scene now fills the full width and is taller, without the shelves, and the cages stand right in front of their gates. The break and briefings switch you to the Floor tab automatically.
+- **Walk around on the break:** use the joystick (phone or mouse) or the arrow keys/WASD on a computer.
+- **Vending machine in the break room:** an energy drink (4,99 zł, manual scan +25% until the end of the shift) and a poppy-seed bun (3,50 zł, the combo lasts longer). You can buy one of each per shift.
+- **Christmas tree** with a light garland on the wall. Once per shift there is a gift under the tree with a small bonus.
+- Fix: closed gate shutters no longer cover the cages in front of them.
+
+## Night routine update 1.11.0
+
+- The shift now runs **00:00–08:00** on the in-game clock.
+- **04:00 break:** the whole crew leaves the floor and sits in the kitchen (pokój socjalny) for 30 game minutes. If everyone stays until the end, the crew works 15% faster for the rest of the shift. "Come back early" ends the break without the bonus.
+- **From 05:30 couriers arrive** one after another: a van backs up to D1 (Kraków), D2 (Katowice) or D3 (Wrocław), the shutter goes up, and the courier takes parcels from that city's cage. You get paid for every parcel loaded. When a gate is busy, the next vans wait in line (the "+2" next to the gate).
+- New shift task: send N couriers.
+
+## Characters update 1.10.0
+
+- Workers are redrawn **in profile** with a thin ink outline instead of flat front-facing clip-art. They turn to face the way they walk, look at Norbid during the briefing, and come in different heights and builds, with their own hoodies, trousers and vests (not everyone wears a vest).
+- Your worker faces the scanner gate and reaches forward with the handheld scanner; the beam hits the parcel under the gate.
+- Bosses, forklifts and the robot got the same outline so everything is drawn in one style.
+
+## Design update 1.9.0
+
+The interface was redrawn to look less like a generated dashboard and more like a real sorting hall:
+- Flat concrete greys: no gradients, glows, pulsing dots, noise texture or background blobs.
+- White "thermal label" paper only where something really is a label: the balance strip (with a barcode), the current parcel and the upgrade price tags.
+- One loud element — the hi-vis yellow scan trigger (red during a boss check, green at the briefing).
+- One typeface family, Archivo (wide for headings, narrow Archivo Narrow for numbers).
+- Sentence case instead of SHOUTING CAPS on labels and buttons; no tracked-out labels above every heading; the shift log uses coloured edges instead of DONE/EVENT codes.
+- Simpler title (no "24/7" stamp), the Bosses and Records panels moved to the left column so both columns are balanced.
+- The warehouse scene itself is unchanged.
+
+## Patch 1.8.1
+
+- Script and style links now carry a version number (`?v=1.8.1`), so after an update browsers always load the matching files instead of mixing a new page with old cached scripts. **When you change the files yourself, bump this number in `index.html`.**
+
+## Night shift life 1.8.0
+
+- **No helmets** — like in a real sorting centre: everyone has normal hair, about half of the crew wear headphones. Marcin and the forklift drivers took theirs off too.
+- **Proper scanning:** you hold a handheld scanner; every scan is a short flick of the wrist, a red laser hits the parcel, the LED blinks green, and the parcel appears right under the beam (not at the start of the belt). A yellow name tag shows which worker is you, and the crew no longer crowds your station.
+- **Briefing moved** to the inbound area on the left, away from your scanner; you walk over to the circle and back.
+- **Shift tasks:** three random tasks every shift (scan N fragile parcels, catch rush parcels, reach a combo, ship pallets, pass a check…) with rewards; all three done = double bonus. New achievement for 10 tasks.
+- **Crew chatter:** workers say short lines while working ("Кто брал мой нож для скотча?", "Kawa się skończyła!").
+- **Dawn:** in the last part of the shift warm morning light slowly fills the warehouse.
+
+## Night briefing update 1.7.0
+
+- **Fix:** from the second round of checks on (Norbid II and later) the game crashed every quarter-second, because some bosses had no lines for the new tricks; the boss then got stuck (endless coffee break). Every boss now has fallback lines, and the game loop can no longer be frozen by a single error.
+- **Shift briefing:** every shift starts with the crew gathering in a circle. Norbid walks to the middle, announces today's plan in parcels and reminds everyone about long trousers, safety boots (buty ochronne), a buttoned-up vest and gloves, phones in the locker, and lifting with your legs. A checklist board ticks off each item. "Skip briefing", Space or the green "К РАБОТЕ!" button start the shift right away. Game time is paused during the briefing.
+- **Shift plan:** progress is shown in the shift log ("из N по плану"). If you hit the plan, you get an extra +15% at the end of the shift, and the report shows whether the plan was met. New achievement "Ударник" (plan met on 5 shifts).
+- Any boss without his own mug now drinks from a spare mug during a coffee break.
+- **Phones:** a bottom bar with the balance and the scan button appears when the big button scrolls off-screen, so you can scan while browsing upgrades.
+- A red badge on "Модернизация" in the menu shows how many upgrades you can afford right now.
+
 ## Patch 1.6.2
 
 - On phones the roll cages stand a bit further left, so the ENERGY fridge is no longer hidden behind the WROCŁAW cage.
