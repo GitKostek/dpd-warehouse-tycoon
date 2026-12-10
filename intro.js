@@ -151,7 +151,7 @@
           <div class="pb-back"></div>
           <div class="pb-letter"><i></i><i></i><i></i></div>
           <div class="pb-flap pb-flap-l"></div><div class="pb-flap pb-flap-r"></div>
-          <div class="pb-front"><i class="pb-tape"></i><div class="pb-label"><b>${esc(opts.addressee || "Do rąk własnych")}</b><small>PL-BB · ZMIANA NOCNA · 22:00</small><i class="pb-barcode"></i></div></div>
+          <div class="pb-front"><i class="pb-tape"></i><div class="pb-label"><b>${esc(opts.addressee || "Do rąk własnych")}</b><small>PL-BB · ZMIANA NOCNA · 00:00</small><i class="pb-barcode"></i></div></div>
         </div>
         <form class="letter" id="introLetter" autocomplete="off" novalidate>
           <div class="lt-head"><span class="lt-bar"></span><div><b>Centrum sortowania · zmiana nocna</b><small>PL-BB · Line 04 · Bay 12</small></div><span class="lt-date">${today()}</span></div>
@@ -165,7 +165,7 @@
           <small class="lt-note" data-i18n="intro_note">${T("intro_note")}</small>
           <div class="lt-stamp" aria-hidden="true" data-i18n-html="intro_stamp_html">${T("intro_stamp_html")}</div>
         </form>
-        <div class="intro-title" aria-live="polite"><small>SHIFT ${String(opts.shiftNo || 1).padStart(2, "0")} · 22:00</small><b id="introWelcome"></b></div>
+        <div class="intro-title" aria-live="polite"><small>SHIFT ${String(opts.shiftNo || 1).padStart(2, "0")} · 00:00</small><b id="introWelcome"></b></div>
       </div>
       <div class="intro-caption" id="introCaption"><p id="introText" aria-live="polite"></p><button type="button" class="intro-btn" id="introBtn"></button></div>`;
     document.body.appendChild(root);

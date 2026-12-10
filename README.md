@@ -36,6 +36,39 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
+## New models 1.21.0
+
+People, bosses, the driver, pallet trucks and cages are redrawn in the "detailed" style: real proportions, thin dark outlines, clothing details.
+
+- **People** (your brigade, colleagues, the foreman, couriers, you; also in the kitchen and outside):
+  - hoodie with the hood behind the neck, work trousers with a side pocket and knee pads, gloves, safety boots with thick soles;
+  - hi-vis vests with reflective stripes and a shoulder strap; faces with an ear, eyebrows and stubble or a beard;
+  - hairstyles: short, buzz cut, beanie, curls, bun, long hair, hood up.
+  - Animations stay the same: walking, carrying a box, bending down, drinking an energy drink, scanning with a laser, sitting in the kitchen.
+  - Only you wear the yellow vest with red headphones.
+- **Bosses** keep their faces but get detailed bodies:
+  - Norbid: jacket over a light shirt, lanyard with a pass;
+  - Kacper: reflective vest over a hoodie;
+  - Marcin: work shirt with a red collar, a pen in the pocket, a belt with a buckle.
+  - All three have trousers with a crease and proper shoes.
+- **The minibus driver**: eye whites, nose and cheek shading, ears, hair strands, a jacket with a zip.
+- **Pallet trucks**: an electric pallet truck with a battery box, an angled tiller with an emergency button, an operator platform with a rail, a flashing beacon and rollers under the forks. The driver is the same model as the people in the hall. The trucks are bigger, and your own one has you at the tiller.
+- **Cages**: a tubular frame with an outline, mesh over the parcels, a middle bar, a wooden pallet base and castors.
+- **Conveyor**: tube legs with feet, a cross bar and a motor box. Thinner dark outlines on the belt, the scanner gate and the sorter.
+
+## The whole shift on the floor 1.20.2
+
+- The hall is never empty. Three colleagues from other brigades always walk between the belt and the cages, even before you hire anyone. They go to the kitchen at the break and come out to the minibus after the shift.
+- The whole night shift comes to the briefing, about 11 people, not only your brigade. They walk in from the locker room on the left, stand around Norbid, and go back to their lines afterwards.
+- The briefing can no longer be skipped. Norbid talks to the end; the button shows "Listening to Norbid…".
+- The rule about phones was wrong: phones are allowed. The new rule is "Do not climb over the belt" (also on the plan sheet).
+- The intro letter and the shift sticker now say the shift starts at 00:00.
+- Pallet truck: the map is now a top view of the same hall. Docks are at the top, the cages are in front of them, then the people, the belt and the forklift lane at the bottom. Everyone on the map is a real person in the hall: your brigade, the colleagues, the foreman. The forklifts on the map are the real forklifts too.
+  - Bump into someone and they shout "Ej!" in the hall as well. Honk and they step aside in the hall.
+  - Driving behind the belt puts your truck among the people in the hall.
+  - Taking a full cage rolls it away in the hall, and taking the robot's pallet ships it.
+- The horn button moved to the job line, so the map is fully visible.
+
 ## Boss check on every station 1.20.1
 
 - The boss check now works on every station, not only the scanner. You keep working: on the cages each correct parcel hits the report, in unloading each box does, and on the truck lifting and delivering a load do. Mistakes help the boss: a wrong cage, a collapse or a bump gives him back some HP.

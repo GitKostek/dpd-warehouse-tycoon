@@ -1,4 +1,4 @@
-/* DPD Warehouse Tycoon — languages: русский / polski (build 1.20.1)
+/* DPD Warehouse Tycoon — languages: русский / polski (build 1.21.0)
  * window.I18N.t(key, vars) — перевод строки, {name} в строке заменяется на vars.name.
  * В HTML: data-i18n="key" (текст), data-i18n-html="key" (разметка), data-i18n-attr="aria-label:key;title:key".
  * Кнопки с data-lang="ru|pl" переключают язык. Выбор хранится в localStorage отдельно от сохранения игры.
@@ -220,14 +220,15 @@
     brief_3: ["Длинные штаны у всех? В шортах на линию не пускаю.", "Wszyscy w długich spodniach? W szortach na linię nie wpuszczam."],
     brief_4: ["Буты охронные — обязательно. Кроссовки остаются в шкафчике.", "Buty ochronne obowiązkowo. Trampki zostają w szafce."],
     brief_5: ["Жилетка застёгнута, перчатки на руках.", "Kamizelka zapięta, rękawice na rękach."],
-    brief_6: ["Телефоны — в шкафчик. Тяжёлое поднимаем ногами, не спиной.", "Telefony do szafek. Ciężkie podnosimy nogami, nie plecami."],
+    brief_6: ["Через ленту не перелазим, под вилы не лезем. Тяжёлое поднимаем ногами, не спиной.", "Przez taśmę nie przełazimy, pod widły nie wchodzimy. Ciężkie podnosimy nogami, nie plecami."],
     brief_7: ["Вопросов нет? Тогда разбираем участки, {name}!", "Pytań brak? To rozdzielamy stanowiska, {name}!"],
     brief_board: ["ПЛАН: {plan}", "PLAN: {plan}"],
     brief_i1: ["Длинные штаны", "Długie spodnie"],
     brief_i2: ["Буты охронные", "Buty ochronne"],
     brief_i3: ["Жилетка и перчатки", "Kamizelka i rękawice"],
-    brief_i4: ["Телефон в шкафчик", "Telefon do szafki"],
+    brief_i4: ["Через ленту не лезем", "Nie przełazimy przez taśmę"],
     brief_go: ["К работе!", "Do roboty!"],
+    brief_listen: ["Слушаем Norbid…", "Słuchamy Norbida…"],
     brief_skip: ["Пропустить планёрку", "Pomiń odprawę"],
     brief_8: ["Перерыв в 4:00. С 5:30 приезжают курьеры, к этому времени клетки должны быть полные.", "Przerwa o 4:00. Od 5:30 przyjeżdżają kurierzy, do tego czasu klatki mają być pełne."],
     // ---- перерыв на кухне ----
@@ -297,7 +298,7 @@
     task_fix: ["Исправь {n} ошибки на смене", "Napraw {n} pomyłki na zmianie"],
     rec_fixes: ["Ошибок исправлено", "Naprawione pomyłki"],
     rec_complaints: ["Рекламаций", "Reklamacje"],
-    brief_short: ["Штаны, буты, жилетки, телефоны в шкафчик — сами всё знаете.", "Spodnie, buty, kamizelki, telefony do szafek — wszystko wiecie."],
+    brief_short: ["Штаны, буты, жилетки, через ленту не лезем — сами всё знаете.", "Spodnie, buty, kamizelki, przez taśmę nie łazimy — wszystko wiecie."],
     // ---- поделиться сменой ----
     btn_share: ["Поделиться", "Udostępnij"],
     share_copied: ["Результат скопирован, вставь его в чат", "Wynik skopiowany, wklej go na czacie"],
@@ -450,6 +451,7 @@
     tr_crash: ["Авария на смене! «Смен без аварий» снова 0", "Wypadek na zmianie! „Zmian bez wypadków” znów 0"],
     tr_robot: ["РОБОТ", "ROBOT"],
     tr_inbound: ["ПРИЁМ", "PRZYJĘCIE"],
+    tr_outbound: ["ОТГРУЗКА", "WYSYŁKA"],
     task_done_toast: ["Задание выполнено: +{m}", "Zadanie wykonane: +{m}"],
     task_done_log: ["Задание смены выполнено · +{m}", "Zadanie zmiany wykonane · +{m}"],
     task_all: ["Все задания смены выполнены! Бонус {m}", "Wszystkie zadania zmiany wykonane! Bonus {m}"],
@@ -461,8 +463,8 @@
     intro_skip: ["Пропустить", "Pomiń"],
     intro_parcel_aria: ["Взять посылку", "Weź paczkę"],
     intro_h: ["Тебя приняли на работу в DPD!", "Przyjęliśmy cię do pracy w DPD!"],
-    intro_p1_html: ["Поздравляем! С этой ночи ты — сотрудник ночной смены сортировочного центра. Смена начинается в <b>22:00</b>. Начальник смены Norbid уже ждёт у сканера и, кажется, не в настроении.",
-      "Gratulacje! Od tej nocy dołączasz do nocnej zmiany centrum sortowania. Zmiana zaczyna się o <b>22:00</b>. Kierownik zmiany Norbid już czeka przy skanerze i chyba nie ma humoru."],
+    intro_p1_html: ["Поздравляем! С этой ночи ты — сотрудник ночной смены сортировочного центра. Смена начинается в <b>00:00</b>. Начальник смены Norbid уже ждёт у сканера и, кажется, не в настроении.",
+      "Gratulacje! Od tej nocy dołączasz do nocnej zmiany centrum sortowania. Zmiana zaczyna się o <b>00:00</b>. Kierownik zmiany Norbid już czeka przy skanerze i chyba nie ma humoru."],
     intro_p2: ["Впиши своё имя — так тебя будут звать на складе.", "Wpisz swoje imię — tak będą cię wołać w magazynie."],
     intro_name: ["Имя сотрудника", "Imię pracownika"],
     intro_sound: ["Звуки склада: сканер, начальство, события", "Dźwięki magazynu: skaner, szefowie, zdarzenia"],

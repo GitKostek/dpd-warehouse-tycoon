@@ -12,7 +12,7 @@
   const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
   const SAVE_KEY = "dpd-warehouse-tycoon-v1";
   const SAVE_VERSION = 4;
-  const BUILD = "1.20.1";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+  const BUILD = "1.21.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
   const CODE_PREFIX = "DPDWT2:";
   const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
   const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
@@ -86,41 +86,90 @@
   // Работники склада в профиль (лицом вправо; влево — зеркально через CSS), с тонким контуром.
   // Без касок: обычные причёски, у половины наушники; разная одежда, жилетки не у всех.
   const INK = "#1b1c1a";
-  const HAIR = {
-    short: c => `<path d="M15.3 13.4c-.4-4.6 2.4-7.6 6.8-7.6c3.4 0 5.8 1.8 6.4 4.4c-2.2-.9-4.6-.9-6.6-.2c-.4 1.3-1.2 2.2-2.4 2.6c-.5 1.3-.6 2.9-.4 4.4c-1.6-.6-3.2-1.8-3.8-3.6z" fill="${c}"/>`,
-    buzz: c => `<path d="M15.7 12.6c.2-4 2.8-6.4 6.4-6.4c3 0 5.2 1.5 5.9 3.6c-2.4-.6-5-.5-7.2.3c-.8 1-1 2.4-1 3.8c-1.6-.1-3.2-.4-4.1-1.3z" fill="${c}"/>`,
-    long: c => `<path d="M15.8 11.4c-1.6 3.2-1.8 7.8-.6 11.4l3.8-.3c-.9-2.8-.9-5.6.1-8.2z" fill="${c}"/><path d="M15.3 13.4c-.4-4.6 2.4-7.6 6.8-7.6c3.4 0 5.8 1.8 6.4 4.4c-2.2-.9-4.6-.9-6.6-.2c-.4 1.3-1.2 2.2-2.4 2.6c-.5 1.3-.6 2.9-.4 4.4c-1.6-.6-3.2-1.8-3.8-3.6z" fill="${c}"/>`,
-    beanie: c => `<path d="M15.2 12.8c-.6-4.6 2.4-7.4 7-7.4c3.6 0 6.2 2 6.6 5.6l.2 1.6c-4.6-1.2-9.2-1.2-13.8.2z" fill="${c}"/><path d="M14.8 13c4.8-1.6 9.8-1.6 14.4-.2l-.2 1.8c-4.6-1.2-9.4-1.2-14 .2z" fill="${c}" style="filter:brightness(1.25)"/>`,
-    hood: c => `<path d="M13.8 22.2c-1.8-4.4-1.6-10 1.2-13.6c2.4-3 6.2-4 9.6-3c3 .9 4.8 3.2 5.2 6.2c-3.6-1.6-8-1.4-10.6.6c-1.6 1.4-2 4-1.6 6.6l.4 3.6z" fill="${c}" style="filter:brightness(1.15)"/>`,
-    curly: c => `<path d="M14.6 14.4c-1.4-1.6-1-3.8.6-4.6c-.4-2.2 1.4-3.8 3.4-3.4c.8-1.8 3.4-2.2 4.8-.8c1.8-.8 4 .2 4.4 2c1.8.4 2.6 2.4 1.6 3.8c-1.6-.6-3.4-.4-4.6.4c-.8-1-2.4-1.2-3.4-.4c-.8 1.4-.6 3.2.2 4.4c-1.2.8-3 .4-3.6-.8c-1.2.6-2.8.4-3.4-.6z" fill="${c}"/>`,
-    bun: c => `<circle cx="16.2" cy="8.2" r="2.5" fill="${c}"/><path d="M15.3 13.4c-.4-4.6 2.4-7.6 6.8-7.6c3.4 0 5.8 1.8 6.4 4.4c-2.2-.9-4.6-.9-6.6-.2c-.4 1.3-1.2 2.2-2.4 2.6c-.5 1.3-.6 2.9-.4 4.4c-1.6-.6-3.2-1.8-3.8-3.6z" fill="${c}"/>`
+  // Люди в «детальном» стиле: реальные пропорции, тонкая обводка, перчатки, рабочие ботинки, карманы, наколенники,
+  // светоотражающие полосы. Рисуем в координатах 60×120; viewBox шире, чтобы на складе фигура заняла прежнее место (40×72).
+  const tint = (hex, k) => {
+    const n = parseInt(String(hex).slice(1), 16);
+    if (!Number.isFinite(n)) return hex;
+    const f = c => Math.max(0, Math.min(255, Math.round(c * (1 + k))));
+    return "#" + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(f).map(v => v.toString(16).padStart(2, "0")).join("");
   };
-  function workerSVG({ hair = "#3a2a20", style = "short", phones = "", top = "#3a414a", pants = "#262a2f", vest = "#e9c548", broad = false, skin = "#d6a37c", tool = "", lower = "", stripe = false } = {}) {
-    const torso = broad
-      ? "M13.4 24.6c.5-3.2 2.6-3.6 6.6-3.6c4.4 0 6.8.6 7.4 3.6l1 19.4c-5.2 1.6-10.4 1.6-15.6 0z"
-      : "M14.6 24.6c.4-3 2.2-3.4 5.4-3.4c3.8 0 5.6.4 6.2 3.4l.8 19.4c-4.4 1.4-8.6 1.4-12.8 0z";
-    const vestShape = broad ? "M14.2 25.6h13.8l.8 17.6c-4.8 1.3-9.6 1.3-14.4 0z" : "M15.2 25.6h11.2l.7 17.6c-4 1.2-8 1.2-12 0z";
-    const vx1 = broad ? 14 : 15, vx2 = broad ? 28.8 : 27.2;
-    const vestSvg = vest ? `<path d="${vestShape}" fill="${vest}"/><path d="M${vx1} 33.2H${vx2}M${vx1} 38.2H${vx2 + .2}" stroke="#e8ece8" stroke-width="1.6" fill="none"/>` : "";
-    const arm = cls => `<rect x="18.3" y="24" width="4.6" height="17.6" rx="2.3" fill="${top}"/><circle cx="20.6" cy="42.3" r="2.2" fill="${skin}"/>`;
-    const scanner = tool === "scanner" ? `<g class="w-tool"><rect x="18.4" y="41.2" width="4.4" height="8" rx="1" fill="#22272b"/><rect x="21.6" y="43" width="2.8" height="2.6" rx=".6" fill="#22272b"/><rect class="w-led" x="19.4" y="47" width="2.4" height="1.4" fill="#e52b3c" stroke="none"/></g>` : "";
-    const board = tool === "clipboard" ? '<g class="w-tool"><rect x="16.4" y="40" width="9" height="11" rx="1" fill="#b68a52"/><rect x="17.8" y="42" width="6.2" height="8" fill="#f2f2ee"/></g>' : "";
-    const laser = tool === "scanner" ? '<g stroke="none"><path class="w-laser" d="M40.5 38L67 56L61 61.5z" fill="#ff3b4d"/><path class="w-laser w-laser-core" d="M40.5 38L64 59" stroke="#ffe3e6" stroke-width=".9"/></g>' : "";
-    const cans = phones ? `<path d="M17.2 9.4c1.8-3.8 7-4.2 9.6-.9" fill="none" stroke="${INK}" stroke-width="1.5"/><ellipse cx="19.3" cy="14.2" rx="2.1" ry="2.7" fill="${phones}"/>` : "";
-    return `<svg viewBox="0 0 40 72" aria-hidden="true"><g stroke="${INK}" stroke-width=".9" stroke-linejoin="round">
-      <g class="w-arm w-arm-l" style="filter:brightness(.82)">${arm()}</g>
-      <g class="w-leg w-leg-l"><rect x="16.6" y="43" width="5.4" height="22" rx="2" fill="${pants}" style="filter:brightness(.82)"/><path d="M15.8 64.2h7.4c1.6 0 2.6 1 2.6 2.4v.8H15.8z" fill="#1d2023"/></g>
-      <g class="w-leg w-leg-r"><rect x="19.2" y="43" width="5.4" height="22" rx="2" fill="${pants}"/><rect x="19.4" y="43.6" width="1.5" height="20.4" fill="#000" opacity=".2" stroke="none"/>${stripe ? '<path d="M23.4 45v18" stroke="#e8ebe8" stroke-width=".9"/>' : ""}<path d="M18.4 64.2h7.4c1.6 0 2.6 1 2.6 2.4v.8H18.4z" fill="#26292d"/></g>
-      <path d="${torso}" fill="${top}"/>${lower ? `<path d="${broad ? "M13.9 33h14.4l.6 11c-5.2 1.6-10.4 1.6-15.6 0z" : "M14.9 33h11.8l.6 11c-4.4 1.4-8.6 1.4-12.8 0z"}" fill="${lower}"/>` : ""}${vestSvg}<path d="${broad ? "M13.4 24.6c.3-2 1.3-3 3-3.4l-.3 23.4c-1-.2-2-.4-3-.7z" : "M14.6 24.6c.3-1.9 1.1-2.8 2.4-3.2l-.3 23c-.9-.1-1.8-.3-2.7-.6z"}" fill="#000" opacity=".2" stroke="none"/>
-      <rect x="18.9" y="18.6" width="4.6" height="4" fill="${skin}"/>
-      <path d="M15.6 13.6c0-4.4 2.8-7.2 6.6-7.2c3.6 0 6.2 2.4 6.4 6l1.5 2.6c.3.5 0 .9-.6.9h-1v1.6c0 1.6-1.2 2.6-2.8 2.6h-1.6l-.2 1.4h-5.4c-1.8-1.4-2.9-4.2-2.9-7.9z" fill="${skin}"/>
-      <ellipse cx="19.4" cy="14.2" rx="1.1" ry="1.5" fill="${skin}" stroke-width=".7"/>
-      <path d="M25.3 12.3v1.5" stroke="${INK}" stroke-width="1.2" stroke-linecap="round"/>
-      <path d="M24.4 10.7l2.1.4" stroke="${INK}" stroke-width=".8" stroke-linecap="round"/>
-      <path d="M26.3 17.4h1.2" stroke="${INK}" stroke-width=".7" stroke-linecap="round"/>
+  const W_VB = "-3.33 0 66.67 120";
+  const W_INK = "#1d1a18", W_BOOT = "#24211f", W_SOLE = "#4a4440", W_GLOVE = "#3b3f43", W_REFL = "#dfe3e1", W_REFL_E = "#9aa1a3";
+  const HAIR = {
+    short: c => `<path d="M22.6 12.4q-.8-8.4 7.4-10q7-1.2 10.4 3.6q-3.2-.6-5.6.8q-1.4 2.2-1 5l-1.8-.4q-1.4-2.6-3.6-1.4q-1 1.6-.6 4.6l-2.4.6q-2.4-.6-2.8-2.8z" fill="${c}"/>
+      <path d="M26 5.5q3-2 7-1.6M24.4 8.4q2.6-2.4 6-2.6" stroke="${tint(c, 0.45)}" stroke-width=".5" fill="none"/>`,
+    buzz: c => `<path d="M22.8 12.2q-.4-8.6 7.6-9.6q6.6-.8 9.6 3.8q-3.6-.8-6.6.2q-1.4 1.6-1.4 4.2l-1.4-.2q-1.6-1.8-3.4-.8q-.8 1.4-.6 3.6l-2.4.4q-1.2-.6-1.4-1.6z" fill="${c}"/>
+      <path d="M25 6.4h.01M27.6 4.8h.01M30.4 4h.01M33.4 4.2h.01M28.6 7.4h.01M25.6 9.6h.01" stroke="${tint(c, 0.55)}" stroke-width=".8" stroke-linecap="round" fill="none"/>`,
+    beanie: c => `<path d="M22.2 11.6q-.6-9.4 9.2-9.8q9.2.2 9.6 8.6l-.1 1.6q-9.4-1.6-18.7-.4z" fill="${c}"/>
+      <path d="M21.8 11.8q9.6-1.6 19.4-.2l-.2 3.2q-9.6-1.4-19.2 0z" fill="${tint(c, -0.25)}"/>
+      <path d="M25 4.6v6.6M28.6 3v8M32.2 2.4v8.6M35.8 3v8.2M39 4.8v6.4" stroke="${tint(c, 0.35)}" stroke-width=".45" fill="none"/>`,
+    curly: c => `<path d="M22.2 13q-2.4-2-.4-4.4q-.4-3 2.6-3.6q1-3 4.4-2.4q2.4-2.4 5.6-.8q3.6-.6 4.8 2.4q2.6 1 1.8 3.8q-3-1.2-5.2 0q-1.6-1.4-3.4-.4q-1.2 1.8-.8 4.4l-1.8-.4q-1.6-2.2-3.4-1q-.8 1.6-.4 3.6l-2.6.6q-1.6-.6-1.2-1.8z" fill="${c}"/>
+      <path d="M25.4 6.2q1.4-.8 2.6.2M30.8 3.4q1.6-.4 2.4.8M35.6 4.4q1.4.2 1.8 1.4" stroke="${tint(c, 0.45)}" stroke-width=".5" fill="none"/>`,
+    long: c => `<path d="M22.6 12.4q-.8-8.4 7.4-10q7-1.2 10.4 3.6q-3.6-.8-6.4.6q-2 2.4-1.6 5.6l-2-.4q-1.6-2.2-3.4-1.2q-1 1.4-.8 3.8l-2 .6q-1.4-1.2-1.6-2.6z" fill="${c}"/>`,
+    bun: c => `<circle cx="23.4" cy="5" r="3.6" fill="${c}"/><path d="M22.6 12.4q-.8-8.4 7.4-10q7-1.2 10.4 3.6q-3.2-.6-5.6.8q-1.4 2.2-1 5l-1.8-.4q-1.4-2.6-3.6-1.4q-1 1.6-.6 4.6l-2.4.6q-2.4-.6-2.8-2.8z" fill="${c}"/>`,
+    hood: c => `<path d="M21.4 27.6q-3.4-8.4-1.2-16q2.6-9.2 11.8-9.8q8.4 0 10.6 6.8q-4.6-2.6-9.6-1.2q-3.6 1.6-4 7.6l.6 13.2z" fill="${tint(c, 0.15)}"/>
+      <path d="M33 7.4q-3.6 1.6-4 7.6l.6 13" stroke="${tint(c, -0.3)}" stroke-width=".8" fill="none"/>`
+  };
+  const HAIR_BACK = { long: c => `<path d="M23 9.4q-3.6 7.4-1.8 18l4.6 1.4q-.4-8.6 1.6-14z" fill="${c}"/>` };
+  function workerSVG({ hair = "#3a2a20", style = "short", phones = "", top = "#3a414a", pants = "#262a2f", vest = "#e9c548", broad = false, skin = "#d6a37c", tool = "", lower = "", stripe = false, beard = false, glove = W_GLOVE, pose = "" } = {}) {
+    const O = W_INK, sk2 = tint(skin, -0.16), t2 = tint(top, -0.28), p2 = tint(pants, -0.3), lo = lower || top, lo2 = tint(lo, -0.28);
+    const v2 = vest ? tint(vest, -0.16) : "";
+    // плечи и бёдра — точки, вокруг которых двигаются руки и ноги (см. styles.css)
+    const sleeve = (fill, cuff) => `<path d="M-2.8-1.4q2.8-1.8 5.6 0l-.4 13.6l-.6 11.8h-4.4l-.4-11.8z" fill="${fill}"/><path d="M-2.4 23.2h4.8l-.1 1.8h-4.6z" fill="${cuff}"/>`;
+    const hand = fill => `<path d="M-2.6 24.8q2.6-1.2 5.2 0l.4 4q-.2 2.6-2.9 2.6q-2.8 0-3.1-2.6z" fill="${fill}"/><path d="M2.2 26q1.6.4 1.4 2.4l-.6 1q-1-.2-1.2-1.4z" fill="${fill}"/>`;
+    const scanner = tool === "scanner" ? `<g class="w-tool"><path d="M-1.4 25.6h3.4v9.6q0 1.2-1.2 1.2h-1q-1.2 0-1.2-1.2z" fill="#22272b"/><path d="M1.6 27.4h2.4v3.4h-2.4z" fill="#22272b"/><rect class="w-led" x="-.8" y="33.4" width="2.2" height="1.6" fill="#e52b3c" stroke="none"/></g>` : "";
+    const board = tool === "clipboard" ? `<g class="w-tool"><rect x="-2" y="25" width="11" height="14" rx="1" fill="#b68a52"/><rect x="-.6" y="27.4" width="8.2" height="10.4" fill="#f2f2ee" stroke-width=".4"/><path d="M.6 30h5.6M.6 32.4h5.6M.6 34.8h3.6" stroke="#9aa2a4" stroke-width=".6"/><rect x="1.6" y="24" width="3.8" height="2" rx=".6" fill="#8d9497"/></g>` : "";
+    const can = `<g class="w-can"><rect x="-2" y="20.8" width="4.6" height="8.4" rx="1" fill="#3a7bd5"/><path d="M-2 22.6h4.6" stroke="#cfe0f7" stroke-width=".6"/></g>`;
+    const vestSvg = vest ? `
+      <path d="M20.2 30.4q4-3.4 9-3.4q6.2 0 9 3.4l1 18.2l-.4 11.6h-19.2l-.4-11.6z" fill="${vest}"/>
+      <path d="M20.2 30.4q2.2-1.8 4.6-2.6l-.6 32.4h-4.4l-.4-11.6z" fill="${v2}" stroke="none"/>
+      <path d="M20.3 46.6h19.2l.1 3.4h-19.4zM20.2 53.2h19.4l-.1 3.4h-19.3z" fill="${W_REFL}" stroke="${W_REFL_E}" stroke-width=".4"/>
+      <rect x="31.4" y="28.8" width="3" height="17.6" fill="${W_REFL}" stroke="${W_REFL_E}" stroke-width=".4"/>
+      <path d="M29.2 27.2v33" stroke-width=".45" stroke="${v2}"/>` : `
+      <path d="M23.6 49.4h12.2l.8 8h-13.8z" fill="${tint(lo, -0.12)}"/><path d="M23.6 49.4q6-1.4 12.2 0" stroke-width=".5" fill="none"/>
+      <path d="M30.6 27.4l-.6 7.4M32.6 27.6l.4 6.8" stroke="${tint(top, 0.5)}" stroke-width=".6" fill="none"/>`;
+    const torsoW = broad ? `transform="matrix(1.12 0 0 1 -3.5 0)"` : "";
+    const beardSvg = beard
+      ? `<path d="M30.6 17.4q1.4 5.4 6.4 6q4 .2 5.4-2.8q-1.6.8-3.6.4q-2.6-.6-3.4-2.6z" fill="${hair}" opacity=".9"/>`
+      : `<path d="M31 18.4q2 4.4 6.6 4.8q2.8 0 4.2-1.6q-4.8.6-10.8-3.2z" fill="${sk2}" opacity=".55" stroke="none"/>`;
+    const cans = phones ? `<path d="M27.6 4.4q6.4-4.4 12.6 1.4" stroke="${O}" stroke-width="1.6" fill="none"/><ellipse cx="29.2" cy="13.4" rx="2.8" ry="3.6" fill="${phones}"/>` : "";
+    const laser = tool === "scanner" ? `<g stroke="none"><path class="w-laser" d="M62 50L106 79L97 90z" fill="#ff3b4d"/><path class="w-laser w-laser-core" d="M62 50L102 84" stroke="#ffe3e6" stroke-width="1.4"/></g>` : "";
+    return `<svg viewBox="${W_VB}" aria-hidden="true"><g stroke="${O}" stroke-width=".7" stroke-linejoin="round">
+      <g class="w-arm w-arm-l"${pose === "drive" ? ' style="transform: rotate(-30deg)"' : ""}><g transform="translate(22.6 30.8)">${sleeve(t2, tint(top, -0.4))}${hand(tint(glove, -0.2))}</g></g>
+      <g class="w-leg w-leg-l">
+        <path d="M20 63h9l-.8 24.4l-.6 22.8h-8.2l-.2-22.8z" fill="${p2}"/>
+        <path d="M17.4 109.4h10.6q3.2 0 4.2 3.2l.8 4.4h-15.8z" fill="${tint(W_BOOT, -0.2)}"/><rect x="17.2" y="116.2" width="16.2" height="2" fill="${W_SOLE}"/>
+      </g>
+      <g class="w-leg w-leg-r">
+        <path d="M25.8 63h10l-.4 24l-.6 22.6h-8.4l-.4-22.6z" fill="${pants}"/>
+        <path d="M27 69.6h6.6l-.2 9h-6.2z" fill="${tint(pants, -0.12)}"/><path d="M27 72h6.6" stroke-width=".45"/>
+        <rect x="26" y="83.6" width="9.6" height="7.2" rx="2" fill="${tint(pants, -0.42)}"/>
+        ${stripe ? `<path d="M35.2 64.4l-.5 44" stroke="#e8ebe8" stroke-width="1.1" fill="none"/>` : ""}
+        <path d="M24.8 109.2h11.2q4.4 0 5.8 3.6l.6 4.2h-17.6z" fill="${W_BOOT}"/><path d="M36.2 109.4q4 .4 5.2 3.4" stroke="${W_SOLE}" stroke-width="1.1" fill="none"/>
+        <rect x="24.6" y="116.2" width="18.2" height="2.2" fill="${W_SOLE}"/>
+      </g>
+      <g ${torsoW}>
+        <path d="M18.6 31q1.8-6 9.6-6.6q8.4.4 10.4 6.6l1.4 18l-.6 15.4h-21.4l-.6-15.4z" fill="${top}"/>
+        ${lower ? `<path d="M19.2 46.4h20.6l.4 3.4l-.6 14.6h-21.4l-.6-14.6z" fill="${lo}"/>` : ""}
+        ${style === "hood" ? "" : `<path d="M19.4 27.4q-3.4-.4-3 4.6q1 3.4 4.4 2.6z" fill="${t2}"/>`}
+        <path d="M18.8 60.6h21.2l-.2 4.4h-20.8z" fill="${lo2}"/>
+        ${vestSvg}
+      </g>
+      ${(HAIR_BACK[style] || (() => ""))(hair)}
+      <path d="M26.4 19.6h6.4l.4 8h-6.8z" fill="${sk2}"/>
+      <path d="M23 12.6q0-9.6 9-10q8.4 0 9.8 7.6l1.8 4.2q.4 1.2-.8 1.4l-1.2.2l.4 3q0 2.8-2.6 3.2l-2.8.3q-1.2 2.6-4.8 2.6q-5.4-.2-7.6-4.8q-1.6-3.4-1.4-7.7z" fill="${skin}"/>
+      ${beardSvg}
+      <ellipse cx="29" cy="13.6" rx="1.8" ry="2.6" fill="${sk2}"/><path d="M28.4 12.4q1.2.8.6 2.6" fill="none" stroke-width=".5"/>
+      <path d="M36.6 11q1.4-1 2.6 0q-1.3.8-2.6 0z" fill="#2a201c" stroke-width=".4"/>
+      <path d="M35.8 8.6q2-1 3.9-.2" stroke="${tint(hair, -0.1)}" stroke-width="1" fill="none" stroke-linecap="round"/>
+      <path d="M39.6 18.6q1.2.4 2.2-.2" stroke-width=".6" fill="none" stroke-linecap="round"/>
       ${(HAIR[style] || HAIR.short)(hair)}${cans}
-      <g class="w-box"><rect x="23" y="25" width="14.5" height="12.5" rx=".8" fill="#b5793f"/><path d="M30.2 25v12.5" stroke="#d6a467" stroke-width="2.4"/><rect x="24" y="26" width="5" height="3.2" fill="var(--tag, #eef0ea)" stroke="none" style="fill: var(--tag, #eef0ea)"/><rect x="32" y="31.5" width="4" height="4" rx=".8" fill="#d8293a" stroke="none"/></g>
-      <g class="w-arm w-arm-r">${arm()}${scanner}${board}<g class="w-can"><rect x="19.2" y="39.6" width="3" height="5.4" rx=".8" fill="#3a7bd5"/></g></g>
+      <g class="w-box"><rect x="34" y="31" width="22" height="19" rx="1" fill="#b5793f"/><path d="M45 31v19" stroke="#d6a467" stroke-width="3.6"/><path d="M34 31h22" stroke="#8d5a2b" stroke-width=".5"/>
+        <rect x="35.6" y="33" width="7.6" height="5" fill="var(--tag, #eef0ea)" stroke="none" style="fill: var(--tag, #eef0ea)"/>
+        <rect x="35.6" y="40.6" width="7" height="5.4" fill="#f2f2ee" stroke-width=".4"/><path d="M36.6 42.2h5M36.6 44.2h3.4" stroke="#7d8285" stroke-width=".5"/>
+        <rect x="48.6" y="42" width="5.4" height="5.4" rx="1" fill="#d8293a" stroke="none"/></g>
+      <g class="w-arm w-arm-r"${pose === "drive" ? ' style="transform: rotate(-58deg)"' : ""}><g transform="translate(31.4 30.6)">${sleeve(top, tint(top, -0.3))}${hand(glove)}${scanner}${board}${can}</g></g>
       ${laser}
     </g></svg>`;
   }
@@ -184,43 +233,74 @@
     const tx = L.slim ? 14 : 12, tw = L.slim ? 20 : 24;  // Norbid худощавый
     const al = L.slim ? 8 : 6, ar = L.slim ? 34 : 35, aw = L.slim ? 6 : 7;
     const hl = al + aw / 2, hr = ar + aw / 2;
+    const top2 = tint(L.top, -0.24), sk2 = tint(L.skin, -0.14), PANT = "#2b3236", PANT2 = "#20262a";
+    // штанины со стрелкой, ботинки с подошвой
+    const leg = (x, fill) => `<path d="M${x} 56h8l-.5 ${L.legs - 1}h-7z" fill="${fill}"/><path d="M${x + 4} 58v${L.legs - 5}" stroke="${tint(fill, 0.4)}" stroke-width=".5"/>
+      <path d="M${x - 2} ${55 + L.legs}q0-2.6 3.6-2.6h5.2q3.4 0 3.4 2.6v2.6h-12.2z" fill="#151a1c"/><path d="M${x - 2} ${57.4 + L.legs}h12.2" stroke="#4a4440" stroke-width="1"/>`;
+    // рукав сужается к запястью, манжета, кисть с большим пальцем
+    const arm = (x, cx, fill) => `<path d="M${x} 31q${aw / 2}-2.6 ${aw} 0l-.5 22h-${aw - 1}z" fill="${fill}"/><path d="M${x + .5} 51.4h${aw - 1}l-.1 1.8h-${aw - .8}z" fill="${tint(fill, -0.3)}"/>
+      <path d="M${cx - 2.8} 53q2.8-1.2 5.6 0l.4 3.6q-.4 2.6-3.2 2.6t-3.2-2.6z" fill="${L.skin}"/><path d="M${cx + 2.4} 54q1.4.6 1 2.4" fill="none" stroke-width=".5"/>`;
+    const torso = `<path d="M${tx} 33q0-6 6-6h${tw - 12}q6 0 6 6l-.6 25h-${tw - 1.2}z" fill="${L.top}"/>
+      <path d="M${tx} 33q0-6 6-6h1.6l-1.2 31h-5.8z" fill="${top2}" stroke="none"/>`;
     const torsoExtra = {
-      norbid: '<path d="M20 28l4 7 4-7" fill="none" stroke="#c62535" stroke-width="1.2"/><rect x="21.4" y="35" width="5.2" height="6.4" rx=".8" fill="#eef0ea"/><rect x="22.2" y="36" width="3.6" height="1.4" fill="#c62535"/>',
-      kacper: '<path d="M13 30h8v27h-8zM27 30h8v27h-8z" fill="#ee8a2c"/><rect x="13" y="45" width="8" height="2.4" fill="#e8ecea"/><rect x="27" y="45" width="8" height="2.4" fill="#e8ecea"/>',
-      marcin: '<path d="M16 28h16l-3 4h-10z" fill="#c62535"/><rect x="27" y="36" width="6" height="4" rx="1" fill="#eef0ea"/><rect x="15" y="44" width="18" height="2" fill="#c62535"/>'
+      // Norbid: тёмная куртка нараспашку, светлая рубашка, красный шнурок с пропуском
+      norbid: `<path d="M19.6 27l4.4 10.4 4.4-10.4z" fill="#e9ecef"/><path d="M19.6 27l3 13.4M28.4 27l-3 13.4" stroke="${tint(L.top, 0.35)}" stroke-width=".7" fill="none"/>
+        <path d="M24 37.6v20" stroke="${top2}" stroke-width=".8"/><path d="M15.6 47h5.4M27 47h5.4" stroke="${top2}" stroke-width=".7"/>
+        <path d="M20 28l4 7 4-7" fill="none" stroke="#c62535" stroke-width="1.2"/><rect x="21.4" y="35" width="5.2" height="6.4" rx=".8" fill="#eef0ea"/><rect x="22.2" y="36" width="3.6" height="1.4" fill="#c62535"/><path d="M22.2 38.8h3.6M22.2 40h2.4" stroke="#9aa1a3" stroke-width=".4"/>`,
+      // Kacper: светоотражающий жилет поверх кофты
+      kacper: `<path d="M12.6 31q0-4 4-4.4h4.6v31h-8.2zM35.4 31q0-4-4-4.4h-4.6v31h8.2z" fill="#ee8a2c"/><path d="M12.8 31q0-3.6 3-4.2v31h-3.2z" fill="#c9701f" stroke="none"/>
+        <path d="M12.6 44h8.6v2.8h-8.6zM26.8 44h8.6v2.8h-8.6zM12.6 50h8.6v2.8h-8.6zM26.8 50h8.6v2.8h-8.6z" fill="#e8ecea" stroke="#9aa1a3" stroke-width=".4"/>
+        <path d="M24 28v29" stroke="${top2}" stroke-width=".7"/>`,
+      // Marcin: рабочая рубашка с красным воротником, карман с ручкой, ремень с пряжкой
+      marcin: `<path d="M16 28h16l-3 4h-10z" fill="#c62535"/><path d="M24 32v24" stroke="${top2}" stroke-width=".7"/><circle cx="24" cy="38" r=".7" fill="${top2}"/><circle cx="24" cy="44" r=".7" fill="${top2}"/>
+        <rect x="27" y="36" width="6" height="5" rx=".8" fill="${tint(L.top, 0.1)}"/><path d="M28.6 33.6v4" stroke="#4f8fd6" stroke-width="1"/>
+        <rect x="14.6" y="52" width="18.8" height="3" fill="#1f2326"/><rect x="22" y="51.6" width="4" height="3.8" rx=".6" fill="#b8b9b2"/>`
     }[id] || "";
     const hold = {
-      clipboard: '<g class="b-hold"><rect x="34" y="47" width="10" height="13" rx="1" fill="#b68a52"/><rect x="35.5" y="49.5" width="7" height="9" fill="#f2f2ee"/><path d="M36.5 52h5M36.5 54.5h5M36.5 57h3" stroke="#9aa2a4" stroke-width=".8"/></g>',
-      mug: '<g class="b-hold"><rect x="34.5" y="51" width="7.5" height="8.5" rx="1.2" fill="#f1f1ec"/><path d="M42 53.2h1.6a2 2 0 0 1 0 4H42" fill="none" stroke="#f1f1ec" stroke-width="1.3"/><rect x="34.5" y="53.5" width="7.5" height="2" fill="#9b1f2b"/></g>'
+      clipboard: '<g class="b-hold"><rect x="34" y="47" width="10" height="13" rx="1" fill="#b68a52"/><rect x="35.5" y="49.5" width="7" height="9" fill="#f2f2ee"/><path d="M36.5 52h5M36.5 54.5h5M36.5 57h3" stroke="#9aa2a4" stroke-width=".8"/><rect x="37" y="46" width="4" height="2.4" rx=".6" fill="#8d9497"/></g>',
+      mug: '<g class="b-hold"><rect x="34.5" y="51" width="7.5" height="8.5" rx="1.2" fill="#f1f1ec"/><path d="M42 53.2h1.6a2 2 0 0 1 0 4H42" fill="none" stroke="#f1f1ec" stroke-width="1.3"/><rect x="34.5" y="53.5" width="7.5" height="2" fill="#c62535"/><path d="M36.4 48.4q.8-1.4 0-2.6M39.2 48.4q.8-1.4 0-2.6" stroke="#c9ccc6" stroke-width=".6" fill="none"/></g>'
     }[L.hold] || "";
     const extraMug = L.hold === "mug" ? "" : '<g class="b-mug-extra"><rect x="34.5" y="51" width="7.5" height="8.5" rx="1.2" fill="#f1f1ec"/><path d="M42 53.2h1.6a2 2 0 0 1 0 4H42" fill="none" stroke="#f1f1ec" stroke-width="1.3"/></g>';
     const vb = portrait ? "8 3 32 34" : `0 0 48 ${96 + tall}`;
-    return `<svg class="boss-svg" data-mood="angry" viewBox="${vb}" aria-hidden="true"><g class="b-body" stroke="#1b1c1a" stroke-width=".75" stroke-linejoin="round">
-      <g class="b-leg b-leg-l"><rect x="15" y="56" width="8" height="${L.legs}" rx="2.5" fill="#2b3236"/><rect x="13" y="${54 + L.legs}" width="11" height="5" rx="2" fill="#151a1c"/></g>
-      <g class="b-leg b-leg-r"><rect x="25" y="56" width="8" height="${L.legs}" rx="2.5" fill="#2b3236"/><rect x="24" y="${54 + L.legs}" width="11" height="5" rx="2" fill="#151a1c"/></g>
-      <g class="b-arm b-arm-l"><rect x="${al}" y="29" width="${aw}" height="25" rx="${aw / 2}" fill="${L.top}"/><circle cx="${hl}" cy="55" r="3.1" fill="${L.skin}"/></g>
-      <rect x="${tx}" y="27" width="${tw}" height="31" rx="6" fill="${L.top}"/>${torsoExtra}
-      <g class="b-arm b-arm-r"><rect x="${ar}" y="29" width="${aw}" height="25" rx="${aw / 2}" fill="${L.top}"/><circle cx="${hr}" cy="55" r="3.1" fill="${L.skin}"/>${hold}${extraMug}</g>
-      <rect x="21.2" y="23" width="5.6" height="6" fill="${L.skin}"/>
+    return `<svg class="boss-svg" data-mood="angry" viewBox="${vb}" aria-hidden="true"><g class="b-body" stroke="#1d1a18" stroke-width=".6" stroke-linejoin="round">
+      <g class="b-leg b-leg-l">${leg(15, PANT2)}</g>
+      <g class="b-leg b-leg-r">${leg(25, PANT)}</g>
+      <g class="b-arm b-arm-l">${arm(al, hl, top2)}</g>
+      ${torso}${torsoExtra}
+      <g class="b-arm b-arm-r">${arm(ar, hr, L.top)}${hold}${extraMug}</g>
+      <path d="M21.2 23h5.6v6h-5.6z" fill="${sk2}"/>
       ${bossHead(L)}
     </g></svg>`;
   }
 
-  // Электротележка (оранжево-чёрная), водитель стоит на площадке сзади, на вилах паллета с грузом.
-  const forkliftSVG = (me = false) => `<svg viewBox="0 0 84 54" aria-hidden="true"><g stroke="#1b1c1a" stroke-width=".9" stroke-linejoin="round">
-    <g class="fk-load"><rect x="44" y="40" width="37" height="4" fill="#9b6a3a"/><path d="M45 40h35M45 42h35" stroke="#6b4824" stroke-width=".6"/>
-      <rect x="46" y="22" width="16" height="18" fill="#b5793f"/><path d="M46 27h16M54 22v18" stroke="#3f6fc4" stroke-width="1.6"/>
-      <rect x="63" y="18" width="16" height="22" rx="2" fill="#e8eaea"/><path d="M63 24h16M63 33h16" stroke="#c9cdcf" stroke-width=".8"/></g>
-    <rect x="38" y="45" width="44" height="3.4" rx="1" fill="#b9bec0"/><circle cx="78" cy="50" r="2.4" fill="#5b6467"/>
-    <path d="M16 46V30q0-3 3-3h18q3 0 3 3v16z" fill="#232628"/><path d="M16 31q0-4 4-4h16q4 0 4 4v2H16z" fill="#e8692b"/>
-    <rect x="22" y="36" width="9" height="5" fill="#f2f2ee" stroke-width=".6"/>
-    <path d="M28 27l-3-15" stroke="#2b3034" stroke-width="2.4" fill="none"/><rect x="19" y="9" width="12" height="3.4" rx="1.6" fill="#2b3034"/>
-    <rect x="5" y="44" width="12" height="3" fill="#3a4044"/>
-    <g><rect x="8.4" y="29" width="4.2" height="15.4" rx="1.6" fill="#1e2023"/><path d="M7.2 19.6q0-4 3.6-4q3.6 0 3.8 4l.4 10.4h-8.2z" fill="#2b2e32"/><path d="M7.6 21.4h7.4l.2 7.4H7.4z" fill="${me ? "#e9c548" : "#f26a1f"}"/><path d="M7.5 24.4h7.6" stroke="#e8ece8" stroke-width="1.1"/>
-      <circle cx="11" cy="12" r="3.8" fill="#d6a37c"/><path d="M7.2 11.4q.4-4.4 3.8-4.4q3.6 0 3.8 4.2q-3.8-1.4-7.6.2z" fill="${me ? "#3a2a20" : "#1d1f22"}"/>${me ? '<path d="M7.3 11.6q.2-4.6 3.7-4.6t3.7 4.6" fill="none" stroke="#e52b3c" stroke-width="1.1"/><rect x="6.4" y="10.6" width="1.7" height="2.6" rx=".6" fill="#e52b3c" stroke-width=".5"/>' : ""}<path d="M13 19l8-6" stroke="#2b2e32" stroke-width="2.2" stroke-linecap="round"/></g>
-    <g class="fk-wheel"><circle cx="28" cy="48" r="5.4" fill="#1d2326"/><circle cx="28" cy="48" r="2" fill="#6b777b"/><rect x="27.3" y="43" width="1.4" height="2.4" fill="#6b777b"/></g>
-    <circle cx="11" cy="49.4" r="2.6" fill="#1d2326"/>
+  // Электротележка: батарейный отсек, наклонная рукоять с аварийной кнопкой, площадка с поручнем, маячок,
+  // ролики под вилами. Водитель стоит на площадке — та же модель, что у людей на складе.
+  const forkliftSVG = (me = false) => {
+    const look = me ? { ...PLAYER_LOOK, tool: "" } : { hair: "#1d1f22", style: "beanie", top: "#2b2e32", pants: "#1e2023", vest: "#f26a1f", beard: true };
+    const driver = workerSVG({ ...look, pose: "drive" }).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
+    return `<svg viewBox="0 0 200 104" aria-hidden="true"><g stroke="#1d1a18" stroke-width=".9" stroke-linejoin="round">
+    <path d="M4 89h26v6h-26z" fill="#3d4246"/><path d="M7 91.4h20M7 93.2h20" stroke="#5d6468" stroke-width=".6"/>
+    <path d="M9 89V62h17" stroke="#8d9497" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+    <g transform="translate(-1 16.5) scale(.62)">${driver}</g>
+    <g class="fk-load"><path d="M88 80h88v6h-88z" fill="#a87645"/><path d="M90 82.4h84" stroke="#7b5330" stroke-width=".7"/><path d="M96 80v6M131 80v6M166 80v6" stroke="#7b5330" stroke-width=".9"/>
+      <rect x="92" y="54" width="36" height="26" fill="#c4935c"/><path d="M110 54v26" stroke="#e3bf8c" stroke-width="4"/><rect x="95" y="66" width="11" height="7" fill="#f2f2ee" stroke-width=".5"/>
+      <rect x="131" y="50" width="40" height="30" rx="3" fill="#e3e5e6"/><path d="M131 60h40M131 70h40" stroke="#c4c9cc" stroke-width="1.4"/><rect x="134" y="53" width="9" height="5" fill="#e52b3c" stroke-width=".5"/></g>
+    <path d="M78 88h108q4.4 0 5.4 3.2l-.8 2.8h-112.6z" fill="#8d9497"/><path d="M80 89.4h104" stroke="#b4bbbe" stroke-width=".7"/>
+    <circle cx="180" cy="96" r="3" fill="#24272a"/><circle cx="150" cy="96" r="3" fill="#24272a"/>
+    <rect x="72" y="56" width="10" height="40" rx="1.2" fill="#3d4246"/><path d="M74.4 60v32M79.6 60v32" stroke="#5d6468" stroke-width=".6"/>
+    <path d="M28 96V66q0-10 10.6-11h27.6q8 .4 8.8 8l1 33z" fill="#e8701e"/>
+    <path d="M28.4 86h47.2l.4 10H28z" fill="#c45a14"/>
+    <path d="M33.6 57q1-4.6 6.4-5h26q5.2.4 6.2 5v4.2H33.6z" fill="#26292c"/>
+    <path d="M58 65v18M61.6 65v18M65.2 65v18" stroke="#c45a14" stroke-width="1"/>
+    <rect x="35.6" y="68" width="16" height="7" rx="1" fill="#eef0ec"/><path d="M38 70.4h11M38 72.8h7" stroke="#9aa1a3" stroke-width=".7"/>
+    <g class="fk-wheel"><circle cx="50" cy="94" r="7" fill="#1f2224"/><circle cx="50" cy="94" r="2.8" fill="#8d9497"/><path d="M50 88.4v2.4M50 97.2v2.4M44.4 94h2.4M53.2 94h2.4" stroke="#5d6468" stroke-width="1"/></g>
+    <circle cx="33" cy="96.4" r="3.8" fill="#1f2224"/><circle cx="33" cy="96.4" r="1.3" fill="#8d9497"/>
+    <path d="M60 54L38 44" stroke="#26292c" stroke-width="4.4" stroke-linecap="round"/>
+    <path d="M30 38h11q3 0 3 3v5q0 3-3 3h-11q-3 0-3-3v-5q0-3 3-3z" fill="#26292c"/>
+    <circle cx="35.6" cy="43.4" r="2" fill="#d8262f"/><circle cx="40.4" cy="41.6" r=".9" fill="#4f8fd6" stroke="none"/><circle cx="40.4" cy="45.4" r=".9" fill="#4f8fd6" stroke="none"/>
+    <path d="M70 52v-7" stroke="#26292c" stroke-width="1.4"/><path class="fk-beacon" d="M66.8 45q3.2-5 6.4 0z" fill="#f39a1e"/>
   </g></svg>`;
+  };
 
   const robotSVG = () => `<svg viewBox="0 0 64 92" aria-hidden="true"><g stroke="#1b1c1a" stroke-width=".9" stroke-linejoin="round">
     <rect x="20" y="80" width="24" height="12" rx="2" fill="#4b575b"/><rect x="26" y="74" width="12" height="8" fill="#3a4248"/>
@@ -756,13 +836,13 @@
   }
 
   /* ---- Crew: player, foreman, hired workers that actually work ---- */
-  const crew = { player: null, foreman: null, bots: [] };
+  const crew = { player: null, foreman: null, bots: [], extras: [], crowd: [] };
   // Внешность нанятых: причёска, цвет волос, наушники (у половины).
   const CREW_LOOKS = [
-    { hair: "#1d1f22", style: "beanie", top: "#2b2e32", pants: "#1e2023", vest: "#f26a1f", stripe: true, w: 38 },
+    { hair: "#1d1f22", style: "beanie", top: "#2b2e32", pants: "#1e2023", vest: "#f26a1f", stripe: true, beard: true, w: 38 },
     { hair: "#8a4a2a", style: "curly", top: "#33373b", pants: "#1d1f22", vest: "#f26a1f", stripe: true, w: 37 },
     { hair: "#e6d5a0", style: "short", top: "#17191b", pants: "#2c2e31", vest: "#f26a1f", w: 36 },
-    { hair: "#2c2f33", style: "hood", top: "#2c2f33", pants: "#232528", vest: "#f26a1f", broad: true, w: 41 },
+    { hair: "#2c2f33", style: "hood", top: "#2c2f33", pants: "#232528", vest: "#f26a1f", broad: true, beard: true, w: 41 },
     { hair: "#2b211b", style: "buzz", phones: "#e52b3c", top: "#7a7f84", pants: "#30343a", vest: null, w: 38 },
     { hair: "#4a3426", style: "bun", top: "#3a3f45", pants: "#1f2124", vest: "#c9ec3c", stripe: true, w: 35 }
   ];
@@ -778,9 +858,11 @@
     return m;
   }
   function initCrew() {
-    crew.bots.forEach(b => { b.dead = true; clearTimeout(b.timer); });
+    [...crew.bots, ...crew.extras, ...crew.crowd].forEach(b => { b.dead = true; clearTimeout(b.timer); });
     $("crew").innerHTML = "";
     crew.bots = [];
+    crew.extras = [];
+    crew.crowd = [];
     crew.foreman = null;
     crew.player = makeMember("player face-left", workerSVG(PLAYER_LOOK));
     const tag = document.createElement("b");
@@ -797,6 +879,74 @@
     const hasForeman = lvlOf("brigadier") > 0;
     if (hasForeman && !crew.foreman) crew.foreman = makeMember("foreman", workerSVG(FOREMAN_LOOK));
     if (!hasForeman && crew.foreman) { crew.foreman.remove(); crew.foreman = null; }
+    syncExtras();
+  }
+
+  /* ---- Colleagues from other brigades: the hall is never empty, even before you hire anyone ---- */
+  const EXTRA_COUNT = 3;
+  const CROWD_TARGET = 11;         // столько людей слушает планёрку
+  const X_HAIR = [["#1d1f22", "short"], ["#3a2a20", "buzz"], ["#6b4a2a", "curly"], ["#c9b27a", "short"], ["#2b211b", "bun"], ["#1d1f22", "beanie"], ["#4a3426", "long"], ["#2c2f33", "hood"], ["#8a8f91", "short"]];
+  const X_TOPS = ["#2b2e32", "#3a3f45", "#4a5058", "#1f3a5c", "#5a2a2e", "#2f4a3a", "#17191b", "#6a6e73", "#43383a"];
+  const X_PANTS = ["#1e2023", "#2c2e31", "#30343a", "#243042"];
+  const X_VESTS = ["#f26a1f", "#f26a1f", "#f26a1f", "#f26a1f", "#c9ec3c", null];   // жёлтая жилетка с красными наушниками — только у тебя
+  function randomLook() {
+    const [hair, style] = pick(X_HAIR);
+    return { hair, style, top: pick(X_TOPS), pants: pick(X_PANTS), vest: pick(X_VESTS), stripe: Math.random() < 0.35, broad: Math.random() < 0.2,
+      phones: Math.random() < 0.15 ? pick(["#1d1f22", "#e8eaea", "#3f6fc4"]) : undefined, beard: style !== "bun" && style !== "long" && Math.random() < 0.3, skin: pick(SKINS), w: Math.round(rand(35, 40)) };
+  }
+  function makeColleague(cls, x, d) {
+    const look = randomLook();
+    const el = makeMember(`bot extra ${cls}`, workerSVG(look));
+    el.style.width = `${look.w}px`;
+    el.style.marginLeft = `${-look.w / 2}px`;
+    const m = { el, x, dead: false, timer: 0, look, extra: true };
+    el.style.left = `${x}%`;
+    setDepth(m, d);
+    return m;
+  }
+  // Ходят по своим делам между лентой и клетками, иногда что-то поднимают.
+  function extraThink(e) {
+    if (e.dead) return;
+    const again = () => extraThink(e);
+    if (document.hidden || boss.active || briefing || brk || outro) return botWait(e, 900, again);
+    const x = rand(8, 88), d = rand(0.05, 0.95);
+    botGo(e, x, () => {
+      if (Math.random() < 0.3) restartClass(e.el, "bend");
+      botWait(e, rand(1800, 5200), again);
+    }, d);
+  }
+  function syncExtras() {
+    while (crew.extras.length < EXTRA_COUNT) {
+      const e = makeColleague("", rand(10, 85), rand(0.1, 0.9));
+      crew.extras.push(e);
+      if (!reduceMotion) e.timer = setTimeout(() => extraThink(e), rand(200, 2000));
+    }
+  }
+  // Остановить человека на складе (наехали или посигналили), потом он продолжит своё.
+  function hallPause(m, ms, dodge) {
+    if (!m || m.dead || !m.el.isConnected) return;
+    clearTimeout(m.timer);
+    const sr = scene.getBoundingClientRect(), r = m.el.getBoundingClientRect();
+    const [front, back] = depthRange();
+    const x = ((r.left + r.width / 2) - sr.left) / sr.width * 100;
+    const d = clamp(((sr.bottom - r.bottom) / sr.height * 100 - front) / (back - front), 0, 1);
+    m.el.style.transition = "none";
+    m.el.style.left = `${x.toFixed(2)}%`;
+    m.x = x;
+    setDepth(m, d);
+    m.el.classList.remove("walking");
+    const resume = () => (m.extra ? extraThink(m) : botThink(m));
+    if (dodge) botGo(m, clamp(x + dodge, 4, 92), () => botWait(m, ms, resume), d);
+    else botWait(m, ms, resume);
+  }
+  function hallSay(el, text) {
+    if (!el || !el.isConnected) return;
+    el.querySelectorAll(".chat").forEach(c => c.remove());
+    const c = document.createElement("span");
+    c.className = "chat";
+    c.textContent = text;
+    el.appendChild(c);
+    setTimeout(() => c.remove(), 1600);
   }
   function addBot(fromDoor) {
     const i = crew.bots.length;
@@ -884,7 +1034,7 @@
       botWait(bot, 120, think);
     }), rand(0, 0.2));
   }
-  function crewMembers() { return [crew.player, crew.foreman, ...crew.bots.map(b => b.el)].filter(Boolean); }
+  function crewMembers() { return [crew.player, crew.foreman, ...crew.bots.map(b => b.el), ...crew.extras.map(e => e.el)].filter(Boolean); }
   function crewCheer() {
     const list = crewMembers();
     list.forEach(el => restartClass(el, "cheer"));
@@ -1026,7 +1176,7 @@
   function scan() {
     if (outro) return;
     if (rolePick) { chooseRole(state.role); return; }          // «Остаться на своём участке»
-    if (briefing) { endBriefing(); return; }
+    if (briefing) return;                                       // планёрку не пропустить: Norbid говорит
     if (brk) { restartClass($("breakSkip"), "nudge"); return; }   // на перерыве сканер лежит; вернуться можно кнопкой
     if (boss.active) { if (state.role === "scan") attackBoss(); else if (roleGame) restartClass(roleGame.root, "nudge"); return; }
     if (boss.exiting) return;
@@ -1457,6 +1607,9 @@
   let briefing = null;
   const BRIEF_X = 24;                                   // планёрка у зоны приёма, а не у сканера
   const BRIEF_SPOTS = [13, 36, 18, 41, 8, 46];
+  // Места вокруг Norbid: задний ряд у клеток, по бокам и спереди у ленты.
+  const BRIEF_RING = [[18, 0.86], [28, 0.9], [13, 0.8], [33, 0.84], [23, 0.97], [8, 0.7], [38, 0.74], [43, 0.58], [5, 0.46], [12, 0.22], [37, 0.2],
+    [42, 0.38], [16, 0.06], [46, 0.12], [3, 0.9], [48, 0.88]];
   const BRIEF_DEPTH = [0.12, 0.18, 0.88, 0.82, 0.5, 0.5];
   function startBriefing() {
     if (briefing || introActive || document.hidden) return;
@@ -1471,14 +1624,25 @@
     $("briefPlan").textContent = t("brief_board", { plan: fmt(state.shiftPlan) });
     $("briefBoard").querySelectorAll("li").forEach(li => li.classList.remove("done"));
     $("briefBoard").hidden = false;
-    $("briefSkip").hidden = false;
-    // бригада встаёт в круг
-    crew.bots.forEach((b, i) => {
+    $("briefSkip").hidden = true;
+    // На планёрку собирается вся ночная смена, а не только твоя бригада.
+    const listeners = [...crew.bots, ...crew.extras];
+    crew.crowd = [];
+    const need = Math.max(0, CROWD_TARGET - listeners.length);
+    for (let k = 0; k < need; k++) {
+      const c = makeColleague("crowd", -6 - k * 2, rand(0.3, 0.7));         // приходят из раздевалки слева
+      crew.crowd.push(c);
+      listeners.push(c);
+    }
+    listeners.forEach((b, i) => {
       clearTimeout(b.timer);
       b.repairing = false;
       b.el.classList.remove("carrying", "drinking", "repair", "bend");
-      const spot = BRIEF_SPOTS[i % BRIEF_SPOTS.length];
-      if (!reduceMotion) botGo(b, spot, () => { b.el.classList.toggle("face-left", spot > BRIEF_X); }, BRIEF_DEPTH[i % BRIEF_DEPTH.length]);
+      const [x, d] = BRIEF_RING[i % BRIEF_RING.length];
+      const face = () => b.el.classList.toggle("face-left", x > BRIEF_X);
+      if (reduceMotion) { b.el.style.transition = "none"; b.x = x; b.el.style.left = `${x}%`; setDepth(b, d); face(); return; }
+      if (b.el.classList.contains("crowd")) b.timer = setTimeout(() => botGo(b, x, face, d), 100 + i * 90);   // подходят по одному
+      else botGo(b, x, face, d);
     });
     if (crew.player) {
       const pl = crew.player;
@@ -1548,6 +1712,13 @@
       setTimeout(() => b.el.remove(), 1600);
     }
     crew.bots.forEach(bot => { clearTimeout(bot.timer); bot.el.classList.remove("walking"); botWait(bot, rand(100, 700), () => botThink(bot)); });
+    crew.extras.forEach(e => { clearTimeout(e.timer); e.el.classList.remove("walking"); botWait(e, rand(300, 1500), () => extraThink(e)); });
+    crew.crowd.forEach(c => {                 // остальные расходятся по своим линиям
+      clearTimeout(c.timer);
+      const out = c.x < 30 ? -8 : 108;
+      c.timer = setTimeout(() => botGo(c, out, () => { c.dead = true; c.el.remove(); }, c.d), rand(0, 1200));
+    });
+    crew.crowd = [];
     lastWall = Date.now();
     acc = 0;
     newTasks();
@@ -1575,6 +1746,7 @@
       b.el.classList.remove("carrying", "drinking", "repair", "bend", "cheer");
       if (!reduceMotion) botGo(b, -8, () => {});
     });
+    crew.extras.forEach(e => { clearTimeout(e.timer); e.el.classList.remove("bend"); if (!reduceMotion) botGo(e, -8, () => {}); });
     if (crew.player) crew.player.classList.add("to-kitchen", "walking");
     if (crew.foreman) crew.foreman.classList.add("to-kitchen");
     brk.timers.push(setTimeout(showKitchen, reduceMotion ? 50 : 1400));
@@ -1592,7 +1764,8 @@
     const list = [];
     if (crew.foreman) list.push({ look: FOREMAN_LOOK });
     crew.bots.forEach(b => list.push({ look: b.look }));
-    // один из нанятых стоит у микроволновки, остальные за столом
+    crew.extras.forEach(e => list.push({ look: e.look }));
+    // один стоит у микроволновки, остальные за столом
     const standing = list.length > 1 ? list.splice(list.length > 2 ? 1 : 0, 1)[0] : null;
     const seats = [44, 50, 56, 62, 68, 74];
     list.slice(0, seats.length).forEach((p, i) => {
@@ -1680,6 +1853,14 @@
       bot.x = -8;
       bot.el.style.left = "-8%";
       botWait(bot, rand(150, 900), () => botThink(bot));
+    });
+    crew.extras.forEach(e => {
+      clearTimeout(e.timer);
+      e.el.classList.remove("walking");
+      e.el.style.transition = "none";
+      e.x = -8;
+      e.el.style.left = "-8%";
+      botWait(e, rand(600, 2200), () => extraThink(e));
     });
     log(t("log_break_end"), "OK");
     toast(t(skipped ? "toast_break_short" : "toast_rested"));
@@ -2368,50 +2549,91 @@
     };
   }
 
-  /* ---- Pallet truck: top view of the hall; pick up loads and bring them where they belong ---- */
+  /* ---- Pallet truck: top view of the same hall. Top = back wall with the docks, bottom = the front lane.
+     Everyone you see on the map really is in the hall: your brigade, colleagues, the foreman and the forklifts. ---- */
   const TK = {
     W: 100, H: 60,
     rects: [
-      { x: 16, y: 23, w: 64, h: 8, kind: "belt" },
-      { x: 40, y: 12.5, w: 2.6, h: 2.6, kind: "pillar" }, { x: 62, y: 12.5, w: 2.6, h: 2.6, kind: "pillar" },
-      { x: 51, y: 40.5, w: 2.6, h: 2.6, kind: "pillar" }
+      { x: 12, y: 30, w: 76, h: 6, kind: "belt" },
+      { x: 55.5, y: 28.6, w: 6.4, h: 8.8, kind: "sorter" },
+      { x: 1, y: 3, w: 7, h: 9, kind: "shelf" },
+      { x: 92, y: 3, w: 7, h: 8, kind: "fridge" }
     ],
-    docks: [{ x: 30, n: 24 }, { x: 52, n: 25 }, { x: 74, n: 26 }],
-    inbound: [{ x: 7, y: 43 }, { x: 7, y: 53 }],
-    beltDrop: { x: 10, y: 27 },
-    cages: [{ x: 30, y: 53 }, { x: 52, y: 53 }, { x: 74, y: 53 }],
-    robot: { x: 90, y: 45 },
-    ring: [[8, 17], [26, 18], [50, 18], [72, 18], [90, 17], [91, 33], [80, 40], [62, 37], [40, 37], [22, 40], [9, 33]]
+    robot: { x: 84, y: 41, r: 2.6 },
+    docks: [{ x: 34, n: 24 }, { x: 50, n: 25 }, { x: 66, n: 26 }],
+    cages: [{ x: 26, y: 11 }, { x: 52.5, y: 11 }, { x: 71, y: 11 }],
+    inbound: [{ x: 8, y: 47 }, { x: 8, y: 54 }],
+    beltDrop: { x: 6, y: 33 },
+    robotPallet: { x: 92, y: 45 },
+    laneY: 51,                 // по этой полосе ездят вузеки склада
+    crewFront: 28, crewBack: 14 // люди между лентой (спереди) и клетками (сзади)
   };
   function makeTruck(root) {
     root.className = "role-stage rg-truck";
     root.innerHTML = `${stageHead("truck")}
       <div class="tk-wrap">
-        <div class="tk-job"><span class="tk-step"></span><b class="tk-text"></b><span class="tk-time"></span></div>
-        <div class="tk-box"><canvas class="tk-map"></canvas><span class="rg-msg"></span>
-          <button type="button" class="tk-horn" title="${t("tr_horn")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h3l7-5v14l-7-5H4z" fill="currentColor"/><path d="M17 9.5q2 2.5 0 5M19.4 7.5q3.6 4.5 0 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>${t("tr_horn")}</span></button>
-        </div>
+        <div class="tk-job"><span class="tk-step"></span><b class="tk-text"></b><span class="tk-time"></span>
+          <button type="button" class="tk-horn" title="${t("tr_horn")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h3l7-5v14l-7-5H4z" fill="currentColor"/><path d="M17 9.5q2 2.5 0 5M19.4 7.5q3.6 4.5 0 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>${t("tr_horn")}</span></button></div>
+        <div class="tk-box"><canvas class="tk-map"></canvas><span class="rg-msg"></span></div>
       </div>`;
     const cv = root.querySelector(".tk-map"), ctx = cv.getContext("2d"), msg = root.querySelector(".rg-msg"), hornBtn = root.querySelector(".tk-horn");
     const g = {
-      x: 22, y: 48, a: 0, vx: 0, vy: 0, stun: 0, load: null, lift: 0, job: null, joy: null,
-      people: [], cw: 0, ch: 0, s: 1, bg: null, bumpCool: 0, t: 0, run: 0, horn: 0, hornRing: 0
+      x: 30, y: 48, a: 0, vx: 0, vy: 0, stun: 0, load: null, lift: 0, job: null, joy: null,
+      cw: 0, ch: 0, s: 1, bg: null, bumpCool: 0, t: 0, run: 0, horn: 0, hornRing: 0,
+      people: [], forks: [], marks: new WeakMap()
     };
-    for (let i = 0; i < 3; i++) {
-      const k = Math.floor(i * TK.ring.length / 3);
-      g.people.push({ x: TK.ring[k][0], y: TK.ring[k][1], k, dir: i % 2 ? -1 : 1, wait: rand(0, 1.5), say: 0, sayText: "", look: CREW_LOOKS[(i + 2) % CREW_LOOKS.length] });
-    }
     const dockPt = i => ({ x: TK.docks[i].x, y: 5.5 });
     const runMult = () => 1 + Math.min(g.run, 10) * 0.05;
+    const mark = el => { let m = g.marks.get(el); if (!m) { m = { say: 0, sayText: "", face: 0, px: null, py: null }; g.marks.set(el, m); } return m; };
+
+    // Где сейчас люди и вузеки на складе — переводим их место в координаты схемы.
+    function readHall() {
+      const sr = scene.getBoundingClientRect();
+      if (!sr.width) { g.people = []; g.forks = []; return; }
+      const [front, back] = depthRange();
+      const toX = r => clamp(((r.left + r.width / 2) - sr.left) / sr.width * 100, 1, 99);
+      const list = [...crew.bots, ...crew.extras].filter(m => !m.dead && m.el.isConnected);
+      const people = list.map(m => {
+        const r = m.el.getBoundingClientRect();
+        if (!r.width) return null;
+        const x = toX(r);
+        if (x <= 1 || x >= 99) return null;
+        const d = clamp(((sr.bottom - r.bottom) / sr.height * 100 - front) / (back - front), 0, 1);
+        return { m, el: m.el, look: m.look, x, y: TK.crewFront - d * (TK.crewFront - TK.crewBack) };
+      }).filter(Boolean);
+      if (crew.foreman && crew.foreman.isConnected) {
+        const r = crew.foreman.getBoundingClientRect();
+        if (r.width) people.push({ m: null, el: crew.foreman, look: FOREMAN_LOOK, x: toX(r), y: TK.crewFront - 0.3 * (TK.crewFront - TK.crewBack) });
+      }
+      people.forEach(p => {
+        const k = mark(p.el);
+        if (k.px !== null && Math.hypot(p.x - k.px, p.y - k.py) > 0.05) k.face = Math.atan2(p.y - k.py, p.x - k.px);
+        k.px = p.x; k.py = p.y;
+        p.k = k;
+      });
+      g.people = people;
+      g.forks = [...document.querySelectorAll("#forklifts .forklift:not(.mine)")].map(el => {
+        const r = el.getBoundingClientRect();
+        const k = mark(el);
+        const x = toX(r);
+        if (k.px !== null && Math.abs(x - k.px) > 0.02) k.face = x < k.px ? Math.PI : 0;
+        k.px = x;
+        return { el, x, y: TK.laneY, k };
+      });
+    }
     function newJob(force) {
-      const r = { in: 0, cage: 0.5, out: 0.9 }[force] ?? Math.random();
+      const full = CAGES.map((c, i) => ({ c, i })).filter(o => !o.c.busy && o.c.count >= 2);
+      const kind = force || pick(["in", "in", "out", ...(full.length ? ["cage", "cage", "cage"] : [])]);
       let job;
-      if (r < 0.38) job = { kind: "in", from: pick(TK.inbound), to: TK.beltDrop, text: t("tr_job_in"), load: "pallet" };
-      else if (r < 0.78) {
-        const i = Math.floor(Math.random() * 3);
-        job = { kind: "cage", from: TK.cages[i], to: dockPt(i), text: t("tr_job_cage", { c: CAGES[i].city, d: TK.docks[i].n }), load: "cage", color: CAGES[i].color, dock: i, cage: i };
-      } else job = { kind: "out", from: TK.robot, to: dockPt(2), text: t("tr_job_out", { d: TK.docks[2].n }), load: "pallet", dock: 2 };
-      const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) * 1.6;
+      if (kind === "cage") {
+        const o = full.length ? pick(full) : { i: Math.floor(Math.random() * 3) };
+        const i = o.i;
+        job = { kind, from: { x: TK.cages[i].x, y: TK.cages[i].y }, to: dockPt(i), text: t("tr_job_cage", { c: CAGES[i].city, d: TK.docks[i].n }), load: "cage", color: CAGES[i].color, dock: i, cage: i };
+      } else if (kind === "out") job = { kind, from: TK.robotPallet, to: dockPt(2), text: t("tr_job_out", { d: TK.docks[2].n }), load: "pallet", dock: 2 };
+      else job = { kind: "in", from: pick(TK.inbound), to: TK.beltDrop, text: t("tr_job_in"), load: "pallet" };
+      // путь почти всегда идёт в объезд ленты
+      const around = (a, b) => ((a.y < 37) !== (b.y < 37) ? 1 : 0) * Math.min(Math.abs(a.x - 6) + Math.abs(b.x - 6), Math.abs(a.x - 94) + Math.abs(b.x - 94));
+      const dist = (a, b) => Math.max(Math.abs(a.x - b.x), around(a, b)) + Math.abs(a.y - b.y) * 1.3;
       job.par = (dist(g, job.from) + dist(job.from, job.to)) / 9 + 5 + (perk("truck", 2) ? 3 : 0);
       job.left = job.par;
       job.phase = "pick";
@@ -2431,6 +2653,7 @@
     }
     function hits(x, y, r) {
       if (x < 1 + r || x > TK.W - 1 - r || y < 3 + r || y > TK.H - 1 - r) return true;
+      if (Math.hypot(x - TK.robot.x, y - TK.robot.y) < r + TK.robot.r) return true;
       return TK.rects.some(o => x + r > o.x && x - r < o.x + o.w && y + r > o.y && y - r < o.y + o.h);
     }
     function input() {
@@ -2444,7 +2667,7 @@
       return len > 1 ? { x: x / len, y: y / len } : { x, y };
     }
     const forks = () => ({ x: g.x + Math.cos(g.a) * 3, y: g.y + Math.sin(g.a) * 3 });
-    // Клаксон: кто рядом, отходит в сторону и ждёт, пока проедешь.
+    // Клаксон: кто рядом на складе, отходит в сторону и ждёт, пока проедешь.
     function honk() {
       if (!roleLive() || g.horn > 0) return;
       g.horn = 1.1;
@@ -2453,13 +2676,11 @@
       xsfx("horn");
       const rad = perk("truck", 1) ? 22 : 14;
       g.people.forEach(p => {
-        const dx = p.x - g.x, dy = p.y - g.y, d = Math.hypot(dx, dy);
-        if (d > rad) return;
-        const ux = d > 0.1 ? dx / d : 0, uy = d > 0.1 ? dy / d : 1;
-        p.dodge = { x: ux, y: uy, t: 0.45 };
-        p.wait = Math.max(p.wait, 1.6);
-        p.say = 1.1;
-        p.sayText = pick(["OK!", "Już!", "Jadę…"]);
+        if (Math.hypot(p.x - g.x, p.y - g.y) > rad) return;
+        const text = pick(["OK!", "Już!", "Jadę…"]);
+        p.k.say = 1.1; p.k.sayText = text;
+        hallSay(p.el, text);
+        if (p.m) hallPause(p.m, 1400, p.x >= g.x ? 5 : -5);
       });
     }
     function deliver() {
@@ -2479,8 +2700,7 @@
       roleSay(msg, onTime ? (g.run > 1 ? t("tr_done_run", { m: money(reward), r: g.run }) : t("tr_done", { m: money(reward) })) : t("tr_done_late", { m: money(reward) }), onTime ? "ok" : "warn");
       // То, что ты привёз, видно на складе.
       if (j.kind === "in" && !reduceMotion) for (let k = 0; k < 4; k++) setTimeout(() => spawnBox(pick(["standard", "standard", "fragile", "heavy"])), k * 420);
-      if (j.kind === "cage" && !(docks[j.cage] && docks[j.cage].busy)) rollCage(CAGES[j.cage]);
-      if (j.kind === "out") { state.palletsShipped++; shipPalletNow(); renderSceneInfo(); }
+      if (j.kind === "out") { state.palletsShipped++; renderSceneInfo(); }
       if (j.dock !== undefined) {           // ворота на складе на секунду открываются
         const d = docks[j.dock];
         if (d && !d.busy && !d.el.classList.contains("open")) {
@@ -2495,13 +2715,20 @@
       setTimeout(() => { if (roleGame && roleGame.g === g) newJob(); }, 500);
       g.job = null;
     }
-    function bump(p) {
+    // Груз забрали — на складе его больше нет на старом месте.
+    function picked(j) {
+      if (j.kind === "cage" && !(docks[j.cage] && docks[j.cage].busy)) rollCage(CAGES[j.cage]);
+      if (j.kind === "out") shipPalletNow();
+    }
+    function bump(text, p) {
       g.vx = -g.vx * 0.4; g.vy = -g.vy * 0.4;
       g.stun = 0.8;
       g.bumpCool = 1.2;
-      p.say = 1.3;
-      p.sayText = "Ej!";
-      p.wait = 1.2;
+      if (p) {
+        p.k.say = 1.3; p.k.sayText = text;
+        hallSay(p.el, text);
+        if (p.m) hallPause(p.m, 1300);
+      }
       if (g.job) g.job.clean = false;
       state.bumps++;
       state.cleanRun = 0;
@@ -2516,35 +2743,13 @@
         sfx("alarm");
       } else roleSay(msg, state.bumps < 3 ? t("tr_bump", { n: 3 - state.bumps }) : t("tr_bump_more"), "bad");
     }
-    function stepPeople(dt) {
-      g.people.forEach(p => {
-        if (p.say > 0) p.say -= dt;
-        if (p.dodge) {
-          const v = 7 * dt;
-          const nx = p.x + p.dodge.x * v, ny = p.y + p.dodge.y * v;
-          if (!hits(nx, ny, 1.2)) { p.x = nx; p.y = ny; }
-          if ((p.dodge.t -= dt) <= 0) p.dodge = null;
-        }
-        if (p.wait > 0) { p.wait -= dt; return; }
-        const n = TK.ring[p.k];
-        const dx = n[0] - p.x, dy = n[1] - p.y, d = Math.hypot(dx, dy);
-        if (d < 0.3) {
-          p.k = (p.k + p.dir + TK.ring.length) % TK.ring.length;
-          if (Math.random() < 0.25) p.wait = rand(0.6, 2);
-          if (Math.random() < 0.1) p.dir = -p.dir;
-          return;
-        }
-        const v = Math.min(d, 6 * dt);
-        p.x += dx / d * v; p.y += dy / d * v;
-        p.face = Math.atan2(dy, dx);
-      });
-    }
     function step(dt) {
       g.t += dt;
-      stepPeople(dt);
       if (g.bumpCool > 0) g.bumpCool -= dt;
       if (g.horn > 0) g.horn -= dt;
       if (g.hornRing > 0) g.hornRing -= dt;
+      g.people.forEach(p => { if (p.k.say > 0) p.k.say -= dt; });
+      g.forks.forEach(f => { if (f.k.say > 0) f.k.say -= dt; });
       const v = input();
       const max = (g.load ? 15 : 20) * (perk("truck", 0) ? 1.1 : 1);
       const k = g.stun > 0 ? 0 : 1;
@@ -2568,8 +2773,12 @@
       }
       if (g.bumpCool <= 0 && sp > 3) {
         const f = forks();
-        const p = g.people.find(q => Math.hypot(q.x - g.x, q.y - g.y) < 3.6 || Math.hypot(q.x - f.x, q.y - f.y) < 2.6);
-        if (p) bump(p);
+        const p = g.people.find(q => Math.hypot(q.x - g.x, q.y - g.y) < 3.4 || Math.hypot(q.x - f.x, q.y - f.y) < 2.4);
+        if (p) bump("Ej!", p);
+        else {
+          const fk = g.forks.find(q => Math.abs(q.x - g.x) < 6 && Math.abs(q.y - g.y) < 3.4);
+          if (fk) { fk.k.say = 1.3; fk.k.sayText = "Uważaj!"; bump("Uważaj!", null); }
+        }
       }
       const j = g.job;
       if (j) {
@@ -2581,19 +2790,28 @@
         if (g.lift >= 0.35) {
           g.lift = 0;
           xsfx("hiss");
-          if (j.phase === "pick") { j.phase = "drop"; g.load = { kind: j.load, color: j.color }; xsfx("clang"); roleHit(6); }
+          if (j.phase === "pick") { j.phase = "drop"; g.load = { kind: j.load, color: j.color }; xsfx("clang"); roleHit(6); picked(j); }
           else deliver();
         }
       }
       syncSceneTruck(sp);
       info();
     }
-    // Твой вузек на складе едет туда же, куда на схеме.
+    // Твой вузек на складе там же, где на схеме: спереди на полосе или за лентой среди людей.
     function syncSceneTruck(sp) {
       const el = $("myTruck");
       if (!el) return;
-      const u = clamp((g.x - 2) / 96, 0, 1);
-      el.style.left = `calc(${(2 + u * 76).toFixed(2)}% - ${(u * 84).toFixed(1)}px)`;
+      const behind = g.y < 30;
+      const box = behind ? $("crew") : $("forklifts");
+      if (el.parentNode !== box) box.appendChild(el);
+      el.style.left = `${g.x.toFixed(2)}%`;
+      if (behind) {
+        const [front, back] = depthRange();
+        const d = clamp((TK.crewFront - g.y) / (TK.crewFront - TK.crewBack), 0, 1);
+        el.style.bottom = `${(front + (back - front) * d).toFixed(2)}%`;
+        el.style.scale = (1 - d * 0.17).toFixed(3);
+        el.style.zIndex = String(60 - Math.round(d * 40));
+      } else { el.style.bottom = ""; el.style.scale = ""; el.style.zIndex = ""; }
       if (Math.abs(g.vx) > 1) el.classList.toggle("left", g.vx < 0);
       el.classList.toggle("loaded", !!g.load);
       el.classList.toggle("moving", sp > 1.5);
@@ -2616,62 +2834,66 @@
       const s = g.s * g.dpr;
       x.scale(s, s);
       x.lineJoin = "round";
-      x.fillStyle = "#8d918b";
-      x.fillRect(0, 0, TK.W, TK.H);
-      x.strokeStyle = "#81857f"; x.lineWidth = 0.25;
-      for (let i = 10; i < TK.W; i += 10) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, TK.H); x.stroke(); }
-      for (let i = 10; i < TK.H; i += 10) { x.beginPath(); x.moveTo(0, i); x.lineTo(TK.W, i); x.stroke(); }
-      // жёлтые линии проходов
-      x.strokeStyle = "#e3c23a"; x.lineWidth = 0.6;
-      x.strokeRect(14.5, 21.5, 67, 11);
-      x.beginPath(); x.moveTo(1, 11); x.lineTo(99, 11); x.stroke();
-      // зона приёма
-      x.fillStyle = "#7f837d"; x.fillRect(1, 36, 13, 23);
-      x.setLineDash([1, 1]); x.strokeStyle = "#e3c23a"; x.strokeRect(1.3, 36, 12.4, 22.7); x.setLineDash([]);
-      // стены и ворота
-      x.fillStyle = "#3a3d3b"; x.fillRect(0, 0, TK.W, 3); x.fillRect(0, 0, 1, TK.H); x.fillRect(TK.W - 1, 0, 1, TK.H); x.fillRect(0, TK.H - 1, TK.W, 1);
-      x.font = `700 3px Archivo, Arial, sans-serif`;
       x.textAlign = "center"; x.textBaseline = "middle";
+      const font = n => `700 ${n}px Archivo, Arial, sans-serif`;
+      // пол: зона людей между клетками и лентой чуть светлее, передняя полоса темнее
+      x.fillStyle = "#8d918b"; x.fillRect(0, 0, TK.W, TK.H);
+      x.fillStyle = "#979b95"; x.fillRect(1, 12.5, 98, 17);
+      x.fillStyle = "#858983"; x.fillRect(1, 38, 98, 21);
+      x.strokeStyle = "#81857f"; x.lineWidth = 0.25;
+      for (let i = 10; i < TK.W; i += 10) { x.beginPath(); x.moveTo(i, 3); x.lineTo(i, TK.H); x.stroke(); }
+      // жёлтые линии: проход у клеток и полоса вузеков
+      x.strokeStyle = "#e3c23a"; x.lineWidth = 0.6;
+      x.beginPath(); x.moveTo(1, 12.5); x.lineTo(99, 12.5); x.stroke();
+      x.beginPath(); x.moveTo(1, 38); x.lineTo(99, 38); x.stroke();
+      x.setLineDash([2, 1.6]); x.lineWidth = 0.4;
+      x.beginPath(); x.moveTo(16, TK.laneY + 3.6); x.lineTo(84, TK.laneY + 3.6); x.stroke();
+      x.beginPath(); x.moveTo(16, TK.laneY - 3.6); x.lineTo(84, TK.laneY - 3.6); x.stroke();
+      x.setLineDash([]);
+      // приёмка слева спереди, отгрузка справа
+      x.fillStyle = "#7c807a"; x.fillRect(1, 41, 14, 18);
+      x.setLineDash([1, 1]); x.strokeStyle = "#e3c23a"; x.strokeRect(1.3, 41, 13.4, 17.7); x.strokeRect(85.6, 41, 13.1, 17.7); x.setLineDash([]);
+      x.fillStyle = "#161715"; x.font = font(2);
+      x.fillText(t("tr_inbound"), 8, 58); x.fillText(t("tr_outbound"), 92, 58);
+      // задняя стена и ворота
+      x.fillStyle = "#3a3d3b"; x.fillRect(0, 0, TK.W, 3); x.fillRect(0, 0, 1, TK.H); x.fillRect(TK.W - 1, 0, 1, TK.H); x.fillRect(0, TK.H - 1, TK.W, 1);
       TK.docks.forEach(d => {
         x.fillStyle = "#d9dcd6"; x.fillRect(d.x - 6, 0.6, 12, 2.6);
-        x.fillStyle = "#161715"; x.fillText(String(d.n), d.x, 2);
-        x.strokeStyle = "#1616154d"; x.lineWidth = 0.3; x.strokeRect(d.x - 6, 3.2, 12, 6.5);
+        x.fillStyle = "#161715"; x.font = font(3); x.fillText(String(d.n), d.x, 2);
+        x.strokeStyle = "#1616154d"; x.lineWidth = 0.3; x.strokeRect(d.x - 6, 3.2, 12, 5);
       });
-      // лента со сканером и сортером
+      // стеллаж и холодильник у задней стены
+      const sh = TK.rects[2], fr = TK.rects[3];
+      x.fillStyle = "#c4935c"; x.fillRect(sh.x, sh.y, sh.w, sh.h); x.strokeStyle = "#161715"; x.lineWidth = 0.35; x.strokeRect(sh.x, sh.y, sh.w, sh.h);
+      x.strokeStyle = "#8a6a44"; for (let i = 1; i < 3; i++) { x.beginPath(); x.moveTo(sh.x, sh.y + i * 3); x.lineTo(sh.x + sh.w, sh.y + i * 3); x.stroke(); }
+      x.fillStyle = "#c8252f"; x.fillRect(fr.x, fr.y, fr.w, fr.h); x.strokeStyle = "#161715"; x.strokeRect(fr.x, fr.y, fr.w, fr.h);
+      x.fillStyle = "#fff"; x.font = font(1.6); x.fillText("ENERGY", fr.x + fr.w / 2, fr.y + fr.h / 2);
+      // лента: сканер и сортер
       const b = TK.rects[0];
       x.fillStyle = "#c8252f"; x.fillRect(b.x, b.y, b.w, b.h);
-      x.fillStyle = "#c3c7c9"; x.fillRect(b.x + 0.8, b.y + 1, b.w - 1.6, b.h - 2);
+      x.fillStyle = "#c3c7c9"; x.fillRect(b.x + 0.8, b.y + 0.9, b.w - 1.6, b.h - 1.8);
       x.strokeStyle = "#9da3a5"; x.lineWidth = 0.35;
-      for (let i = b.x + 2; i < b.x + b.w - 1; i += 2) { x.beginPath(); x.moveTo(i, b.y + 1); x.lineTo(i, b.y + b.h - 1); x.stroke(); }
-      x.fillStyle = "#161715"; x.fillRect(44, 22, 3.2, 10);
-      x.fillStyle = "#f3d23b"; for (let i = 0; i < 5; i++) x.fillRect(44, 22 + i * 2, 3.2, 1);
-      x.fillStyle = "#b5262f"; x.fillRect(60, 21.5, 7, 11); x.strokeStyle = "#161715"; x.lineWidth = 0.4; x.strokeRect(60, 21.5, 7, 11);
-      x.fillStyle = "#161715"; x.font = `700 2.4px Archivo, Arial, sans-serif`;
-      x.fillText("SCAN", 45.6, 34); x.fillText("SORT", 63.5, 34);
-      TK.rects.filter(o => o.kind === "pillar").forEach(o => {
-        x.fillStyle = "#c2c6c0"; x.fillRect(o.x, o.y, o.w, o.h);
-        x.strokeStyle = "#161715"; x.lineWidth = 0.35; x.strokeRect(o.x, o.y, o.w, o.h);
-      });
-      // места клеток и робот
-      TK.cages.forEach((p, i) => {
-        x.setLineDash([0.8, 0.8]); x.strokeStyle = CAGES[i].color; x.lineWidth = 0.4; x.strokeRect(p.x - 3.4, p.y - 3.4, 6.8, 6.8); x.setLineDash([]);
-        x.fillStyle = "#161715"; x.font = `700 2px Archivo, Arial, sans-serif`; x.fillText(CAGES[i].city, p.x, p.y + 5);
-      });
-      x.fillStyle = "#3a4248"; x.beginPath(); x.arc(94, 52, 3.2, 0, Math.PI * 2); x.fill();
-      x.strokeStyle = "#e07b2a"; x.lineWidth = 1.4; x.beginPath(); x.moveTo(94, 52); x.lineTo(91, 47.5); x.stroke();
-      x.fillStyle = "#161715"; x.font = `700 2.2px Archivo, Arial, sans-serif`;
-      x.fillText(t("tr_robot"), 92, 57.5);
-      x.save(); x.translate(4.2, 47); x.rotate(-Math.PI / 2); x.fillText(t("tr_inbound"), 0, 0); x.restore();
+      for (let i = b.x + 2; i < b.x + b.w - 1; i += 2) { x.beginPath(); x.moveTo(i, b.y + 0.9); x.lineTo(i, b.y + b.h - 0.9); x.stroke(); }
+      x.fillStyle = "#161715"; x.fillRect(39, 29, 3.2, 8);
+      x.fillStyle = "#f3d23b"; for (let i = 0; i < 4; i++) x.fillRect(39, 29 + i * 2, 3.2, 1);
+      const so = TK.rects[1];
+      x.fillStyle = "#b5262f"; x.fillRect(so.x, so.y, so.w, so.h); x.strokeStyle = "#161715"; x.lineWidth = 0.4; x.strokeRect(so.x, so.y, so.w, so.h);
+      x.fillStyle = "#161715"; x.font = font(2.2);
+      x.fillText("SCAN", 40.6, 39.6); x.fillText("SORT", so.x + so.w / 2, 39.6);
+      // робот-паллетайзер
+      x.fillStyle = "#3a4248"; x.beginPath(); x.arc(TK.robot.x, TK.robot.y, TK.robot.r, 0, Math.PI * 2); x.fill();
+      x.strokeStyle = "#e07b2a"; x.lineWidth = 1.3; x.beginPath(); x.moveTo(TK.robot.x, TK.robot.y); x.lineTo(TK.robot.x + 3.2, TK.robot.y + 2.4); x.stroke();
       return c;
     }
-    function drawPallet(x, cx, cy, kind, color, a) {
-      x.save(); x.translate(cx, cy); if (a) x.rotate(a);
+    function drawPallet(x, cx, cy, kind, color, fill) {
+      x.save(); x.translate(cx, cy);
       x.lineWidth = 0.3; x.strokeStyle = "#161715";
       if (kind === "cage") {
         x.fillStyle = "#e3e5e2"; x.fillRect(-2.6, -2.6, 5.2, 5.2);
         x.strokeStyle = "#7d8285";
         for (let i = -2; i <= 2; i += 1.3) { x.beginPath(); x.moveTo(i, -2.6); x.lineTo(i, 2.6); x.stroke(); x.beginPath(); x.moveTo(-2.6, i); x.lineTo(2.6, i); x.stroke(); }
-        x.fillStyle = "#c4935c"; x.fillRect(-1.8, -1.6, 2, 1.6); x.fillRect(0.2, 0.2, 1.8, 1.7);
+        const f = fill === undefined ? 0.7 : fill;
+        if (f > 0) { x.fillStyle = "#c4935c"; x.fillRect(-2.2, 2.2 - 4.4 * f, 4.4, 4.4 * f); }
         x.fillStyle = color || "#e52b3c"; x.fillRect(-2.6, -2.9, 5.2, 0.8);
         x.strokeStyle = "#161715"; x.strokeRect(-2.6, -2.6, 5.2, 5.2);
       } else {
@@ -2682,35 +2904,37 @@
       }
       x.restore();
     }
+    function bubble(x, px, py, text) {
+      const w = Math.max(6, text.length * 1.25 + 2);
+      x.fillStyle = "#fff"; x.strokeStyle = "#161715"; x.lineWidth = 0.3;
+      x.fillRect(px - w / 2, py - 6.4, w, 3); x.strokeRect(px - w / 2, py - 6.4, w, 3);
+      x.fillStyle = text === "Ej!" || text === "Uważaj!" ? "#c8252f" : "#1f7a45";
+      x.font = `800 2px Archivo, Arial, sans-serif`; x.textAlign = "center"; x.textBaseline = "middle";
+      x.fillText(text, px, py - 4.9);
+    }
     function drawPerson(x, p) {
       x.save(); x.translate(p.x, p.y);
       x.fillStyle = "#00000030"; x.beginPath(); x.ellipse(0.3, 0.4, 1.7, 1.5, 0, 0, Math.PI * 2); x.fill();
-      x.rotate((p.face || 0) + Math.PI / 2);
-      x.fillStyle = p.look.vest || "#f26a1f"; x.strokeStyle = "#161715"; x.lineWidth = 0.3;
+      x.rotate((p.k.face || 0) + Math.PI / 2);
+      x.fillStyle = (p.look && (p.look.vest || p.look.top)) || "#f26a1f"; x.strokeStyle = "#161715"; x.lineWidth = 0.3;
       x.beginPath(); x.ellipse(0, 0, 1.6, 1, 0, 0, Math.PI * 2); x.fill(); x.stroke();
-      x.fillStyle = p.look.hair || "#2b211b"; x.beginPath(); x.arc(0, 0, 0.75, 0, Math.PI * 2); x.fill(); x.stroke();
+      x.fillStyle = (p.look && p.look.hair) || "#2b211b"; x.beginPath(); x.arc(0, 0, 0.75, 0, Math.PI * 2); x.fill(); x.stroke();
       x.restore();
-      if (p.say > 0 && p.sayText) {
-        const w = Math.max(6, p.sayText.length * 1.25 + 2);
-        x.fillStyle = "#fff"; x.strokeStyle = "#161715"; x.lineWidth = 0.3;
-        x.fillRect(p.x - w / 2, p.y - 6.4, w, 3); x.strokeRect(p.x - w / 2, p.y - 6.4, w, 3);
-        x.fillStyle = p.sayText === "Ej!" ? "#c8252f" : "#1f7a45"; x.font = `800 2px Archivo, Arial, sans-serif`; x.textAlign = "center"; x.textBaseline = "middle";
-        x.fillText(p.sayText, p.x, p.y - 4.9);
-      }
+      if (p.k.say > 0 && p.k.sayText) bubble(x, p.x, p.y, p.k.sayText);
     }
-    function drawTruck(x) {
-      x.save(); x.translate(g.x, g.y);
-      x.fillStyle = "#00000033"; x.beginPath(); x.ellipse(0.6, 0.6, 4.2, 2.6, g.a, 0, Math.PI * 2); x.fill();
-      x.rotate(g.a);
+    function drawTruckAt(x, px, py, a, me, load) {
+      x.save(); x.translate(px, py);
+      x.fillStyle = "#00000033"; x.beginPath(); x.ellipse(0.6, 0.6, 4.2, 2.6, a, 0, Math.PI * 2); x.fill();
+      x.rotate(a);
       x.lineWidth = 0.32; x.strokeStyle = "#161715";
       x.fillStyle = "#b9bec0"; x.fillRect(0.4, -1.6, 5.4, 0.9); x.fillRect(0.4, 0.7, 5.4, 0.9);
       x.strokeRect(0.4, -1.6, 5.4, 0.9); x.strokeRect(0.4, 0.7, 5.4, 0.9);
-      if (g.load) drawPallet(x, 3.2, 0, g.load.kind, g.load.color);
+      if (load) drawPallet(x, 3.2, 0, load.kind, load.color);
       x.fillStyle = "#f26a1f"; x.fillRect(-3.4, -1.9, 3.9, 3.8); x.strokeRect(-3.4, -1.9, 3.9, 3.8);
       x.fillStyle = "#232628"; x.fillRect(-3.4, -1.9, 1.3, 3.8);
-      x.fillStyle = "#e9c548"; x.beginPath(); x.arc(-4.6, 0, 1.15, 0, Math.PI * 2); x.fill(); x.stroke();
+      x.fillStyle = me ? "#e9c548" : "#f26a1f"; x.beginPath(); x.arc(-4.6, 0, 1.15, 0, Math.PI * 2); x.fill(); x.stroke();
       x.fillStyle = "#3a2a20"; x.beginPath(); x.arc(-4.6, 0, 0.6, 0, Math.PI * 2); x.fill();
-      x.fillStyle = "#e52b3c"; x.fillRect(-4.9, -1.05, 0.6, 0.45); x.fillRect(-4.9, 0.6, 0.6, 0.45);
+      if (me) { x.fillStyle = "#e52b3c"; x.fillRect(-4.9, -1.05, 0.6, 0.45); x.fillRect(-4.9, 0.6, 0.6, 0.45); }
       x.restore();
     }
     // Стрелка у вузека показывает, куда ехать, если цель далеко.
@@ -2731,8 +2955,13 @@
       ctx.drawImage(g.bg, 0, 0);
       ctx.setTransform(s, 0, 0, s, 0, 0);
       const j = g.job;
-      // груз, который ждёт, и цель
-      if (j && j.phase === "pick") drawPallet(ctx, j.from.x, j.from.y, j.load, j.color);
+      // клетки стоят там же, где на складе, и так же заполнены
+      TK.cages.forEach((p, i) => {
+        const c = CAGES[i];
+        if (c.busy || (j && j.kind === "cage" && j.cage === i && j.phase === "drop")) return;
+        drawPallet(ctx, p.x, p.y, "cage", c.color, clamp((c.count || 0) / CAGE_SIZE, 0, 1));
+      });
+      if (j && j.phase === "pick" && j.kind !== "cage") drawPallet(ctx, j.from.x, j.from.y, j.load, j.color);
       if (j) {
         const tg = j.phase === "pick" ? j.from : j.to;
         const pulse = 4.4 + Math.sin(g.t * 6) * 0.6;
@@ -2751,7 +2980,8 @@
         ctx.globalAlpha = 1;
       }
       g.people.forEach(p => drawPerson(ctx, p));
-      drawTruck(ctx);
+      g.forks.forEach(f => { drawTruckAt(ctx, f.x, f.y, f.k.face || 0, false, null); if (f.k.say > 0) bubble(ctx, f.x, f.y, f.k.sayText); });
+      drawTruckAt(ctx, g.x, g.y, g.a, true, g.load);
       if (j) drawArrow(ctx, j.phase === "pick" ? j.from : j.to);
       if (g.joy) {
         const o = g.joy.o;
@@ -2788,8 +3018,9 @@
       g,
       newJob,
       frame(dt, live) {
+        readHall();
         if (live) step(dt);
-        else { g.joy = null; if (!roleKeys.size) { g.vx = 0; g.vy = 0; } }
+        else { g.joy = null; if (!roleKeys.size) { g.vx = 0; g.vy = 0; } syncSceneTruck(0); }
         draw();
       },
       key(e, down) {
@@ -3538,8 +3769,10 @@
     const list = [{ look: PLAYER_LOOK, me: true }];
     if (crew.foreman) list.push({ look: FOREMAN_LOOK });
     crew.bots.forEach(b => list.push({ look: b.look }));
+    crew.extras.forEach(e => list.push({ look: e.look }));
     const DOOR_X = 11;
     const offsets = [0, -10, 10, -20, 20, -30, 30, -37];
+    const OUT_STEP = Math.min(380, Math.round(3000 / Math.max(1, list.length)));
     list.forEach((item, i) => {
       const el = document.createElement("div");
       el.className = "crew-member o-person face-left";
@@ -3557,14 +3790,16 @@
       box.appendChild(el);
       const p = { el, me: !!item.me, x: DOOR_X, y: 37, spot: { x: clamp(52 + offsets[i % offsets.length], 8, 92), y: 3 + (i % 2) * 4 } };
       outro.people.push(p);
-      later(500 + i * 380, () => { el.style.opacity = "1"; oMove(p, p.spot.x, p.spot.y, 2); });
+      later(500 + i * OUT_STEP, () => { el.style.opacity = "1"; oMove(p, p.spot.x, p.spot.y, 2); });
     });
     const people = outro.people;
     const others = people.filter(p => !p.me);
     const me = people.find(p => p.me);
 
     // Ждём полчаса: часы бегут, светает, все ноют.
-    const tWait = 500 + people.length * 380 + 2100, WAIT = 5600;
+    const tWait = 500 + people.length * OUT_STEP + 2100, WAIT = 5600;
+    // Чем больше народу, тем быстрее садятся: интро не должно растягиваться.
+    const BOARD_GAP = Math.min(700, Math.round(4200 / Math.max(1, others.length)));
     later(tWait, () => {
       o.classList.add("morning");
       let m = 0;
@@ -3614,10 +3849,10 @@
       }, sec * 1000));
       return sec;
     };
-    others.forEach((p, k) => later(tBoard + k * 700, () => board(p)));
+    others.forEach((p, k) => later(tBoard + k * BOARD_GAP, () => board(p)));
 
     // Ты последний — места нет.
-    const tMe = tBoard + others.length * 700 + 600;
+    const tMe = tBoard + others.length * BOARD_GAP + 600;
     let meWalk = 1;
     later(tMe, () => {
       const doorX = outroX($("oDoor"));
@@ -4079,8 +4314,9 @@
   function chatter(now) {
     if (now < nextChatAt) return;
     nextChatAt = now + rand(9000, 16000);
-    if (boss.active || briefing || !crew.bots.length || document.hidden) return;
-    const bot = pick(crew.bots);
+    const pool = [...crew.bots, ...crew.extras];
+    if (boss.active || briefing || !pool.length || document.hidden) return;
+    const bot = pick(pool);
     const el = document.createElement("span");
     el.className = "chat";
     el.textContent = pick(t("chat").split("|"));
@@ -4335,12 +4571,14 @@
 
     const wb = $("workBtn");
     wb.classList.toggle("attack", boss.active);
-    $("workLabel").textContent = outro ? t("outro_home") : rolePick ? t("rp_keep", { r: t("role_" + state.role) }) : brk ? t("break_btn", { n: breakLeft() }) : t(briefing ? "brief_go" : boss.active ? "report_btn" : "scan_btn");
+    $("workLabel").textContent = outro ? t("outro_home") : rolePick ? t("rp_keep", { r: t("role_" + state.role) }) : brk ? t("break_btn", { n: breakLeft() }) : t(briefing ? "brief_listen" : boss.active ? "report_btn" : "scan_btn");
     wb.classList.toggle("resting", !!brk || !!outro);
     if (brk) { $("kLeft").textContent = t("break_left", { n: breakLeft() }); $("kBar").style.width = `${clamp((state.shiftSeconds - BREAK_AT) / BREAK_LEN * 100, 0, 100)}%`; setKitchenClock(); }
-    wb.classList.toggle("go", !!briefing || !!rolePick);
+    wb.classList.toggle("go", !!rolePick);
+    wb.classList.toggle("listen", !!briefing);
     $("mbLabel").textContent = $("workLabel").textContent;
-    $("mobileBar").classList.toggle("go", !!briefing || !!rolePick);
+    $("mobileBar").classList.toggle("go", !!rolePick);
+    $("mobileBar").classList.toggle("listen", !!briefing);
     document.body.classList.toggle("role-on", state.role !== "scan");
     document.body.classList.toggle("role-play", rolePlaying());
     renderRoleHead();
