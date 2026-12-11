@@ -12,12 +12,12 @@
   const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
   const SAVE_KEY = "dpd-warehouse-tycoon-v1";
   const SAVE_VERSION = 4;
-  const BUILD = "1.27.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+  const BUILD = "1.27.1";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
   const CODE_PREFIX = "DPDWT2:";
   const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
   const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
-  const BREAK_AT = 240, BREAK_LEN = 30;
-  const TUT_FULL = 3;                     // сколько шагов обучения (после 3-й смены открыто всё)   // перерыв 04:00–04:30 (игровые минуты от начала смены)
+  const BREAK_AT = 240, BREAK_LEN = 30;   // перерыв 04:00–04:30 (игровые минуты от начала смены)
+  const TUT_FULL = 3;                     // сколько шагов обучения (после 3-й смены открыто всё)
   const RESTED_MULT = 1.15;               // досидели перерыв — бригада быстрее до конца смены
   const COURIER_AT = 330;                 // 05:30 — к воротам подъезжают курьеры
   const COURIERS = 12, COURIER_GAP = 7;   // 12 машин за смену, новая примерно каждые 7 минут
@@ -5010,7 +5010,8 @@
   async function accCreate(login, pass) {
     const a = await lbAuth();
     if (a.login) return "same";
-    const d = await idt("update", { idToken: a.idToken, email: `${login}@${LOGIN_DOMAIN}`, password: pass, returnSecureToken: true });
+    // signUp с idToken гостя = привязать логин к тому же входу (accounts:update в новых проектах Firebase запрещён)
+    const d = await idt("signUp", { idToken: a.idToken, email: `${login}@${LOGIN_DOMAIN}`, password: pass, returnSecureToken: true });
     lbSetAuth({ uid: d.localId || a.uid, idToken: d.idToken || a.idToken, refresh: d.refreshToken || a.refresh, ttl: +d.expiresIn || 3600 }, login);
     writeJSON(CLOUD_STORE, null);
     await cloudPush(2);
