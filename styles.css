@@ -2791,3 +2791,23 @@ body.touch-ui .tk-job .tk-horn { display: none; }
 .afk-note { position: absolute; left: 50%; top: 46px; z-index: 30; transform: translateX(-50%); max-width: calc(100% - 24px); padding: 5px 10px; border: 2px solid #1b1c1a; border-radius: 3px; background: #f2d34a; color: #17191b; font: 800 11px/1.25 var(--sans); text-align: center; box-shadow: 0 2px 0 #1b1c1a; pointer-events: none; }
 .afk-note[hidden] { display: none; }
 .warehouse-scene.outro-on .afk-note, .warehouse-scene.briefing .afk-note { display: none; }
+
+/* 1.26: аккаунт и облако */
+.acc p { margin: 0 0 8px; }
+.acc-form { display: grid; gap: 8px; margin-bottom: 6px; }
+.acc-form .name-input { width: 100%; max-width: none; }
+.acc-msg { min-height: 1.3em; margin: 6px 0 2px; font-weight: 700; color: #8fd89b; }
+.acc-msg.bad { color: #ff8f80; }
+.acc-msg:empty { min-height: 0; margin: 0; }
+.acc-small { display: block; color: var(--muted); font-size: 12px; line-height: 1.35; margin-bottom: 4px; }
+.cl-cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.cl-cmp > div { border: 1px solid var(--edge); background: var(--slab2); border-radius: 3px; padding: 8px 10px; display: grid; gap: 2px; }
+.cl-cmp small { color: var(--muted); font-size: 12px; }
+.cl-cmp b { font-size: 16px; }
+
+/* 1.26: постепенное обучение */
+.rp-card.locked { opacity: .55; cursor: not-allowed; filter: grayscale(.6); }
+.rp-card.locked .rp-ic { color: var(--muted); }
+.rp-card.locked:hover { transform: none; }
+.tut-next { color: var(--muted); font-size: 13px; }
+#zoneTabs[hidden], #zoneTabs [data-zone][hidden] { display: none !important; }

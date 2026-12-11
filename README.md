@@ -36,6 +36,21 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
+## Step-by-step start 1.27.0
+
+- New players get the warehouse one piece per shift: shift 1 is only the scanner; shift 2 opens the «Фасовщик» station and the Outbound tab; shift 3 opens Unloading; shift 4 opens the pallet truck and Norbid's reports.
+- Each unlock is explained by a short card after the briefing, then you pick your station. Locked stations show in the picker with the shift they open in.
+- Players who already finished a shift (or picked a station) before 1.27 keep everything open.
+
+## Fair rating and cloud save 1.26.0
+
+- The rating moved to a new list (`board`) and started from zero. A score only grows by what you earn after you join it, sent once a minute as an increment.
+- Opening a save code on another device no longer copies your rating score: that device starts its own count from zero and only shows up after it earns something.
+- The database refuses growth faster than 20 000 + 2·√(score) per second (counted over at most 15 minutes) and new rows above 300 000. Typing a billion into the console no longer works; the game itself never sends more than the limit.
+- Accounts: login + password in Settings → "Аккаунт и облако". Creating one keeps your current progress and rating row; signing in on another device loads the progress from the account and removes that device's guest row.
+- Cloud save every minute and when the game is minimised. If two devices changed it, the newer one wins automatically when it has at least as much money; otherwise the game asks which progress to keep.
+- `firestore.rules` holds the database rules to paste into Firebase.
+
 ## Anti-AFK 1.25.0
 
 - Income while you are away (game closed, tab in the background, computer asleep) counts at most 1 hour and runs at 5% speed. Before it was 4 hours at 50% (and a background tab earned at full speed for up to a day).

@@ -12,11 +12,12 @@
   const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
   const SAVE_KEY = "dpd-warehouse-tycoon-v1";
   const SAVE_VERSION = 4;
-  const BUILD = "1.25.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+  const BUILD = "1.27.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
   const CODE_PREFIX = "DPDWT2:";
   const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
   const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
-  const BREAK_AT = 240, BREAK_LEN = 30;   // перерыв 04:00–04:30 (игровые минуты от начала смены)
+  const BREAK_AT = 240, BREAK_LEN = 30;
+  const TUT_FULL = 3;                     // сколько шагов обучения (после 3-й смены открыто всё)   // перерыв 04:00–04:30 (игровые минуты от начала смены)
   const RESTED_MULT = 1.15;               // досидели перерыв — бригада быстрее до конца смены
   const COURIER_AT = 330;                 // 05:30 — к воротам подъезжают курьеры
   const COURIERS = 12, COURIER_GAP = 7;   // 12 машин за смену, новая примерно каждые 7 минут
@@ -478,7 +479,7 @@
     breakDone: false, rested: false, couriersSent: 0, energyBuff: false, bunBuff: false, giftDone: false, fixes: 0, complaints: 0, ambience: true, volume: 0.8,
     ach: [], sound: false, buyMode: "1", lastSaved: Date.now(),
     playerName: "", introDone: false, lbOff: false,
-    role: "scan", shortRole: "", rolesSeen: false, roleXp: { scan: 0, sort: 0, unload: 0, truck: 0 }, trailers: 0, deliveries: 0, bumps: 0,
+    role: "scan", shortRole: "", rolesSeen: false, tut: 0, tutNew: 0, roleXp: { scan: 0, sort: 0, unload: 0, truck: 0 }, trailers: 0, deliveries: 0, bumps: 0,
     roleHelp: {}, sortDone: 0, bestStreak: 0, goldTrailers: 0, cleanRun: 0, bestClean: 0, shiftSort: 0, shiftSortBad: 0, shiftTrailers: 0, shiftTrips: 0
   });
 
@@ -636,6 +637,8 @@
     $("modalEyebrow").textContent = opts.eyebrow || "";
     $("modalTitle").textContent = opts.title || "";
     $("modalBody").innerHTML = opts.html || "";
+    modal.dataset.kind = opts.kind || "";
+    modal._onClose = opts.onClose || null;
     const actions = $("modalActions");
     actions.innerHTML = "";
     (opts.actions || [{ label: t("ok"), primary: true }]).forEach(a => {
@@ -652,6 +655,9 @@
     if (primary && !opts.noAutofocus) primary.focus();
   }
   modal.addEventListener("close", () => {
+    const after = modal._onClose;
+    modal._onClose = null;
+    if (after) setTimeout(after, 120);
     const next = modalQueue.shift();
     if (next) setTimeout(() => openModal(next), 150);
   });
@@ -1426,7 +1432,7 @@
 
   function startBoss() {
     const now = performance.now();
-    if (boss.active || boss.exiting || now < boss.cooldownUntil || brk || outro) return;
+    if (boss.active || boss.exiting || now < boss.cooldownUntil || brk || outro || !bossOpen()) return;
     const info = bossInfo();
     boss = { ...newBossRun(), active: true, endsAt: now + BOSS_TIME * 1000 + 900, nextMechAt: now + 3800, nextTalkAt: now + 5500 };
     boss.maxHp = bossMaxHp();
@@ -1629,6 +1635,7 @@
     if (planMet) { state.plansMet++; log(t("log_plan_ok", { m: money(planBonus) }), "DONE"); }
     state.bestShift = Math.max(state.bestShift, Math.floor(state.shiftParcels));
     state.shiftsDone++;
+    if (state.tut < TUT_FULL) { state.tut++; state.tutNew = state.tut; }
     setTimeout(() => lbSend(true), 1500);
     state.safeShifts++;
     state.shiftSeconds = 0;
@@ -1690,7 +1697,7 @@
     if (briefing || introActive || document.hidden) return;
     cancelFight();
     setZone("line");
-    state.shortRole = pick(ROLE_IDS.filter(r => r !== state.shortRole));   // сегодня здесь не хватает людей
+    state.shortRole = pick(openRoles().filter(r => r !== state.shortRole && r !== "scan")) || "";   // сегодня здесь не хватает людей
     if (!state.shiftPlan) state.shiftPlan = computePlan();
   if (!state.tasks || !state.tasks.length) newTasks();
     briefing = { timers: [], el: null };
@@ -1765,7 +1772,8 @@
     briefing.timers = [];
     $("briefSkip").hidden = true;
     $("briefBubble").hidden = true;
-    showRolePick("shift");
+    if (state.tutNew) tutCard(() => { if (briefing && !rolePick) showRolePick("shift"); });
+    else showRolePick("shift");
   }
   function finishBriefing() {
     if (!briefing) return;
@@ -1952,6 +1960,37 @@
    * The role is picked at the briefing and can be changed after the break.
    * ==================================================================== */
   const ROLE_IDS = ["scan", "sort", "unload", "truck"];
+  /* ---- 1.27: постепенное обучение. Смена 1 — только сканер; 2 — фасовщик и отгрузка; 3 — выгрузка; 4 — вузек и отчёты Norbid. ---- */
+  const TUT_ROLE = { scan: 0, sort: 1, unload: 2, truck: 3 };
+  const TUT_ZONE = { line: 0, out: 1, unload: 2 };
+  const TUT_BOSS = 3;
+  const tutNow = () => (state.tutNew ? state.tutNew - 1 : state.tut || 0);   // новое открывается, когда о нём рассказали
+  const roleOpen = id => tutNow() >= (TUT_ROLE[id] || 0);
+  const zoneOpen = z => tutNow() >= (TUT_ZONE[z] || 0);
+  const bossOpen = () => tutNow() >= TUT_BOSS;
+  const openRoles = () => ROLE_IDS.filter(roleOpen);
+  function tutSync() {
+    const tabs = $("zoneTabs");
+    if (!tabs) return;
+    tabs.querySelectorAll("[data-zone]").forEach(b => { b.hidden = !zoneOpen(b.dataset.zone); });
+    tabs.hidden = !zoneOpen("out");
+    document.body.classList.toggle("tut-boss-locked", !bossOpen());
+    if (!zoneOpen(zone)) setZone("line");
+  }
+  // В начале смены, где что-то открылось: короткая карточка, потом выбор участка.
+  function tutCard(then) {
+    const n = state.tutNew;
+    state.tutNew = 0;
+    tutSync();
+    requestRender();
+    save(false);
+    openModal({
+      icon: ["box", "cage", "truck", "forklift"][n] || "box", eyebrow: t("tut_eyebrow"), title: t(`tut_t${n}`), kind: "tut",
+      html: `<p>${t(`tut_x${n}`)}</p>${n < TUT_FULL ? `<p class="tut-next">${t("tut_next", { n: state.shiftsDone + 2 })}</p>` : `<p class="tut-next">${t("tut_all")}</p>`}`,
+      actions: [{ label: t("tut_ok"), primary: true }],
+      onClose: then
+    });
+  }
   const ROLE_ICON = { scan: "scanner", sort: "cage", unload: "truck", truck: "forklift" };
   const SHORT_MULT = 1.5;                         // где не хватает людей, там платят больше
   const ROLE_XP_STEP = 25;
@@ -2077,14 +2116,24 @@
   }
   function showRolePick(reason) {
     if (rolePick || introActive) return;
-    if (!state.shortRole) state.shortRole = pick(ROLE_IDS.filter(r => r !== "scan"));
+    if (openRoles().length < 2) {                     // первая смена: выбирать пока не из чего
+      if (reason === "shift") finishBriefing();
+      return;
+    }
+    if (!state.shortRole || !roleOpen(state.shortRole)) state.shortRole = pick(openRoles().filter(r => r !== "scan")) || "";
     rolePick = { reason };
     goFloor();
     $("rpTitle").textContent = t(reason === "break" ? "rp_title_break" : reason === "new" ? "rp_title_new" : "rp_title");
-    $("rpSub").textContent = t(reason === "new" ? "rp_sub_new" : "rp_sub", { r: t("role_" + state.shortRole) });
+    $("rpSub").textContent = t(reason === "new" || !state.shortRole ? "rp_sub_new" : "rp_sub", { r: t("role_" + (state.shortRole || "scan")) });
     $("rpCards").innerHTML = ROLE_IDS.map((id, i) => {
       const lvl = roleLevel(id);
       const np = nextPerk(id);
+      if (!roleOpen(id)) return `
+      <button type="button" class="rp-card locked" data-role="${id}" disabled aria-disabled="true">
+        <span class="rp-num">${i + 1}</span>
+        <span class="rp-top"><span class="rp-ic">${icon("lock")}</span><b>${t("role_" + id)}</b></span>
+        <p>${t("tut_role_locked", { n: state.shiftsDone + 1 + (TUT_ROLE[id] - tutNow()) })}</p>
+      </button>`;
       return `
       <button type="button" class="rp-card${id === state.role ? " cur" : ""}${id === state.shortRole ? " short" : ""}" data-role="${id}">
         <span class="rp-num">${i + 1}</span>
@@ -2108,7 +2157,7 @@
     scene.classList.remove("picking");
   }
   function chooseRole(id) {
-    if (!rolePick || !ROLE_IDS.includes(id)) return;
+    if (!rolePick || !ROLE_IDS.includes(id) || !roleOpen(id)) return;
     const reason = rolePick.reason;
     closeRolePick();
     state.rolesSeen = true;
@@ -4474,7 +4523,7 @@
     return ROLE_ZONE[state.role] || "line";
   }
   function setZone(z, manual) {
-    if (!ZONES.includes(z)) z = "line";
+    if (!ZONES.includes(z) || !zoneOpen(z)) z = "line";
     if (briefing && z !== "line") return;
     if (manual) zoneManualAt = performance.now();
     const was = zone;
@@ -4717,80 +4766,326 @@
 
 
   /* ======================================================================
-   * 1.24: общий рейтинг игроков (Firebase Firestore через обычные запросы, без библиотек)
-   * Каждый игрок — анонимный вход Firebase; писать можно только свою строку (так в правилах базы).
+   * Рейтинг (1.24) → 1.26: коллекция «board».
+   * Счёт копится прибавками: шлём только то, что заработано с прошлой отправки на этом устройстве.
+   * Поэтому код сохранения, открытый на другом устройстве, не размножает тебя в рейтинге.
+   * Правила базы не дают счёту расти быстрее LB_RATE в секунду — вписать себе миллиард не выйдет.
+   * Аккаунт (логин + пароль) = тот же вход Firebase на всех устройствах + облачное сохранение.
    * ==================================================================== */
   const LB = {
     key: "AIzaSyAv6DrYSdMlfOFulK1Yyv-tJli8rRJmhDg",
     project: "dpd-warehouse-tycoon",
-    auth: null, lastSent: 0, lastSig: "", sort: "money", cache: {}, open: -1
+    auth: null, lastSent: 0, lastSig: "", sort: "money", cache: {}, open: -1, srv: null, skew: 0, busy: false
   };
-  const LB_STORE = "dpd-lb-auth";
+  const LB_STORE = "dpd-lb-auth", LB_MARK = "dpd-lb-mark", CLOUD_STORE = "dpd-cloud";
+  const LB_COL = "board";
+  const LB_RATE = x => 20000 + 2 * Math.sqrt(Math.max(0, x));   // то же число, что в правилах базы (в секунду)
+  const LB_WINDOW = 900, LB_CREATE = 300000;
+  const LOGIN_DOMAIN = "dpd-warehouse-tycoon.firebaseapp.com";
   const LB_LIVE = /^https?:$/.test(location.protocol);        // с диска (file://) счёт не отправляем
   const LB_DOCS = `projects/${LB.project}/databases/(default)/documents`;
   const LB_FS = `https://firestore.googleapis.com/v1/${LB_DOCS}`;
+  const readJSON = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } };
+  const writeJSON = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } };
+  const fsNum = f => (f ? +(f.integerValue || f.doubleValue || 0) : 0);
+  const fsInt = v => ({ integerValue: String(Math.max(0, Math.floor(v))) });
   const lbName = () => (state.playerName || "").replace(/\s+/g, " ").trim().slice(0, 16);
-  const lbMyId = () => (LB.auth && LB.auth.uid) || (() => { try { return (JSON.parse(localStorage.getItem(LB_STORE) || "null") || {}).uid; } catch (e) { return null; } })();
-  async function lbAuth() {
-    if (LB.auth && Date.now() < LB.auth.exp - 60000) return LB.auth;
-    let saved = null;
-    try { saved = JSON.parse(localStorage.getItem(LB_STORE) || "null"); } catch (e) { /* ignore */ }
-    let j = null;
-    if (saved && saved.refresh) {
-      const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${LB.key}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(saved.refresh)}` });
-      if (r.ok) { const d = await r.json(); j = { uid: d.user_id, idToken: d.id_token, refresh: d.refresh_token, ttl: +d.expires_in }; }
-    }
-    if (!j) {
-      const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${LB.key}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ returnSecureToken: true }) });
-      if (!r.ok) throw new Error(`auth ${r.status}`);
-      const d = await r.json();
-      j = { uid: d.localId, idToken: d.idToken, refresh: d.refreshToken, ttl: +d.expiresIn };
-    }
-    LB.auth = { uid: j.uid, idToken: j.idToken, refresh: j.refresh, exp: Date.now() + (j.ttl || 3600) * 1000 };
-    try { localStorage.setItem(LB_STORE, JSON.stringify({ uid: j.uid, refresh: j.refresh })); } catch (e) { /* ignore */ }
+  const lbMyId = () => (LB.auth && LB.auth.uid) || (readJSON(LB_STORE) || {}).uid || null;
+  const accLogin = () => (LB.auth ? LB.auth.login : (readJSON(LB_STORE) || {}).login) || "";
+  function lbSetAuth(d, login) {
+    LB.auth = { uid: d.uid, idToken: d.idToken, refresh: d.refresh, exp: Date.now() + (d.ttl || 3600) * 1000, login: login || "" };
+    writeJSON(LB_STORE, { uid: d.uid, refresh: d.refresh, login: login || "" });
     return LB.auth;
   }
-  // Отправить свой счёт: не чаще раза в минуту (база сама не пустит чаще 20 секунд).
+  async function lbAuth() {
+    if (LB.auth && Date.now() < LB.auth.exp - 60000) return LB.auth;
+    const saved = readJSON(LB_STORE);
+    if (saved && saved.refresh) {
+      const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${LB.key}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(saved.refresh)}` });
+      if (r.ok) { const d = await r.json(); return lbSetAuth({ uid: d.user_id, idToken: d.id_token, refresh: d.refresh_token, ttl: +d.expires_in }, saved.login); }
+      if (r.status >= 500) throw new Error(`token ${r.status}`);
+      if (saved.login) { writeJSON(CLOUD_STORE, null); toast(t("acc_lost")); }   // аккаунт удалён или пароль сменили — дальше как гость
+    }
+    const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${LB.key}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ returnSecureToken: true }) });
+    if (!r.ok) throw new Error(`auth ${r.status}`);
+    const d = await r.json();
+    return lbSetAuth({ uid: d.localId, idToken: d.idToken, refresh: d.refreshToken, ttl: +d.expiresIn }, "");
+  }
+  // С какого места считать прибавку. Метка своя у каждого устройства и аккаунта и в код сохранения не попадает.
+  function lbMark(uid) {
+    let m = readJSON(LB_MARK);
+    if (!m || m.uid !== uid) m = { uid, m: state.totalEarned, p: state.parcels };
+    m.m = Math.min(m.m, state.totalEarned);     // прогресс откатился (сброс) — считаем от нового места
+    m.p = Math.min(m.p, state.parcels);
+    writeJSON(LB_MARK, m);
+    return m;
+  }
+  // Прогресс заменили целиком (код сохранения, облако, сброс) — заработанное раньше в рейтинг не идёт.
+  function lbRemark() {
+    const uid = lbMyId();
+    writeJSON(LB_MARK, uid ? { uid, m: state.totalEarned, p: state.parcels } : null);
+  }
+  async function lbSrv(a) {
+    const r = await fetch(`${LB_FS}:batchGet?key=${LB.key}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${a.idToken}` }, body: JSON.stringify({ documents: [`${LB_DOCS}/${LB_COL}/${a.uid}`] }) });
+    if (!r.ok) throw new Error(`get ${r.status}`);
+    const x = (await r.json())[0] || {};
+    const now = Date.parse(x.readTime);
+    if (now) LB.skew = now - Date.now();
+    if (!x.found) return { uid: a.uid, missing: true, money: 0, parcels: 0, atMs: 0 };
+    const f = x.found.fields || {};
+    return { uid: a.uid, missing: false, money: fsNum(f.money), parcels: fsNum(f.parcels), atMs: Date.parse(f.at && f.at.timestampValue) || Date.parse(x.found.updateTime) || 0 };
+  }
+  // Отправить прибавку: не чаще раза в минуту (база сама не пустит чаще 20 секунд и быстрее LB_RATE).
   async function lbSend(force) {
-    if (!LB_LIVE || state.lbOff || !state.introDone || !lbName()) return false;
+    if (!LB_LIVE || state.lbOff || !state.introDone || !lbName() || LB.busy) return false;
     const now = Date.now();
     if (now - LB.lastSent < (force ? 21000 : 60000)) return false;
-    const p = { name: lbName(), money: Math.floor(state.totalEarned), parcels: Math.floor(state.parcels), level: Math.floor(state.level), shifts: Math.floor(state.shiftsDone) };
-    const sig = JSON.stringify(p);
-    if (sig === LB.lastSig) return false;
     LB.lastSent = now;
+    LB.busy = true;
     try {
       const a = await lbAuth();
-      const int = v => ({ integerValue: String(Math.max(0, v)) });
-      const body = { writes: [{ update: { name: `${LB_DOCS}/leaders/${a.uid}`, fields: { name: { stringValue: p.name }, money: int(p.money), parcels: int(p.parcels), level: int(Math.max(1, p.level)), shifts: int(p.shifts) } },
-        updateTransforms: [{ fieldPath: "at", setToServerValue: "REQUEST_TIME" }] }] };
+      if (!LB.srv || LB.srv.uid !== a.uid) LB.srv = await lbSrv(a);
+      const s = LB.srv, mk = lbMark(a.uid);
+      let allowM = LB_CREATE * 0.95, allowP = LB_CREATE * 0.95;
+      if (!s.missing) {
+        const dt = Math.min(LB_WINDOW, (Date.now() + LB.skew - s.atMs) / 1000 - 2);
+        if (dt < 21) return false;
+        allowM = dt * LB_RATE(s.money) * 0.95;
+        allowP = dt * LB_RATE(s.parcels) * 0.95;
+      }
+      const incM = Math.floor(Math.max(0, Math.min(state.totalEarned - mk.m, allowM)));
+      const incP = Math.floor(Math.max(0, Math.min(state.parcels - mk.p, allowP)));
+      const meta = { name: lbName(), level: Math.max(1, Math.min(999, Math.floor(state.level))), shifts: Math.min(1000000, Math.floor(state.shiftsDone)) };
+      const sig = JSON.stringify(meta);
+      if (!incM && !incP && (s.missing || sig === LB.lastSig)) return false;    // пустую строку не заводим: в рейтинг попадаешь, когда что-то заработал
+      const body = { writes: [{
+        update: { name: `${LB_DOCS}/${LB_COL}/${a.uid}`, fields: { name: { stringValue: meta.name }, level: fsInt(meta.level), shifts: fsInt(meta.shifts) } },
+        updateMask: { fieldPaths: ["name", "level", "shifts"] },
+        updateTransforms: [
+          { fieldPath: "money", increment: { integerValue: String(incM) } },
+          { fieldPath: "parcels", increment: { integerValue: String(incP) } },
+          { fieldPath: "at", setToServerValue: "REQUEST_TIME" }]
+      }] };
       const r = await fetch(`${LB_FS}:commit?key=${LB.key}`, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", Authorization: `Bearer ${a.idToken}` }, body: JSON.stringify(body) });
-      if (r.ok) { LB.lastSig = sig; LB.cache = {}; return true; }
-    } catch (e) { /* нет сети — попробуем через минуту */ }
+      if (r.ok) {
+        const j = await r.json();
+        const ct = Date.parse(j.commitTime);
+        if (ct) LB.skew = ct - Date.now();
+        mk.m += incM; mk.p += incP;
+        writeJSON(LB_MARK, mk);
+        Object.assign(s, { missing: false, money: s.money + incM, parcels: s.parcels + incP, atMs: ct || Date.now() + LB.skew });
+        LB.lastSig = sig; LB.cache = {};
+        return true;
+      }
+      LB.srv = null;        // база не пустила (например, только что писало другое устройство) — перечитаем строку
+    } catch (e) { /* нет сети — попробуем через минуту */ } finally { LB.busy = false; }
     return false;
   }
-  function lbTick() { if (LB_LIVE && !document.hidden) lbSend(false); }
+  function lbTick() { if (LB_LIVE && !document.hidden) { lbSend(false); cloudPush(false); } }
   async function lbHide() {
     try {
       const a = await lbAuth();
-      await fetch(`${LB_FS}/leaders/${a.uid}?key=${LB.key}`, { method: "DELETE", headers: { Authorization: `Bearer ${a.idToken}` } });
-      LB.cache = {}; LB.lastSig = "";
+      await fetch(`${LB_FS}/${LB_COL}/${a.uid}?key=${LB.key}`, { method: "DELETE", headers: { Authorization: `Bearer ${a.idToken}` } });
+      LB.cache = {}; LB.lastSig = ""; LB.srv = null;
     } catch (e) { /* ignore */ }
   }
   async function lbLoad(sort) {
     const c = LB.cache[sort];
     if (c && Date.now() - c.t < 30000) return c.rows;
-    const body = { structuredQuery: { from: [{ collectionId: "leaders" }], orderBy: [{ field: { fieldPath: sort }, direction: "DESCENDING" }], limit: 50 } };
+    const body = { structuredQuery: { from: [{ collectionId: LB_COL }], orderBy: [{ field: { fieldPath: sort }, direction: "DESCENDING" }], limit: 50 } };
     const r = await fetch(`${LB_FS}:runQuery?key=${LB.key}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     if (!r.ok) throw new Error(`query ${r.status}`);
     const j = await r.json();
-    const num = f => (f ? +(f.integerValue || f.doubleValue || 0) : 0);
     const rows = j.filter(x => x.document).map(x => {
       const f = x.document.fields || {};
-      return { id: x.document.name.split("/").pop(), name: (f.name && f.name.stringValue) || "?", money: num(f.money), parcels: num(f.parcels), level: num(f.level), shifts: num(f.shifts), at: Date.parse(x.document.updateTime) || 0 };
+      return { id: x.document.name.split("/").pop(), name: (f.name && f.name.stringValue) || "?", money: fsNum(f.money), parcels: fsNum(f.parcels), level: fsNum(f.level), shifts: fsNum(f.shifts), at: Date.parse(x.document.updateTime) || 0 };
     });
     LB.cache[sort] = { t: Date.now(), rows };
     return rows;
+  }
+
+  /* ---- 1.26: аккаунт (логин + пароль) и облачное сохранение ---- */
+  const cloudOn = () => LB_LIVE && !!accLogin();
+  const cloudMeta = () => { const c = readJSON(CLOUD_STORE); return c && c.uid === lbMyId() ? c : null; };
+  const cloudSig = () => JSON.stringify([Math.floor(state.totalEarned), Math.floor(state.parcels), state.upgrades, state.level, state.shiftsDone, state.playerName, state.role]);
+  const cloud = { busy: false, last: 0, sig: "" };
+  async function cloudGet(a) {
+    const r = await fetch(`${LB_FS}/saves/${a.uid}?key=${LB.key}`, { headers: { Authorization: `Bearer ${a.idToken}` } });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error(`cloud ${r.status}`);
+    const d = await r.json(), f = d.fields || {};
+    return { data: f.data && f.data.stringValue, money: fsNum(f.money), level: fsNum(f.level), atMs: Date.parse(f.at && f.at.timestampValue) || Date.parse(d.updateTime) || 0, updateTime: d.updateTime };
+  }
+  // mode: false — по таймеру (раз в минуту и только если что-то изменилось), true — сейчас, если изменилось, 2 — сейчас в любом случае
+  async function cloudPush(mode) {
+    if (!cloudOn() || cloud.busy || !state.introDone) return false;
+    const now = Date.now(), sig = cloudSig();
+    if (!mode && (now - cloud.last < 60000 || cloud.auto === false)) return false;
+    if (mode !== 2 && sig === cloud.sig) return false;
+    cloud.busy = true; cloud.last = now;
+    try {
+      const a = await lbAuth();
+      if (!a.login) return false;
+      const meta = cloudMeta();
+      const body = JSON.stringify({ writes: [{
+        update: { name: `${LB_DOCS}/saves/${a.uid}`, fields: { data: { stringValue: serialize() }, build: { stringValue: BUILD }, level: fsInt(state.level), money: fsInt(state.totalEarned) } },
+        updateTransforms: [{ fieldPath: "at", setToServerValue: "REQUEST_TIME" }],
+        currentDocument: meta && meta.updateTime ? { updateTime: meta.updateTime } : { exists: false }
+      }] });
+      const r = await fetch(`${LB_FS}:commit?key=${LB.key}`, { method: "POST", keepalive: body.length < 60000, headers: { "Content-Type": "application/json", Authorization: `Bearer ${a.idToken}` }, body });
+      if (r.ok) {
+        const j = await r.json();
+        writeJSON(CLOUD_STORE, { uid: a.uid, updateTime: j.writeResults[0].updateTime, at: Date.parse(j.commitTime) || Date.now() });
+        cloud.sig = sig;
+        return true;
+      }
+      const err = await r.json().catch(() => ({}));
+      const st = ((Array.isArray(err) ? err[0] : err).error || {}).status;
+      // Облако успели поменять с другого устройства — смотрим, чей прогресс оставить.
+      if (st === "FAILED_PRECONDITION" || st === "ALREADY_EXISTS" || st === "NOT_FOUND") { cloud.sig = ""; setTimeout(() => cloudSync(), 50); }
+    } catch (e) { /* нет сети — в следующий раз */ } finally { cloud.busy = false; }
+    return false;
+  }
+  function decodeCloud(data) {
+    const d = JSON.parse(data);
+    if (!d || typeof d !== "object" || !Array.isArray(d.upgrades)) throw new Error("bad cloud save");
+    return normalize(d);
+  }
+  function applyCloud(next, c, uid) {
+    if (modal.open && modal.dataset.kind === "offline") modal.close();   // «пока тебя не было» уже не про этот прогресс
+    next.lastSaved = Date.now();
+    applyState(next);
+    restartShift(state);
+    requestRender();
+    save(false);
+    writeJSON(CLOUD_STORE, { uid, updateTime: c.updateTime, at: c.atMs });
+    cloud.sig = cloudSig();
+  }
+  function askCloud(next, c, uid) {
+    const sum = s => t("cl_sum", { l: Math.floor(s.level), m: money(s.totalEarned) });
+    openModal({
+      icon: "save", eyebrow: t("cl_eyebrow"), title: t("cl_title"), kind: "cloud",
+      html: `<p>${t("cl_text")}</p>
+        <div class="cl-cmp"><div><small>${t("cl_cloud")}</small><b>${sum(next)}</b><small>${lbAgo(c.atMs).replace(/^\S+\s/, "")}</small></div>
+        <div><small>${t("cl_here")}</small><b>${sum(state)}</b><small>${t("cl_now")}</small></div></div>`,
+      actions: [
+        { label: t("cl_take"), onClick: () => applyCloud(next, c, uid) },
+        { label: t("cl_keep"), primary: true, onClick: () => { writeJSON(CLOUD_STORE, { uid, updateTime: c.updateTime, at: c.atMs }); cloud.sig = ""; setTimeout(() => cloudPush(2), 5200); } }]
+    });
+  }
+  // При входе в игру и когда облако поменялось с другого устройства.
+  async function cloudSync() {
+    if (!cloudOn()) return;
+    try {
+      const a = await lbAuth();
+      if (!a.login) return;
+      const c = await cloudGet(a);
+      const meta = cloudMeta();
+      if (!c || !c.data) { writeJSON(CLOUD_STORE, null); await cloudPush(2); return; }
+      if (meta && meta.updateTime === c.updateTime) { await cloudPush(true); return; }
+      let next;
+      try { next = decodeCloud(c.data); } catch (e) { writeJSON(CLOUD_STORE, { uid: a.uid, updateTime: c.updateTime }); await cloudPush(2); return; }
+      if (next.totalEarned >= state.totalEarned - 1) { applyCloud(next, c, a.uid); toast(t("toast_cloud_loaded")); }
+      else askCloud(next, c, a.uid);
+    } catch (e) { /* нет сети — играем локально */ }
+  }
+  const cleanLogin = v => String(v || "").trim().toLowerCase();
+  const loginOk = l => /^[a-z0-9_.-]{3,20}$/.test(l);
+  async function idt(path, body) {
+    const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:${path}?key=${LB.key}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error((j.error && j.error.message) || `HTTP ${r.status}`);
+    return j;
+  }
+  function accErr(e) {
+    const m = String((e && e.message) || "");
+    if (/EMAIL_EXISTS/.test(m)) return t("acc_err_taken");
+    if (/INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND|USER_NOT_FOUND|INVALID_EMAIL/.test(m)) return t("acc_err_wrong");
+    if (/WEAK_PASSWORD/.test(m)) return t("acc_err_pass");
+    if (/OPERATION_NOT_ALLOWED|ADMIN_ONLY/.test(m)) return t("acc_err_off");
+    if (/TOO_MANY_ATTEMPTS/.test(m)) return t("acc_err_many");
+    return t("acc_err_net");
+  }
+  // Гостя превращаем в аккаунт: тот же вход Firebase, место в рейтинге сохраняется.
+  async function accCreate(login, pass) {
+    const a = await lbAuth();
+    if (a.login) return "same";
+    const d = await idt("update", { idToken: a.idToken, email: `${login}@${LOGIN_DOMAIN}`, password: pass, returnSecureToken: true });
+    lbSetAuth({ uid: d.localId || a.uid, idToken: d.idToken || a.idToken, refresh: d.refreshToken || a.refresh, ttl: +d.expiresIn || 3600 }, login);
+    writeJSON(CLOUD_STORE, null);
+    await cloudPush(2);
+    return "created";
+  }
+  async function accSignIn(login, pass) {
+    const d = await idt("signInWithPassword", { email: `${login}@${LOGIN_DOMAIN}`, password: pass, returnSecureToken: true });
+    const old = readJSON(LB_STORE);
+    if (old && old.uid === d.localId) { lbSetAuth({ uid: d.localId, idToken: d.idToken, refresh: d.refreshToken, ttl: +d.expiresIn }, login); return "same"; }
+    // Прогресс гостя на этом устройстве заменится прогрессом аккаунта — его строка в рейтинге больше не нужна.
+    if (old && old.refresh && !old.login && !state.lbOff) await lbHide();
+    lbSetAuth({ uid: d.localId, idToken: d.idToken, refresh: d.refreshToken, ttl: +d.expiresIn }, login);
+    LB.srv = null; LB.lastSig = ""; LB.cache = {};
+    writeJSON(CLOUD_STORE, null);
+    const c = await cloudGet(LB.auth);
+    if (c && c.data) {
+      let next = null;
+      try { next = decodeCloud(c.data); } catch (e) { /* битое облако — перезапишем */ }
+      if (next) { applyCloud(next, c, d.localId); return "loaded"; }
+      writeJSON(CLOUD_STORE, { uid: d.localId, updateTime: c.updateTime });
+    }
+    lbRemark();
+    await cloudPush(2);
+    return "pushed";
+  }
+  function accOut() {
+    writeJSON(LB_STORE, null); writeJSON(CLOUD_STORE, null); writeJSON(LB_MARK, null);
+    LB.auth = null; LB.srv = null; LB.lastSig = ""; LB.cache = {};
+    cloud.sig = "";
+  }
+  function accRender(box) {
+    if (!box || !box.isConnected) return;
+    if (!LB_LIVE) { box.innerHTML = `<p class="set-note">${t("acc_web_only")}</p>`; return; }
+    const login = accLogin();
+    if (login) {
+      const meta = cloudMeta();
+      box.innerHTML = `<p>${t("acc_in", { l: escapeHtml(login) })} ${meta && meta.at ? t("acc_cloud_at", { a: lbAgo(meta.at).replace(/^\S+\s/, "") }) : t("acc_cloud_never")}</p>
+        <div class="row"><button type="button" class="btn" data-acc="sync">${t("acc_sync")}</button><button type="button" class="btn" data-acc="out">${t("acc_out")}</button></div>
+        <p class="acc-msg" aria-live="polite"></p><small class="acc-small">${t("acc_out_note")}</small>`;
+    } else {
+      box.innerHTML = `<p class="set-note">${t("acc_guest")}</p>
+        <div class="acc-form">
+          <input class="name-input" data-acc-in="login" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="${t("acc_login_ph")}">
+          <input class="name-input" data-acc-in="pass" type="password" maxlength="64" autocomplete="current-password" placeholder="${t("acc_pass_ph")}">
+          <div class="row"><button type="button" class="btn btn-primary" data-acc="create">${t("acc_create")}</button><button type="button" class="btn" data-acc="signin">${t("acc_signin")}</button></div>
+        </div>
+        <p class="acc-msg" aria-live="polite"></p><small class="acc-small">${t("acc_warn")}</small>`;
+    }
+    const msg = box.querySelector(".acc-msg");
+    const say = (text, bad) => { msg.textContent = text; msg.classList.toggle("bad", !!bad); };
+    const lock = on => box.querySelectorAll("button, input").forEach(el => { el.disabled = on; });
+    box.querySelectorAll("[data-acc]").forEach(b => b.addEventListener("click", async () => {
+      const act = b.dataset.acc;
+      if (act === "out") { accOut(); accRender(box); box.querySelector(".acc-msg").textContent = t("acc_ok_out"); return; }
+      if (act === "sync") {
+        lock(true); say(t("acc_busy"));
+        const ok = await cloudPush(2);
+        accRender(box); box.querySelector(".acc-msg").textContent = ok ? t("acc_ok_synced") : t("acc_err_net");
+        return;
+      }
+      const login = cleanLogin(box.querySelector('[data-acc-in="login"]').value);
+      const pass = box.querySelector('[data-acc-in="pass"]').value;
+      if (!loginOk(login)) { say(t("acc_err_login"), true); return; }
+      if (pass.length < 6) { say(t("acc_err_pass"), true); return; }
+      lock(true); say(t("acc_busy"));
+      try {
+        const res = act === "create" ? await accCreate(login, pass) : await accSignIn(login, pass);
+        accRender(box);
+        const done = { created: t("acc_ok_created", { l: login }), loaded: t("acc_ok_loaded", { l: login }), pushed: t("acc_ok_pushed"), same: t("acc_ok_pushed") }[res];
+        box.querySelector(".acc-msg").textContent = done;
+        LB.lastSent = 0; lbSend(true);
+      } catch (e) {
+        lock(false); say(accErr(e), true);
+      }
+    }));
   }
   function lbAgo(ts) {
     const m = Math.floor((Date.now() - ts) / 60000);
@@ -4896,7 +5191,7 @@
   ];
   const taskDef = id => TASK_POOL.find(x => x.id === id);
   const taskReward = () => Math.max(100, Math.round(D.auto * 50 + D.clickPower * 40));
-  const taskFits = d => (!d.workers || D.workers > 0) && (!d.roles || d.roles.includes(state.role));
+  const taskFits = d => (!d.workers || D.workers > 0) && (!d.roles || d.roles.includes(state.role)) && (d.kind !== "boss" || bossOpen());
   const ownTask = d => !!d.roles && d.roles.length === 1;
   function newTasks() {
     const pool = TASK_POOL.filter(taskFits);
@@ -5158,7 +5453,7 @@
     const btn = $("bossBtn"), hint = $("bossHint"), panel = $("bossPanel"), ready = $("bossReady");
     panel.classList.toggle("fighting", boss.active);
     $("bossTimeWrap").hidden = !boss.active;
-    const canStart = !boss.active && !boss.exiting && !briefing && !brk && now >= boss.cooldownUntil;
+    const canStart = bossOpen() && !boss.active && !boss.exiting && !briefing && !brk && now >= boss.cooldownUntil;
     if (boss.active) {
       const left = Math.max(0, (boss.endsAt - now) / 1000);
       $("bossTimeBar").style.width = `${clamp(left / BOSS_TIME * 100, 0, 100)}%`;
@@ -5166,6 +5461,10 @@
       btn.textContent = t("boss_btn_hit", { d: fmt(bossDamage()) });
       const passive = autoPaused() ? 0 : D.auto * eventMult() * BOSS_PASSIVE;
       hint.textContent = t("boss_hint_active", { n: Math.ceil(left) }) + (passive >= 1 ? t("boss_hint_passive", { v: fmtRate(passive) }) : "");
+    } else if (!bossOpen()) {
+      btn.disabled = true;
+      btn.textContent = t("tut_boss_btn");
+      hint.textContent = t("tut_boss_hint", { n: state.shiftsDone + 1 + (TUT_BOSS - tutNow()) });
     } else if (boss.exiting) {
       btn.disabled = true;
       btn.textContent = t("boss_over");
@@ -5342,6 +5641,10 @@
     s.lbOff = saved.lbOff === true;
     // У тех, кто уже играл до 1.4, вступление не показываем принудительно (его можно открыть в настройках).
     s.introDone = saved.introDone === true || (saved.introDone === undefined && (s.parcels > 0 || s.totalEarned > 0));
+    // 1.27: новичку склад открывается по смене за раз. Кто уже играл до этого — всё открыто сразу.
+    s.tut = typeof saved.tut === "number" ? clamp(Math.floor(saved.tut), 0, TUT_FULL)
+      : (s.introDone && ((saved.shiftsDone || 0) >= 1 || saved.rolesSeen === true)) ? TUT_FULL : 0;
+    s.tutNew = typeof saved.tutNew === "number" ? clamp(Math.floor(saved.tutNew), 0, s.tut) : 0;
     return s;
   }
 
@@ -5385,6 +5688,21 @@
     return normalize(data);
   }
 
+  // Новая смена с 00:00 (каждый заход в игру и загрузка облака): недоделанная смена не засчитывается.
+  function restartShift(st) {
+    st.shiftSeconds = 0;
+    st.breakDone = false;
+    st.rested = false;
+    st.energyBuff = false;
+    st.bunBuff = false;
+    st.giftDone = false;
+    st.bumps = 0;
+    st.shiftSort = 0; st.shiftSortBad = 0; st.shiftTrailers = 0; st.shiftTrips = 0;
+    st.couriersSent = 0;
+    st.shiftParcels = 0;
+    st.shiftEarned = 0;
+    st.shiftPlan = computePlan();
+  }
   function applyState(next) {
     if (rolePick) closeRolePick();
     if (briefing) finishBriefing();
@@ -5410,6 +5728,7 @@
     achRows.forEach(r => { r.done = null; });
     portraitKey = null; readyKey = null;
     checkAchievements(true);
+    lbRemark();
     requestRender();
   }
 
@@ -5443,7 +5762,9 @@
   function openSettings() {
     openModal({
       icon: "sliders", eyebrow: t("set_eyebrow"), title: t("set_title"), noAutofocus: true,
-      html: `<h4>${t("set_sound")}</h4>
+      html: `<h4>${t("acc_h")}</h4>
+        <div class="acc" id="accBox"></div>
+        <h4>${t("set_sound")}</h4>
         ${state.sound ? "" : `<p class="set-note">${t("set_sound_off")}</p>`}
         <label class="set-check"><input type="checkbox" id="ambToggle" ${state.ambience ? "checked" : ""}><span>${t("set_amb")}</span></label>
         <div class="row set-vol"><span>${t("set_vol")}</span><input type="range" id="volRange" min="0" max="100" step="5" value="${Math.round(vol() * 100)}"><b id="volVal">${Math.round(vol() * 100)}%</b></div>
@@ -5460,6 +5781,7 @@
         <div class="row"><button type="button" class="btn" id="importBtn">${t("btn_import")}</button><button type="button" class="btn btn-danger" id="resetFromSettings">${t("btn_reset_all")}</button></div>`,
       actions: [{ label: t("btn_close"), primary: true }],
       onOpen: body => {
+        accRender(body.querySelector("#accBox"));
         body.querySelector("#ambToggle").addEventListener("change", e => {
           state.ambience = e.target.checked;
           save(false);
@@ -5694,7 +6016,7 @@
   $("breakSkip").addEventListener("click", () => endBreak(true));
   $("outroSkip").addEventListener("click", skipOutro);
   $("incSpot").addEventListener("click", fixWrongCage);
-  if (/[?&]rtest/.test(location.search)) window.__rt = { get game() { return roleGame; }, get state() { return state; }, chooseRole, showRolePick, startBriefing, startBoss, fitStage, addParked, setZone, get parked() { return PARKED; }, get docks() { return docks; }, get auto() { return D.auto; } };
+  if (/[?&]rtest/.test(location.search)) window.__rt = { get game() { return roleGame; }, get state() { return state; }, chooseRole, showRolePick, startBriefing, startBoss, fitStage, addParked, setZone, get parked() { return PARKED; }, get docks() { return docks; }, get auto() { return D.auto; }, lbSend, cloudPush, cloudSync, openSettings, get LB() { return LB; }, get cloud() { return cloud; } };
   if (/[?&]sndtest/.test(location.search)) window.__snd = { SND, SFX, out, state, ambBuild, AMB, engineStart, engineStop, amb };
   initKitchenControls();
   // Если экран сенсорный, а браузер этого не сообщает, включаем телефонное управление после первого касания.
@@ -5752,7 +6074,7 @@
   document.addEventListener("keyup", e => { if (roleGame && roleGame.key) roleGame.key(e, false); });
   window.addEventListener("blur", () => roleKeys.clear());
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) { hiddenAt = Date.now(); save(false); lbSend(true); return; }
+    if (document.hidden) { hiddenAt = Date.now(); save(false); lbSend(true); cloudPush(true); return; }
     checkUpdate(false);
     if (!hiddenAt) return;
     const away = (Date.now() - hiddenAt) / 1000;
@@ -5803,20 +6125,7 @@
   // Каждый заход — новая смена с 00:00: недоделанная смена не засчитывается (и её нельзя «дофармить» перезаходом).
   const KEEP_SHIFT = /[?&]rtest/.test(location.search) && /[?&]keepshift/.test(location.search);
   const shiftWasOn = state.introDone && state.shiftSeconds >= 20;
-  if (!KEEP_SHIFT) {
-    state.shiftSeconds = 0;
-    state.breakDone = false;
-    state.rested = false;
-    state.energyBuff = false;
-    state.bunBuff = false;
-    state.giftDone = false;
-    state.bumps = 0;
-    state.shiftSort = 0; state.shiftSortBad = 0; state.shiftTrailers = 0; state.shiftTrips = 0;
-    state.couriersSent = 0;
-    state.shiftParcels = 0;
-    state.shiftEarned = 0;
-    state.shiftPlan = computePlan();
-  }
+  if (!KEEP_SHIFT) restartShift(state);
   buildUpgrades();
   buildAchievements();
   checkAchievements(true);
@@ -5831,11 +6140,13 @@
   initOutCrew();
   $("zoneTabs").addEventListener("click", e => {
     const b = e.target.closest("[data-zone]");
-    if (!b || briefing || brk) return;
+    if (!b || briefing || brk || !zoneOpen(b.dataset.zone)) return;
     setZone(b.dataset.zone, true);
   });
   syncScene(false);
+  if (!roleOpen(state.role)) state.role = "scan";
   setRole(state.role);
+  tutSync();
   fitCurve();
   requestAnimationFrame(fitCurve);
   window.addEventListener("resize", fitCurve);
@@ -5874,12 +6185,12 @@
     });
   }
 
-  if (state.introDone && !state.rolesSeen && !brk) setTimeout(() => { if (!briefing && !brk && !outro && !introActive) showRolePick("new"); }, 1200);
+  if (state.introDone && !state.rolesSeen && !brk && openRoles().length > 1) setTimeout(() => { if (!briefing && !brk && !outro && !introActive) showRolePick("new"); }, 1200);
   if (!state.introDone) runIntro();
   else if (offline) {
     log(t("log_offline", { m: money(offline.produced) }), "DONE");
     openModal({
-      icon: "clock", eyebrow: t("off_eyebrow"), title: t("off_title"),
+      icon: "clock", eyebrow: t("off_eyebrow"), title: t("off_title"), kind: "offline",
       html: `<p>${t("off_text", { d: fmtDuration(offline.away), r: Math.round(OFFLINE_RATE * 100), cap: offline.away > OFFLINE_CAP ? t("off_cap") : "" })}</p>
         <div class="report">
           <div><small>${t("lbl_parcels")}</small><b>${fmt(offline.produced)}</b></div>
@@ -5893,4 +6204,6 @@
     setTimeout(() => toast(t("toast_shift_restart")), 900);
   }
   save(false);
+  if (cloudOn()) setTimeout(cloudSync, 400);
+  if (state.introDone && state.tutNew) setTimeout(() => { if (!briefing && !introActive && state.tutNew) tutCard(() => { if (!briefing && !rolePick && openRoles().length > 1) showRolePick("new"); }); }, 1600);
 })();
