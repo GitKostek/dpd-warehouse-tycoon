@@ -36,6 +36,14 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
+## Live rating again 1.30.0
+
+- Back to counting every złoty and every parcel: the rating (collection `score`, fresh start because income is now halved) shows what you earned since you joined it, in whole and unfinished shifts alike. Money and parcels are sent together once a minute and when the game is minimised, so they always match each other.
+- No per-shift limits any more. The database only refuses impossible growth (more than 50 000 + 5·√(score) per second, new rows above 3 000 000), which honest play does not reach with the halved income.
+- The rating panel shows your own score next to your nickname.
+- A save code opened on another device still starts its own count from zero there; an account keeps one shared score.
+- Income stays halved (1.29).
+
 ## Rating by shifts, half income 1.29.0
 
 - Income is halved: every click, the automation, task, boss, rush and level rewards and offline income pay half as much money. Parcel counts stay the same. Upgrade labels show the new values (+0,5 / +2,5 / +10 zł per click).

@@ -1,4 +1,4 @@
-/* DPD Warehouse Tycoon — languages: русский / polski (build 1.29.0)
+/* DPD Warehouse Tycoon — languages: русский / polski (build 1.30.0)
  * window.I18N.t(key, vars) — перевод строки, {name} в строке заменяется на vars.name.
  * В HTML: data-i18n="key" (текст), data-i18n-html="key" (разметка), data-i18n-attr="aria-label:key;title:key".
  * Кнопки с data-lang="ru|pl" переключают язык. Выбор хранится в localStorage отдельно от сохранения игры.
@@ -334,11 +334,8 @@
     lb_error: ["Нет связи с рейтингом. Проверь интернет и открой ещё раз.", "Brak połączenia z rankingiem. Sprawdź internet i otwórz ponownie."],
     lb_empty: ["Пока никого нет. Будь первым!", "Jeszcze nikogo nie ma. Bądź pierwszy!"],
     lb_show_me: ["Показывать меня в рейтинге", "Pokazuj mnie w rankingu"],
-    lb_note: ["Рейтинг считается по сменам. Закончил смену — в рейтинг идёт всё, что ты заработал за неё, но не больше лимита: 1-я смена — до 20 000 zł, 2-я — до 40 000, 10-я — до 200 000. Недоделанная смена не считается. Нажми на строку — увидишь подробности.", "Ranking liczy się zmianami. Kończysz zmianę — do rankingu idzie wszystko, co na niej zarobiłeś, ale nie więcej niż limit: 1. zmiana — do 20 000 zł, 2. — do 40 000, 10. — do 200 000. Niedokończona zmiana się nie liczy. Stuknij wiersz, żeby zobaczyć szczegóły."],
-    lb_next: ["Твоя {k}-я смена в рейтинге: до {m}", "Twoja {k}. zmiana w rankingu: do {m}"],
-    lbl_rating: ["В рейтинг", "Do rankingu"],
-    rep_rating: ["+{m} · +{p} пачек", "+{m} · +{p} paczek"],
-    rep_rating_cap: ["лимит {k}-й смены — {m}", "limit {k}. zmiany — {m}"],
+    lb_note: ["Считается каждый злотый и каждая пачка, которые ты заработал с тех пор, как попал в рейтинг, — и в целой, и в недоделанной смене. Счёт обновляется сам раз в минуту. Играешь на нескольких устройствах — заведи аккаунт в настройках, тогда счёт общий. Нажми на строку — увидишь подробности.", "Liczy się każdy złoty i każda paczka zarobione od chwili, gdy trafiłeś do rankingu — w całej i w niedokończonej zmianie. Wynik aktualizuje się sam co minutę. Grasz na kilku urządzeniach — załóż konto w ustawieniach, wtedy wynik jest wspólny. Stuknij wiersz, żeby zobaczyć szczegóły."],
+    lb_mine: ["Твой счёт: {m} · {p} пачек", "Twój wynik: {m} · {p} paczek"],
     acc_h: ["Аккаунт и облако", "Konto i chmura"],
     acc_guest: ["Сейчас ты гость: прогресс хранится только в этом браузере. С аккаунтом он сохраняется в облаке — можно играть с телефона и компа одним профилем, и в рейтинге ты один.", "Teraz grasz jako gość: postęp jest tylko w tej przeglądarce. Z kontem zapisuje się w chmurze — grasz na telefonie i komputerze jednym profilem i w rankingu jesteś raz."],
     acc_login_ph: ["Логин (латиница, 3–20)", "Login (łacińskie litery, 3–20)"],
@@ -390,7 +387,7 @@
     cl_sum: ["Ур. {l} · {m}", "Poz. {l} · {m}"],
     cl_take: ["Взять из облака", "Weź z chmury"],
     cl_keep: ["Оставить это устройство", "Zostaw to urządzenie"],
-    lb_details: ["Смен в рейтинге: {s} · Пачек: {p} · Заработано: {m} · Уровень {l}", "Zmian w rankingu: {s} · Paczek: {p} · Zarobione: {m} · Poziom {l}"],
+    lb_details: ["Пачек: {p} · Заработано: {m} · Уровень {l} · Смен: {s}", "Paczek: {p} · Zarobione: {m} · Poziom {l} · Zmian: {s}"],
     lb_ago_now: ["обновлено только что", "zaktualizowano przed chwilą"],
     lb_ago_min: ["обновлено {n} мин назад", "zaktualizowano {n} min temu"],
     lb_ago_h: ["обновлено {n} ч назад", "zaktualizowano {n} godz. temu"],
