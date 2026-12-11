@@ -12,7 +12,7 @@
   const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
   const SAVE_KEY = "dpd-warehouse-tycoon-v1";
   const SAVE_VERSION = 4;
-  const BUILD = "1.24.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+  const BUILD = "1.25.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
   const CODE_PREFIX = "DPDWT2:";
   const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
   const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
@@ -21,8 +21,9 @@
   const COURIER_AT = 330;                 // 05:30 — к воротам подъезжают курьеры
   const COURIERS = 12, COURIER_GAP = 7;   // 12 машин за смену, новая примерно каждые 7 минут
   const SHIFT_BONUS = 0.10;       // премия в конце смены — 10% от заработанного за смену
-  const OFFLINE_CAP = 4 * 3600;   // офлайн-доход начисляется максимум за 4 часа
-  const OFFLINE_RATE = 0.5;       // ...и на половине обычной скорости
+  const OFFLINE_CAP = 3600;       // пока тебя нет, засчитывается максимум 1 час...
+  const OFFLINE_RATE = 0.05;      // ...и бригада без начальника работает на 5% обычной скорости
+  const AFK_AFTER = 300;          // 5 минут без единого действия — ты «АФК», линия тоже на 5%
   const BOSS_TIME = 30;           // секунд на проверку начальника
   const BOSS_PASSIVE = 0.25;      // доля автоматики, которая идёт в урон по начальнику
   const TASK_LIFETIME = 2600;     // сколько живёт задание Kacper
@@ -108,11 +109,21 @@
       <path d="M25.4 6.2q1.4-.8 2.6.2M30.8 3.4q1.6-.4 2.4.8M35.6 4.4q1.4.2 1.8 1.4" stroke="${tint(c, 0.45)}" stroke-width=".5" fill="none"/>`,
     long: c => `<path d="M22.6 12.4q-.8-8.4 7.4-10q7-1.2 10.4 3.6q-3.6-.8-6.4.6q-2 2.4-1.6 5.6l-2-.4q-1.6-2.2-3.4-1.2q-1 1.4-.8 3.8l-2 .6q-1.4-1.2-1.6-2.6z" fill="${c}"/>`,
     bun: c => `<circle cx="23.4" cy="5" r="3.6" fill="${c}"/><path d="M22.6 12.4q-.8-8.4 7.4-10q7-1.2 10.4 3.6q-3.2-.6-5.6.8q-1.4 2.2-1 5l-1.8-.4q-1.4-2.6-3.6-1.4q-1 1.6-.6 4.6l-2.4.6q-2.4-.6-2.8-2.8z" fill="${c}"/>`,
+    // прямые волосы до шеи, ровная чёлка до бровей, ухо закрыто
+    neck: c => `<path d="M21.6 21.8q-1.8-9.4.4-14.2q2.8-5.8 9.8-6q7.8.2 10.2 6.6q.4 1.6-.2 3.2q-.8-1-1.6-1.2q-3.2-1.4-6.8-.8q-2.6.6-3.4 2.4q-.8 2.8.6 6.4q.8 3.2-1.4 4.8l-2.8.6q-2.4-.2-3.6-1.4z" fill="${c}"/>
+      <path d="M33.6 6l-.4 3.6M36.6 6.2l-.2 3.4M39.4 7l-.1 2.6M26.4 9.6q-1 5.4.4 10.8" stroke="${tint(c, 0.4)}" stroke-width=".45" fill="none"/>`,
+    // прямые волосы средней длины, пробор сбоку, до мочки уха
+    mid: c => `<path d="M22 20.2q-1.8-8.6.6-13.4q2.8-5 9.6-5.2q7.6.2 9.8 6q-2.6-1.4-5.4-1.2q-3.2.4-4.8 2.4q-1.6 2.2-1.2 5.4q.6 3.2-.4 6l-2.6.6q-2.8-.2-5.6-.6z" fill="${c}"/>
+      <path d="M27 4.4q4-1.2 8.4.6M25 7q3.6-2 8-1.4M24.6 11q-.6 3.6.4 6.6" stroke="${tint(c, 0.35)}" stroke-width=".45" fill="none"/>`,
     hood: c => `<path d="M21.4 27.6q-3.4-8.4-1.2-16q2.6-9.2 11.8-9.8q8.4 0 10.6 6.8q-4.6-2.6-9.6-1.2q-3.6 1.6-4 7.6l.6 13.2z" fill="${tint(c, 0.15)}"/>
       <path d="M33 7.4q-3.6 1.6-4 7.6l.6 13" stroke="${tint(c, -0.3)}" stroke-width=".8" fill="none"/>`
   };
-  const HAIR_BACK = { long: c => `<path d="M23 9.4q-3.6 7.4-1.8 18l4.6 1.4q-.4-8.6 1.6-14z" fill="${c}"/>` };
-  function workerSVG({ hair = "#3a2a20", style = "short", phones = "", top = "#3a414a", pants = "#262a2f", vest = "#e9c548", broad = false, skin = "#d6a37c", tool = "", lower = "", stripe = false, beard = false, glove = W_GLOVE, pose = "" } = {}) {
+  const HAIR_BACK = {
+    long: c => `<path d="M23 9.4q-3.6 7.4-1.8 18l4.6 1.4q-.4-8.6 1.6-14z" fill="${c}"/>`,
+    neck: c => `<path d="M22.8 9q-3.2 7.4-1.4 14.6l5.6.8q-.6-7.6 1-13.2z" fill="${c}"/>`,
+    mid: c => `<path d="M22.8 9.6q-2.8 6.4-1.2 12.4l4.6.4q-.6-6.8.8-11.6z" fill="${c}"/>`
+  };
+  function workerSVG({ hair = "#3a2a20", style = "short", phones = "", top = "#3a414a", pants = "#262a2f", vest = "#e9c548", broad = false, skin = "#d6a37c", tool = "", lower = "", stripe = false, beard = false, glove = W_GLOVE, pose = "", eye = "", nose = "", freckles = false, coat = "" } = {}) {
     const O = W_INK, sk2 = tint(skin, -0.16), t2 = tint(top, -0.28), p2 = tint(pants, -0.3), lo = lower || top, lo2 = tint(lo, -0.28);
     const v2 = vest ? tint(vest, -0.16) : "";
     // плечи и бёдра — точки, вокруг которых двигаются руки и ноги (см. styles.css)
@@ -127,8 +138,10 @@
       <path d="M20.3 46.6h19.2l.1 3.4h-19.4zM20.2 53.2h19.4l-.1 3.4h-19.3z" fill="${W_REFL}" stroke="${W_REFL_E}" stroke-width=".4"/>
       <rect x="31.4" y="28.8" width="3" height="17.6" fill="${W_REFL}" stroke="${W_REFL_E}" stroke-width=".4"/>
       <path d="M29.2 27.2v33" stroke-width=".45" stroke="${v2}"/>` : `
-      <path d="M23.6 49.4h12.2l.8 8h-13.8z" fill="${tint(lo, -0.12)}"/><path d="M23.6 49.4q6-1.4 12.2 0" stroke-width=".5" fill="none"/>
-      <path d="M30.6 27.4l-.6 7.4M32.6 27.6l.4 6.8" stroke="${tint(top, 0.5)}" stroke-width=".6" fill="none"/>`;
+      ${coat === "puffer" ? `<path d="M19.2 36.6h21M19 43.4h21.6M19.2 50.2h21.2M19.4 57h21" stroke="${tint(top, -0.32)}" stroke-width=".6" fill="none"/><path d="M29.6 27.4v33" stroke="${tint(top, 0.45)}" stroke-width=".6"/><path d="M24.6 26.4q4.8 2.4 9.8-.2l.6 2.8q-5.4 2.2-10.8 0z" fill="${tint(top, -0.12)}"/>`
+        : coat === "zip" ? `<path d="M29.4 27.2v33" stroke="#cfd3d5" stroke-width=".55"/><path d="M24.6 26.6q4.6 2.2 9.6-.2l.4 2.4q-5.2 2-10.4 0z" fill="${tint(top, -0.15)}"/><path d="M21.6 46h5.6M32.4 46h5.6" stroke="${tint(top, -0.35)}" stroke-width=".6"/>`
+        : `<path d="M23.6 49.4h12.2l.8 8h-13.8z" fill="${tint(lo, -0.12)}"/><path d="M23.6 49.4q6-1.4 12.2 0" stroke-width=".5" fill="none"/>
+      <path d="M30.6 27.4l-.6 7.4M32.6 27.6l.4 6.8" stroke="${tint(top, 0.5)}" stroke-width=".6" fill="none"/>`}`;
     const torsoW = broad ? `transform="matrix(1.12 0 0 1 -3.5 0)"` : "";
     const beardSvg = beard
       ? `<path d="M30.6 17.4q1.4 5.4 6.4 6q4 .2 5.4-2.8q-1.6.8-3.6.4q-2.6-.6-3.4-2.6z" fill="${hair}" opacity=".9"/>`
@@ -161,7 +174,10 @@
       <path d="M23 12.6q0-9.6 9-10q8.4 0 9.8 7.6l1.8 4.2q.4 1.2-.8 1.4l-1.2.2l.4 3q0 2.8-2.6 3.2l-2.8.3q-1.2 2.6-4.8 2.6q-5.4-.2-7.6-4.8q-1.6-3.4-1.4-7.7z" fill="${skin}"/>
       ${beardSvg}
       <ellipse cx="29" cy="13.6" rx="1.8" ry="2.6" fill="${sk2}"/><path d="M28.4 12.4q1.2.8.6 2.6" fill="none" stroke-width=".5"/>
-      <path d="M36.6 11q1.4-1 2.6 0q-1.3.8-2.6 0z" fill="#2a201c" stroke-width=".4"/>
+      ${nose === "big" ? `<path d="M41.2 9.4q3.6 2.6 4.8 5.8q.2 1.4-1.4 1.6l-3.2.2" fill="${skin}"/><path d="M42.8 15.4q.9.4 1.6.1" stroke-width=".45" fill="none"/>` : ""}
+      ${eye ? `<path d="M36.3 11q1.6-1.4 3.2 0q-1.6 1.1-3.2 0z" fill="#f6f4ee" stroke-width=".35"/><circle cx="38.1" cy="11" r=".85" fill="${eye}" stroke="none"/><circle cx="38.3" cy="11" r=".38" fill="#1a1412" stroke="none"/>`
+        : `<path d="M36.6 11q1.4-1 2.6 0q-1.3.8-2.6 0z" fill="#2a201c" stroke-width=".4"/>`}
+      ${freckles ? `<g fill="#b96a3e" opacity=".8" stroke="none"><circle cx="35.2" cy="15" r=".38"/><circle cx="36.7" cy="16" r=".32"/><circle cx="38" cy="15.2" r=".36"/><circle cx="34.3" cy="16.4" r=".3"/><circle cx="39.6" cy="14.3" r=".3"/><circle cx="36" cy="14" r=".28"/></g>` : ""}
       <path d="M35.8 8.6q2-1 3.9-.2" stroke="${tint(hair, -0.1)}" stroke-width="1" fill="none" stroke-linecap="round"/>
       <path d="M39.6 18.6q1.2.4 2.2-.2" stroke-width=".6" fill="none" stroke-linecap="round"/>
       ${(HAIR[style] || HAIR.short)(hair)}${cans}
@@ -884,6 +900,17 @@
     { hair: "#4a3426", style: "bun", top: "#3a3f45", pants: "#1f2124", vest: "#c9ec3c", stripe: true, w: 35 }
   ];
   const SKINS = ["#d6a37c", "#c08a64", "#e3b48f", "#a8714e", "#d9a47e", "#e8bd98"];
+  // Друзья с работы: едут с тобой на автобусе после смены (уже в своей одежде).
+  const FRIEND_LOOKS = [
+    { hair: "#e6c56e", style: "short", skin: "#f1d2b8", eye: "#4f7fb8", top: "#2b3a55", pants: "#2e3a4f", coat: "puffer" },                     // блондин
+    { hair: "#16171a", style: "neck", skin: "#ecc9a6", eye: "#3b2416", top: "#1d1f22", pants: "#4a5a78", coat: "zip" },                        // волосы по шею
+    { hair: "#b4492a", style: "short", skin: "#f3d6c2", eye: "#3c8c4e", freckles: true, top: "#5b6b3a", pants: "#2c3036", coat: "zip" },      // рыжий, зелёные глаза
+    { hair: "#1b1a1c", style: "mid", skin: "#e2b894", eye: "#6a4426", nose: "big", top: "#6b7075", pants: "#1f2226" }                          // большой нос, карие глаза
+  ];
+  const CASUAL_TOPS = ["#3a3f45", "#7a2f2f", "#2f4a3a", "#43383a", "#1f3a5c", "#5a5148", "#2b2e32"];
+  // Та же внешность, но без жилетки, перчаток и сканера: смена кончилась.
+  const casualLook = (look, i) => ({ ...look, vest: null, tool: "", stripe: false, lower: "", glove: look.skin || "#d6a37c",
+    top: look.vest ? CASUAL_TOPS[i % CASUAL_TOPS.length] : look.top, coat: look.coat || (i % 3 === 0 ? "puffer" : i % 3 === 1 ? "zip" : "") });
   const PLAYER_LOOK = { hair: "#3a2a20", style: "short", phones: "#e52b3c", top: "#2e3440", pants: "#23272c", vest: "#e9c548", tool: "scanner" };
   const FOREMAN_LOOK = { hair: "#8d9397", style: "buzz", top: "#c42f2a", lower: "#17191b", pants: "#1d1f22", vest: null, broad: true, tool: "clipboard" };
   function makeMember(cls, svg, parent) {
@@ -3976,12 +4003,17 @@
     // Выходим из склада: сначала ты, потом бригадир и остальные.
     const box = $("oCrew");
     box.innerHTML = "";
-    const list = [{ look: PLAYER_LOOK, me: true }];
-    if (crew.foreman) list.push({ look: FOREMAN_LOOK });
-    crew.bots.forEach(b => list.push({ look: b.look }));
-    crew.extras.forEach(e => list.push({ look: e.look }));
+    const list = [{ look: casualLook({ ...PLAYER_LOOK, top: "#2b2e32", coat: "zip" }, 0), me: true }];
+    FRIEND_LOOKS.forEach(l => list.push({ look: casualLook(l, 0) }));
+    if (crew.foreman) list.push({ look: casualLook(FOREMAN_LOOK, 1) });
+    crew.bots.forEach((b, i) => list.push({ look: casualLook(b.look, i + 2) }));
+    crew.extras.forEach((e, i) => list.push({ look: casualLook(e.look, i + 5) }));
     const DOOR_X = 11;
-    const offsets = [0, -10, 10, -20, 20, -30, 30, -37];
+    // Места на остановке: все в ряд (два ряда вглубь), ты посередине, друзья рядом с тобой, никто никого не закрывает.
+    const N = list.length, gap = Math.min(10, 82 / Math.max(1, N));
+    const xs = Array.from({ length: N }, (_, k) => 50 + (k - (N - 1) / 2) * gap);
+    const mid = Math.floor((N - 1) / 2), order = [mid];
+    for (let d = 1; order.length < N; d++) { if (mid + d < N) order.push(mid + d); if (mid - d >= 0) order.push(mid - d); }
     const OUT_STEP = Math.min(380, Math.round(3000 / Math.max(1, list.length)));
     list.forEach((item, i) => {
       const el = document.createElement("div");
@@ -3998,7 +4030,8 @@
       el.style.opacity = "0";
       el.style.scale = ".72";
       box.appendChild(el);
-      const p = { el, me: !!item.me, x: DOOR_X, y: 37, spot: { x: clamp(52 + offsets[i % offsets.length], 8, 92), y: 3 + (i % 2) * 4 } };
+      const k = order[i];
+      const p = { el, me: !!item.me, x: DOOR_X, y: 37, spot: { x: clamp(xs[k], 6, 94), y: 3 + (k % 2) * 4 } };
       outro.people.push(p);
       later(500 + i * OUT_STEP, () => { el.style.opacity = "1"; oMove(p, p.spot.x, p.spot.y, 2); });
     });
@@ -4454,7 +4487,31 @@
     [["zoneEyebrow", tk[0]], ["zoneTitle", tk[1]]].forEach(([id, key]) => { const el = $(id); if (el && el.dataset.i18n !== key) { el.dataset.i18n = key; el.textContent = t(key); } });
     zoneTabs();
     zoneBadges();
+    if (was !== z && z === "unload") resyncWalkers(ul.crew);
+    if (was !== z && z === "out") resyncWalkers([...outCrew, ...docks.map(d => d.busy).filter(Boolean)]);
     if (was !== z && z === "unload") for (let k = 0; k < 3; k++) setTimeout(() => inclineBox(k % 2 ? "i56" : "i57"), k * 500);
+  }
+  // Зона была скрыта, а люди в ней «шли» — продолжаем их шаг с того места, где они сейчас по времени,
+  // иначе они стоят на месте и перебирают ногами.
+  function resyncWalkers(list) {
+    const now = performance.now(), [front, back] = depthRange();
+    list.forEach(m => {
+      const v = m && m.mv;
+      if (!v || m.dead || !m.el.isConnected) return;
+      const left = v.t0 + v.dur - now;
+      if (left < 60) return;
+      const lp = livePos(m), el = m.el;
+      el.style.transition = "none";
+      el.style.left = `${lp.x}%`;
+      el.style.bottom = `${front + (back - front) * lp.d}%`;
+      el.style.scale = (1 - lp.d * 0.17).toFixed(3);
+      void el.offsetWidth;
+      const sec = (left / 1000).toFixed(2);
+      el.style.transition = `left ${sec}s linear, bottom ${sec}s linear, scale ${sec}s linear`;
+      el.style.left = `${v.x1}%`;
+      el.style.bottom = `${front + (back - front) * v.d1}%`;
+      el.style.scale = (1 - v.d1 * 0.17).toFixed(3);
+    });
   }
   function zoneTabs() {
     const mine = myZone();
@@ -4564,7 +4621,7 @@
     ul.crew = [];
     tdocks().forEach(el => { el.classList.add("open"); el.querySelector(".dock-light").classList.add("on"); });
     // у 55 и 58 носят из прицепа на палеты, у 56 ставят коробки на наклонную ленту
-    [[14, 12], [36, null], [80, 74]].forEach(([dx, px]) => {
+    [[14, 19.5], [36, null], [80, 66.5]].forEach(([dx, px]) => {
       const m = makeColleague("", dx, 1, $("crewUnload"));
       m.dock = dx; m.pal = px;
       m.resume = () => unloaderThink(m);
@@ -4580,7 +4637,7 @@
     if (m.pal === null) return botWait(m, rand(1500, 2600), () => { restartClass(m.el, "bend"); inclineBox("i56"); botWait(m, 500, again); });
     botGo(m, m.dock + rand(-2, 2), () => botBend(m, () => {
       m.el.classList.add("carrying");
-      botGo(m, m.pal + rand(-3, 3), () => botBend(m, () => { m.el.classList.remove("carrying"); botWait(m, rand(300, 900), again); }), rand(0, 0.15));
+      botGo(m, m.pal + rand(-1, 1), () => botBend(m, () => { m.el.classList.remove("carrying"); botWait(m, rand(300, 900), again); }), rand(0, 0.08));
     }), 1);
   }
   // Ты на выгрузке — стоишь в воротах 57.
@@ -5290,7 +5347,7 @@
 
   function serialize() {
     state.record = Math.max(state.record, state.parcels);
-    state.lastSaved = Date.now();
+    state.lastSaved = hiddenAt || Date.now();
     // Производные значения тоже пишем — для совместимости со старыми сборками.
     return JSON.stringify({ ...state, auto: D.auto, clickPower: D.clickPower, workers: D.workers });
   }
@@ -5356,11 +5413,14 @@
     requestRender();
   }
 
+  // Доход, пока тебя нет (игра закрыта, вкладка свёрнута, комп уснул): максимум 1 час и только 5% скорости.
+  const awayPay = sec => (D.auto > 0 && !autoPaused()) ? D.auto * Math.min(sec, OFFLINE_CAP) * OFFLINE_RATE : 0;
   function applyOffline() {
     const away = (Date.now() - state.lastSaved) / 1000;
     if (away < 60 || D.auto <= 0) return null;
     const sec = Math.min(away, OFFLINE_CAP);
-    const produced = D.auto * sec * OFFLINE_RATE;
+    const produced = awayPay(away);
+    if (produced <= 0) return null;
     state.parcels += produced;
     state.money += produced;
     state.totalEarned += produced;
@@ -5369,12 +5429,12 @@
   }
 
   function catchUp(sec) {
-    if (D.auto <= 0 || autoPaused()) return;
-    const produced = D.auto * sec;
+    const produced = awayPay(sec);
+    if (produced <= 0) return;
     state.parcels += produced;
     earn(produced);
     state.record = Math.max(state.record, state.parcels);
-    toast(t("toast_catchup", { m: money(produced) }));
+    if (sec >= 60) toast(t("toast_catchup", { d: fmtDuration(sec), m: money(produced) }));
   }
 
   /* ======================================================================
@@ -5479,8 +5539,9 @@
     state.playSeconds++;
     state.shiftSeconds++;
 
+    syncAfk();
     if (D.auto > 0 && !autoPaused() && !brk) {
-      const produced = D.auto * (state.rested ? RESTED_MULT : 1);
+      const produced = D.auto * (state.rested ? RESTED_MULT : 1) * (isAfk() ? OFFLINE_RATE : 1);
       state.parcels += produced;
       state.shiftParcels += produced;
       state.record = Math.max(state.record, state.parcels);
@@ -5516,6 +5577,22 @@
 
   let lastWall = Date.now();
   let acc = 0;
+  let hiddenAt = 0;
+  let lastInput = Date.now();
+  const isAfk = () => Date.now() - lastInput > AFK_AFTER * 1000;
+  function markInput() {
+    const was = isAfk();
+    lastInput = Date.now();
+    if (was) { syncAfk(); toast(t("toast_afk_back")); }
+  }
+  function syncAfk() {
+    const on = isAfk() && D.auto > 0;
+    const n = $("afkNote");
+    if (n && n.hidden === on) n.hidden = !on;
+  }
+  ["pointerdown", "keydown", "wheel", "touchstart"].forEach(ev => window.addEventListener(ev, markInput, { passive: true, capture: true }));
+  let lastMove = 0;
+  window.addEventListener("pointermove", () => { const n = Date.now(); if (n - lastMove > 1000) { lastMove = n; markInput(); } }, { passive: true });
   let introActive = false;
   let loopErrors = 0;
   function loop() {
@@ -5523,6 +5600,7 @@
     try { ambTick(performance.now()); } catch (e) { /* звук не обязателен */ }
   }
   function loopBody() {
+    if (document.hidden) { lastWall = Date.now(); acc = 0; return; }     // свёрнутая вкладка = пауза, а не ферма
     if (introActive || briefing || outro || rolePick) { lastWall = Date.now(); acc = 0; if (briefing) renderCombo(); return; }
     const wall = Date.now();
     acc += clamp(wall - lastWall, 0, 24 * 3600 * 1000);
@@ -5616,7 +5694,7 @@
   $("breakSkip").addEventListener("click", () => endBreak(true));
   $("outroSkip").addEventListener("click", skipOutro);
   $("incSpot").addEventListener("click", fixWrongCage);
-  if (/[?&]rtest/.test(location.search)) window.__rt = { get game() { return roleGame; }, get state() { return state; }, chooseRole, showRolePick, startBriefing, startBoss, fitStage, addParked, setZone, get parked() { return PARKED; }, get docks() { return docks; } };
+  if (/[?&]rtest/.test(location.search)) window.__rt = { get game() { return roleGame; }, get state() { return state; }, chooseRole, showRolePick, startBriefing, startBoss, fitStage, addParked, setZone, get parked() { return PARKED; }, get docks() { return docks; }, get auto() { return D.auto; } };
   if (/[?&]sndtest/.test(location.search)) window.__snd = { SND, SFX, out, state, ambBuild, AMB, engineStart, engineStop, amb };
   initKitchenControls();
   // Если экран сенсорный, а браузер этого не сообщает, включаем телефонное управление после первого касания.
@@ -5673,7 +5751,15 @@
 
   document.addEventListener("keyup", e => { if (roleGame && roleGame.key) roleGame.key(e, false); });
   window.addEventListener("blur", () => roleKeys.clear());
-  document.addEventListener("visibilitychange", () => { if (document.hidden) { save(false); lbSend(true); } else checkUpdate(false); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { hiddenAt = Date.now(); save(false); lbSend(true); return; }
+    checkUpdate(false);
+    if (!hiddenAt) return;
+    const away = (Date.now() - hiddenAt) / 1000;
+    hiddenAt = 0;
+    lastWall = Date.now(); acc = 0; lastInput = Date.now();
+    if (away >= 60) { catchUp(away); requestRender(); }
+  });
   $("lbBtn").addEventListener("click", openLeaderboard);
 
   /* ---- Auto-update: a page left open on a phone (or a home-screen icon) reloads itself when a new version is out ---- */
@@ -5714,6 +5800,23 @@
   load();
   recompute();
   const offline = applyOffline();
+  // Каждый заход — новая смена с 00:00: недоделанная смена не засчитывается (и её нельзя «дофармить» перезаходом).
+  const KEEP_SHIFT = /[?&]rtest/.test(location.search) && /[?&]keepshift/.test(location.search);
+  const shiftWasOn = state.introDone && state.shiftSeconds >= 20;
+  if (!KEEP_SHIFT) {
+    state.shiftSeconds = 0;
+    state.breakDone = false;
+    state.rested = false;
+    state.energyBuff = false;
+    state.bunBuff = false;
+    state.giftDone = false;
+    state.bumps = 0;
+    state.shiftSort = 0; state.shiftSortBad = 0; state.shiftTrailers = 0; state.shiftTrips = 0;
+    state.couriersSent = 0;
+    state.shiftParcels = 0;
+    state.shiftEarned = 0;
+    state.shiftPlan = computePlan();
+  }
   buildUpgrades();
   buildAchievements();
   checkAchievements(true);
@@ -5777,13 +5880,17 @@
     log(t("log_offline", { m: money(offline.produced) }), "DONE");
     openModal({
       icon: "clock", eyebrow: t("off_eyebrow"), title: t("off_title"),
-      html: `<p>${t("off_text", { d: fmtDuration(offline.away), cap: offline.away > OFFLINE_CAP ? t("off_cap") : "" })}</p>
+      html: `<p>${t("off_text", { d: fmtDuration(offline.away), r: Math.round(OFFLINE_RATE * 100), cap: offline.away > OFFLINE_CAP ? t("off_cap") : "" })}</p>
         <div class="report">
           <div><small>${t("lbl_parcels")}</small><b>${fmt(offline.produced)}</b></div>
           <div class="accent"><small>${t("lbl_earned")}</small><b>+${money(offline.produced)}</b></div>
-        </div>`,
+        </div>
+        ${KEEP_SHIFT ? "" : `<p>${t("off_shift")}</p>`}`,
       actions: [{ label: t("btn_collect"), primary: true }]
     });
+  } else if (shiftWasOn && !KEEP_SHIFT) {
+    log(t("log_shift_restart", { n: pad(state.shiftsDone + 1) }));
+    setTimeout(() => toast(t("toast_shift_restart")), 900);
   }
   save(false);
 })();

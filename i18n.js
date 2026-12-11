@@ -1,4 +1,4 @@
-/* DPD Warehouse Tycoon — languages: русский / polski (build 1.24.0)
+/* DPD Warehouse Tycoon — languages: русский / polski (build 1.25.0)
  * window.I18N.t(key, vars) — перевод строки, {name} в строке заменяется на vars.name.
  * В HTML: data-i18n="key" (текст), data-i18n-html="key" (разметка), data-i18n-attr="aria-label:key;title:key".
  * Кнопки с data-lang="ru|pl" переключают язык. Выбор хранится в localStorage отдельно от сохранения игры.
@@ -172,7 +172,7 @@
     combo_streak: ["{n} подряд", "{n} z rzędu"],
     toast_saved: ["Прогресс сохранён на этом устройстве", "Postęp zapisany na tym urządzeniu"],
     toast_save_fail: ["Не удалось сохранить прогресс в браузере", "Nie udało się zapisać postępu w przeglądarce"],
-    toast_catchup: ["Пока вкладка была свёрнута, линия заработала {m}", "Gdy karta była w tle, linia zarobiła {m}"],
+    toast_catchup: ["Тебя не было {d}: без тебя линия наскребла {m}", "Nie było cię {d}: bez ciebie linia uzbierała {m}"],
     set_eyebrow: ["Настройки", "Ustawienia"],
     set_title: ["Звук, язык и сохранения", "Dźwięk, język i zapisy"],
     set_text: ["Прогресс хранится в этом браузере. Чтобы перенести его на телефон или другой компьютер, скопируй код и вставь его там.", "Postęp jest zapisany w tej przeglądarce. Aby przenieść go na telefon lub inny komputer, skopiuj kod i wklej go tam."],
@@ -212,8 +212,13 @@
     log_offline: ["Ночная смена без тебя: +{m}", "Nocna zmiana bez ciebie: +{m}"],
     off_eyebrow: ["Пока тебя не было", "Gdy cię nie było"],
     off_title: ["Склад работал без тебя", "Magazyn pracował bez ciebie"],
-    off_text: ["Тебя не было {d}. Бригада держала линию на половине обычной скорости{cap}.", "Nie było cię {d}. Brygada utrzymywała linię na połowie zwykłej prędkości{cap}."],
-    off_cap: [" (учитываются максимум 4 часа)", " (liczą się maksymalnie 4 godziny)"],
+    off_text: ["Тебя не было {d}. Без начальника бригада еле шевелилась: {r}% обычной скорости{cap}.", "Nie było cię {d}. Bez szefa brygada ledwo się ruszała: {r}% zwykłej prędkości{cap}."],
+    off_cap: [" (засчитывается максимум 1 час)", " (liczy się maksymalnie 1 godzina)"],
+    off_shift: ["Недоделанная смена сгорела — начинаем новую с 00:00.", "Niedokończona zmiana przepadła — zaczynamy nową od 00:00."],
+    log_shift_restart: ["Перезаход: смена {n} начата заново с 00:00", "Ponowne wejście: zmiana {n} od nowa od 00:00"],
+    toast_shift_restart: ["Перезаход — смена началась заново", "Ponowne wejście — zmiana od nowa"],
+    afk_note: ["АФК: без тебя линия на 5% скорости — нажми что-нибудь", "AFK: bez ciebie linia na 5% — kliknij cokolwiek"],
+    toast_afk_back: ["Ты вернулся — линия снова в полную силу", "Wróciłeś — linia znowu na pełnej mocy"],
     btn_collect: ["Забрать и работать", "Odbierz i do pracy"],
     toast_lang: ["Язык: русский", "Język: polski"],
     gen_task: ["Лови задание!|Срочно!|Ещё одно!", "Łap zadanie!|Pilne!|Jeszcze jedno!"],

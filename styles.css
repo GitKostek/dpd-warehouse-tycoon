@@ -2782,3 +2782,12 @@ body.touch-ui .tk-job .tk-horn { display: none; }
 .lb-opt { display: flex; align-items: center; gap: 8px; font: 600 13px var(--sans); color: #c1c8c9; cursor: pointer; }
 .lb-opt input { width: 18px; height: 18px; accent-color: var(--yellow); }
 .lb-note { margin: 0; font: 500 12px/1.45 var(--sans); color: #8c9698; }
+/* Выгрузка: палеты стоят ближе к нам, чем грузчики, — люди не «влезают» в коробки. */
+.zv-pallets { z-index: 4; }
+.warehouse-scene.outro-on .zone-tabs, .warehouse-scene.on-break .zone-tabs { display: none; }
+.o-person:has(.you-tag) .chat { bottom: calc(100% + 18px); }
+
+/* 1.25: АФК — линия на 5% */
+.afk-note { position: absolute; left: 50%; top: 46px; z-index: 30; transform: translateX(-50%); max-width: calc(100% - 24px); padding: 5px 10px; border: 2px solid #1b1c1a; border-radius: 3px; background: #f2d34a; color: #17191b; font: 800 11px/1.25 var(--sans); text-align: center; box-shadow: 0 2px 0 #1b1c1a; pointer-events: none; }
+.afk-note[hidden] { display: none; }
+.warehouse-scene.outro-on .afk-note, .warehouse-scene.briefing .afk-note { display: none; }

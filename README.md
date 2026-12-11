@@ -36,6 +36,22 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
+## Anti-AFK 1.25.0
+
+- Income while you are away (game closed, tab in the background, computer asleep) counts at most 1 hour and runs at 5% speed. Before it was 4 hours at 50% (and a background tab earned at full speed for up to a day).
+- A background tab is paused: the shift clock, events and income stop until you come back.
+- 5 minutes without any click, key, scroll or mouse move puts the line at 5% with a yellow "АФК" note; any action brings full speed back.
+- Every new visit starts a new shift from 00:00. An unfinished shift is dropped and cannot be finished by reloading. Shift number, money and upgrades stay.
+- Max offline payout: 180 seconds of automation.
+
+## Fixes 1.24.1
+
+- Unload workers stand beside the pallets instead of on top of them; pallets are drawn in front of the crew.
+- People in a zone you were not watching keep walking from where they really are when you switch back (no more walking in place or jumping).
+- After the shift everyone waits for the bus in their own clothes: jackets and hoodies instead of vests and gloves.
+- Four friends join you at the bus stop: a blond guy, a Korean guy with neck-length hair, a redhead with green eyes and freckles, and a guy with a big nose, brown eyes and straight medium black hair.
+- Everyone stands in one spread-out row at the stop, you in the middle; your speech bubble no longer covers your name.
+
 ## Leaderboard 1.24.0
 
 - New trophy button in the top bar opens the leaderboard of all players: top 50 by money earned over the whole game, or by parcels. Tap a row to see the nickname, parcels, money, level, shifts and when the score was last updated. Your row is highlighted, and you can change your nickname (up to 16 characters) right there or hide yourself from the leaderboard.
@@ -358,7 +374,7 @@ Saves from 1.0–1.1 are migrated automatically (same `localStorage` key).
 - Timed supervisor challenge / boss rewards.
 - 8-minute shifts with end-of-shift reports.
 - Achievements and local records.
-- Browser-based autosave, offline income and a save code for moving between devices.
+- Browser-based autosave, small capped offline income and a save code for moving between devices.
 
 ## Important limitations
 
