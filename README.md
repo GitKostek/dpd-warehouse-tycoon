@@ -36,6 +36,14 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
+## Rating by shifts, half income 1.29.0
+
+- Income is halved: every click, the automation, task, boss, rush and level rewards and offline income pay half as much money. Parcel counts stay the same. Upgrade labels show the new values (+0,5 / +2,5 / +10 zł per click).
+- New rating (collection `rating`, starts from zero). It only changes when you finish a shift: the money and parcels earned during that shift go in, but not more than the shift limit. Your k-th shift in the rating can add up to k × 20 000 zł and k × 40 000 parcels (1st — 20 000 zł, 2nd — 40 000, 10th — 200 000). An unfinished shift does not count.
+- The database accepts at most one shift every 7 minutes and checks the limit itself, so nobody can get millions in the first shift or type a score in the console.
+- The shift report shows what went into the rating and, if it was cut, the limit. The rating panel shows the limit of your next shift.
+- Shifts that could not be sent (no internet, or too early) wait and are sent later.
+
 ## Depth 1.28.0
 
 - Unloading: people, the feed belt, the inclined belts and the pallets are drawn in depth order. Whoever works in a dock door stands behind the belt (the belt hides their legs); whoever is on the floor is in front of it. Nobody looks like they stand on the belt any more.

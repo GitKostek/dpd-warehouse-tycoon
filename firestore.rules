@@ -2,18 +2,19 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Рейтинг (с версии 1.26). Счёт копится прибавками и не может расти быстрее,
-    // чем реально заработать: 20 000 + 2·√(счёт) в секунду, максимум за 15 минут.
-    match /board/{uid} {
+    // Рейтинг (с версии 1.29) считается по сменам.
+    // Одна запись = одна законченная смена: не чаще раза в 7 минут,
+    // и за k-ю смену можно прибавить не больше k × 20 000 zł и k × 40 000 пачек.
+    match /rating/{uid} {
       allow get: if true;
       allow list: if request.query.limit <= 200;
       allow delete: if isMe(uid);
-      allow create: if isMe(uid) && boardShape()
-        && request.resource.data.money <= 300000
-        && request.resource.data.parcels <= 300000;
-      allow update: if isMe(uid) && boardShape()
-        && request.time > resource.data.at + duration.value(20, 's')
-        && slowGrowth('money') && slowGrowth('parcels');
+      allow create: if isMe(uid) && ratingShape()
+        && request.resource.data.shifts == 1
+        && request.resource.data.shiftAt == request.time
+        && request.resource.data.money <= 20000
+        && request.resource.data.parcels <= 40000;
+      allow update: if isMe(uid) && ratingShape() && (renameOnly() || oneMoreShift());
     }
 
     // Облачное сохранение: только владелец аккаунта с логином и паролем.
@@ -28,7 +29,10 @@ service cloud.firestore {
         && (resource == null || request.time > resource.data.at + duration.value(5, 's'));
     }
 
-    // Старый рейтинг версий 1.24–1.25: только чтение.
+    // Старые рейтинги (1.24–1.28): только чтение.
+    match /board/{uid} {
+      allow list: if request.query.limit <= 200;
+    }
     match /leaders/{uid} {
       allow list: if request.query.limit <= 200;
     }
@@ -37,25 +41,35 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
 
-    function boardShape() {
+    function ratingShape() {
       let d = request.resource.data;
-      return d.keys().hasOnly(['name', 'money', 'parcels', 'level', 'shifts', 'at'])
+      return d.keys().hasOnly(['name', 'money', 'parcels', 'shifts', 'level', 'at', 'shiftAt'])
         && d.name is string && d.name.size() >= 1 && d.name.size() <= 16
         && d.money is int && d.money >= 0
         && d.parcels is int && d.parcels >= 0
+        && d.shifts is int && d.shifts >= 1
         && d.level is int && d.level >= 1 && d.level <= 999
-        && d.shifts is int && d.shifts >= 0 && d.shifts <= 1000000
-        && d.at == request.time;
+        && d.at == request.time
+        && d.shiftAt is timestamp;
     }
 
-    function slowGrowth(field) {
-      let was = resource.data[field];
-      let cur = request.resource.data[field];
-      let ms = request.time.toMillis() - resource.data.at.toMillis();
-      let rate = 20000.0 + 2.0 * math.sqrt(float(was));
-      return cur <= was
-        || (ms >= 900000 && float(cur - was) <= 900.0 * rate)
-        || (ms < 900000 && float(cur - was) * 1000.0 <= float(ms) * rate);
+    // Сменить ник или уровень можно когда угодно, но счёт при этом не меняется.
+    function renameOnly() {
+      let d = request.resource.data;
+      let o = resource.data;
+      return d.money == o.money && d.parcels == o.parcels
+        && d.shifts == o.shifts && d.shiftAt == o.shiftAt;
+    }
+
+    // Ещё одна законченная смена.
+    function oneMoreShift() {
+      let d = request.resource.data;
+      let o = resource.data;
+      return d.shifts == o.shifts + 1
+        && d.shiftAt == request.time
+        && request.time > o.shiftAt + duration.value(7, 'm')
+        && d.money >= o.money && d.money - o.money <= 20000 * d.shifts
+        && d.parcels >= o.parcels && d.parcels - o.parcels <= 40000 * d.shifts;
     }
   }
 }

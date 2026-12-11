@@ -12,12 +12,13 @@
   const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
   const SAVE_KEY = "dpd-warehouse-tycoon-v1";
   const SAVE_VERSION = 4;
-  const BUILD = "1.28.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+  const BUILD = "1.29.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
   const CODE_PREFIX = "DPDWT2:";
   const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
   const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
   const BREAK_AT = 240, BREAK_LEN = 30;   // перерыв 04:00–04:30 (игровые минуты от начала смены)
   const TUT_FULL = 3;                     // сколько шагов обучения (после 3-й смены открыто всё)
+  const PAY = 0.5;                        // 1.29: доход в 2 раза меньше (посылок столько же, денег за них — половина)
   const RESTED_MULT = 1.15;               // досидели перерыв — бригада быстрее до конца смены
   const COURIER_AT = 330;                 // 05:30 — к воротам подъезжают курьеры
   const COURIERS = 12, COURIER_GAP = 7;   // 12 машин за смену, новая примерно каждые 7 минут
@@ -342,13 +343,13 @@
 
   // Порядок первых пяти улучшений менять нельзя: он совпадает с форматом сохранений 1.0–1.1.
   const UPGRADES = [
-    { id: "scanner", name: "Профессиональный сканер", desc: "Увеличивает оплату за ручную сортировку", icon: "scanner", base: 35, growth: 1.62, click: 1, effect: "+1 zł за клик", scene: "Табло на воротах сканера" },
+    { id: "scanner", name: "Профессиональный сканер", desc: "Увеличивает оплату за ручную сортировку", icon: "scanner", base: 35, growth: 1.62, click: 1, effect: "+0,5 zł за клик", scene: "Табло на воротах сканера" },
     { id: "belt", name: "Конвейерная лента", desc: "Автоматически обрабатывает посылки", icon: "line", base: 90, growth: 1.62, auto: 1, effect: "+1 посылка / сек", scene: "Лента крутится быстрее" },
     { id: "worker", name: "Сотрудник на линии", desc: "Нанять ещё одного работника склада", icon: "helmet", base: 190, growth: 1.62, auto: 3, workers: 1, effect: "+3 посылки / сек", scene: "Новый человек на складе" },
-    { id: "energy", name: "Энергетик XXL", desc: "Сомнительная, но эффективная мотивация", icon: "can", base: 350, growth: 1.62, click: 5, effect: "+5 zł за клик", scene: "Холодильник, бригада бегает быстрее" },
+    { id: "energy", name: "Энергетик XXL", desc: "Сомнительная, но эффективная мотивация", icon: "can", base: 350, growth: 1.62, click: 5, effect: "+2,5 zł за клик", scene: "Холодильник, бригада бегает быстрее" },
     { id: "sorter", name: "Автоматический сортировщик", desc: "Промышленная система сортировки", icon: "sorter", base: 700, growth: 1.62, auto: 8, effect: "+8 посылок / сек", scene: "Машина на ленте" },
     { id: "forklift", name: "Погрузчик", desc: "Паллеты переезжают сами. Почти.", icon: "forklift", base: 2500, growth: 1.55, auto: 20, req: 5, effect: "+20 посылок / сек", scene: "Ездит по складу" },
-    { id: "ring", name: "Кольцевой сканер", desc: "Сканер на пальце: руки свободны, темп выше", icon: "barcode", base: 3200, growth: 1.6, click: 20, req: 6, effect: "+20 zł за клик", scene: "Двойной луч сканера" },
+    { id: "ring", name: "Кольцевой сканер", desc: "Сканер на пальце: руки свободны, темп выше", icon: "barcode", base: 3200, growth: 1.6, click: 20, req: 6, effect: "+10 zł за клик", scene: "Двойной луч сканера" },
     { id: "brigadier", name: "Опытный бригадир", desc: "Раздаёт задачи так, что линия не простаивает", icon: "clipboard", base: 6000, growth: 1.9, autoMult: 0.1, req: 8, effect: "+10% к автоматике", scene: "Командует сменой" },
     { id: "robot", name: "Робот-паллетайзер", desc: "Не устаёт, не опаздывает, не просит отпуск", icon: "robot", base: 15000, growth: 1.55, auto: 60, req: 12, effect: "+60 посылок / сек", scene: "Грузит паллеты" }
   ];
@@ -466,7 +467,7 @@
     const scaled = Math.max(1, D.clickPower * 3) * clicks + D.auto * BOSS_PASSIVE * 14;
     return Math.round(Math.max(base, scaled));
   }
-  const bossReward = () => Math.round(Math.max(200 * Math.pow(state.bossLevel, 1.3), (D.auto + D.clickPower * 4) * 45));
+  const bossReward = () => Math.round(Math.max(200 * Math.pow(state.bossLevel, 1.3), (D.auto + D.clickPower * 4) * 45) * PAY);
 
   const fresh = () => ({
     version: SAVE_VERSION,
@@ -1203,7 +1204,7 @@
   }
   function catchRush() {
     if (!rush.visible) return;
-    const reward = Math.max(50, Math.round(D.auto * eventMult() * 25 + D.clickPower * 30));
+    const reward = Math.max(25, Math.round((D.auto * eventMult() * 25 + D.clickPower * 30) * PAY));
     earn(reward);
     addXP(15);
     state.rushCaught++;
@@ -1231,7 +1232,7 @@
     while (state.xp >= state.level * 100) {
       state.xp -= state.level * 100;
       state.level++;
-      const bonus = state.level * 25;
+      const bonus = Math.round(state.level * 25 * PAY);
       earn(bonus);
       toast(t("toast_level", { l: state.level, m: money(bonus) }));
       log(t("log_level", { l: state.level, m: money(bonus) }), "LVL");
@@ -1251,7 +1252,7 @@
     $("parcelInfo").textContent = currentParcel.info;
   }
 
-  const clickReward = () => currentParcel.pay * D.clickPower * eventMult() * comboMult() * (state.energyBuff ? ENERGY_MULT : 1);
+  const clickReward = () => currentParcel.pay * D.clickPower * PAY * eventMult() * comboMult() * (state.energyBuff ? ENERGY_MULT : 1);
 
   function scan() {
     if (outro) return;
@@ -1632,6 +1633,7 @@
       state.shiftTrips ? t("rep_truck", { n: fmt(state.shiftTrips), b: state.bumps }) : ""
     ].filter(Boolean).join(" · ");
     earn(bonus + planBonus);
+    report.rating = rtPush(state.shiftEarned, state.shiftParcels);     // в рейтинг: заработанное за смену, но не больше лимита смены
     if (planMet) { state.plansMet++; log(t("log_plan_ok", { m: money(planBonus) }), "DONE"); }
     state.bestShift = Math.max(state.bestShift, Math.floor(state.shiftParcels));
     state.shiftsDone++;
@@ -1668,6 +1670,7 @@
           <div><small>${t("lbl_best")}</small><b>${fmt(state.bestShift)}</b></div>
           <div class="wide ${planMet ? "ok" : "bad"}"><small>${t("lbl_plan")}</small><b>${planText}</b></div>
           ${report.roles ? `<div class="wide"><small>${t("lbl_roles")}</small><b>${report.roles}</b></div>` : ""}
+          ${report.rating ? `<div class="wide rep-rt"><small>${t("lbl_rating")}</small><b>${t("rep_rating", { m: money(report.rating.m), p: fmt(report.rating.p) })}</b>${report.rating.capped ? `<em>${t("rep_rating_cap", { k: report.rating.k, m: money(report.rating.lim.m) })}</em>` : ""}</div>` : ""}
         </div>
         <p>${t("report_next")}</p>`,
       actions: [
@@ -2005,7 +2008,7 @@
   const PERKS = { sort: [3, 5, 8], unload: [3, 5, 8], truck: [3, 5, 8] };
   const perk = (id, n) => !!PERKS[id] && roleLevel(id) >= PERKS[id][n];
   const roleMult = (id = state.role) => (1 + (roleLevel(id) - 1) * 0.05) * (state.shortRole === id ? SHORT_MULT : 1);
-  const basePay = () => D.clickPower * eventMult() * (state.energyBuff ? ENERGY_MULT : 1);
+  const basePay = () => D.clickPower * PAY * eventMult() * (state.energyBuff ? ENERGY_MULT : 1);
   const scanReward = () => clickReward() * roleMult("scan");
   let rolePick = null;          // открыт выбор участка: { reason: "shift" | "break" | "new" }
   let roleGame = null;          // мини-игра текущей роли
@@ -4793,10 +4796,10 @@
 
 
   /* ======================================================================
-   * Рейтинг (1.24) → 1.26: коллекция «board».
-   * Счёт копится прибавками: шлём только то, что заработано с прошлой отправки на этом устройстве.
-   * Поэтому код сохранения, открытый на другом устройстве, не размножает тебя в рейтинге.
-   * Правила базы не дают счёту расти быстрее LB_RATE в секунду — вписать себе миллиард не выйдет.
+   * Рейтинг 1.29: коллекция «rating», счёт идёт по сменам.
+   * Закончил смену — в рейтинг уходит то, что заработано за эту смену, но не больше лимита смены:
+   * k-я смена в рейтинге — до k × RT_M зл и k × RT_P пачек. Смена в рейтинг — не чаще раза в 7 минут.
+   * Всё это проверяют правила базы, так что вписать себе миллионы с консоли или за первую смену нельзя.
    * Аккаунт (логин + пароль) = тот же вход Firebase на всех устройствах + облачное сохранение.
    * ==================================================================== */
   const LB = {
@@ -4804,10 +4807,11 @@
     project: "dpd-warehouse-tycoon",
     auth: null, lastSent: 0, lastSig: "", sort: "money", cache: {}, open: -1, srv: null, skew: 0, busy: false
   };
-  const LB_STORE = "dpd-lb-auth", LB_MARK = "dpd-lb-mark", CLOUD_STORE = "dpd-cloud";
-  const LB_COL = "board";
-  const LB_RATE = x => 20000 + 2 * Math.sqrt(Math.max(0, x));   // то же число, что в правилах базы (в секунду)
-  const LB_WINDOW = 900, LB_CREATE = 300000;
+  const LB_STORE = "dpd-lb-auth", RT_QUEUE = "dpd-rt-queue", CLOUD_STORE = "dpd-cloud";
+  const LB_COL = "rating";
+  const RT_M = 20000, RT_P = 40000;                 // лимит k-й смены: k × 20 000 зл и k × 40 000 пачек (как в правилах базы)
+  const RT_GAP = 7 * 60 * 1000;                     // смены в рейтинг — не чаще раза в 7 минут
+  const rtLimit = k => ({ m: RT_M * k, p: RT_P * k });
   const LOGIN_DOMAIN = "dpd-warehouse-tycoon.firebaseapp.com";
   const LB_LIVE = /^https?:$/.test(location.protocol);        // с диска (file://) счёт не отправляем
   const LB_DOCS = `projects/${LB.project}/databases/(default)/documents`;
@@ -4838,73 +4842,93 @@
     const d = await r.json();
     return lbSetAuth({ uid: d.localId, idToken: d.idToken, refresh: d.refreshToken, ttl: +d.expiresIn }, "");
   }
-  // С какого места считать прибавку. Метка своя у каждого устройства и аккаунта и в код сохранения не попадает.
-  function lbMark(uid) {
-    let m = readJSON(LB_MARK);
-    if (!m || m.uid !== uid) m = { uid, m: state.totalEarned, p: state.parcels };
-    m.m = Math.min(m.m, state.totalEarned);     // прогресс откатился (сброс) — считаем от нового места
-    m.p = Math.min(m.p, state.parcels);
-    writeJSON(LB_MARK, m);
-    return m;
+  // Законченные смены ждут отправки здесь (если нет сети или база просит подождать 7 минут).
+  function rtQueue() {
+    const q = readJSON(RT_QUEUE);
+    return q && Array.isArray(q.items) ? q : { uid: lbMyId(), items: [] };
   }
-  // Прогресс заменили целиком (код сохранения, облако, сброс) — заработанное раньше в рейтинг не идёт.
-  function lbRemark() {
-    const uid = lbMyId();
-    writeJSON(LB_MARK, uid ? { uid, m: state.totalEarned, p: state.parcels } : null);
+  function rtPush(m, p) {
+    if (!LB_LIVE || state.lbOff) return null;
+    const q = rtQueue();
+    if (q.uid && lbMyId() && q.uid !== lbMyId()) q.items = [];
+    q.uid = lbMyId() || q.uid;
+    q.items.push({ m: Math.max(0, Math.floor(m)), p: Math.max(0, Math.floor(p)) });
+    q.items = q.items.slice(-3);
+    writeJSON(RT_QUEUE, q);
+    // сколько из этого реально пойдёт в рейтинг — для отчёта смены
+    const k = (LB.srv && LB.srv.uid === lbMyId() && !LB.srv.missing ? LB.srv.shifts : (LB.srv && LB.srv.uid === lbMyId() ? 0 : -1)) + q.items.length;
+    if (k < 1) return { m: q.items[q.items.length - 1].m, p: q.items[q.items.length - 1].p, k: 0 };
+    const lim = rtLimit(k), it = q.items[q.items.length - 1];
+    return { m: Math.min(it.m, lim.m), p: Math.min(it.p, lim.p), k, capped: it.m > lim.m || it.p > lim.p, lim };
   }
+  // Прогресс заменили целиком (облако, другой аккаунт) — смены этого устройства остаются за тем, кто их отработал.
+  function lbRemark() { /* с 1.29 рейтинг идёт по сменам — пересчитывать нечего */ }
   async function lbSrv(a) {
     const r = await fetch(`${LB_FS}:batchGet?key=${LB.key}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${a.idToken}` }, body: JSON.stringify({ documents: [`${LB_DOCS}/${LB_COL}/${a.uid}`] }) });
     if (!r.ok) throw new Error(`get ${r.status}`);
     const x = (await r.json())[0] || {};
     const now = Date.parse(x.readTime);
     if (now) LB.skew = now - Date.now();
-    if (!x.found) return { uid: a.uid, missing: true, money: 0, parcels: 0, atMs: 0 };
+    if (!x.found) return { uid: a.uid, missing: true, money: 0, parcels: 0, shifts: 0, shiftAtMs: 0, name: "", level: 0 };
     const f = x.found.fields || {};
-    return { uid: a.uid, missing: false, money: fsNum(f.money), parcels: fsNum(f.parcels), atMs: Date.parse(f.at && f.at.timestampValue) || Date.parse(x.found.updateTime) || 0 };
+    return { uid: a.uid, missing: false, money: fsNum(f.money), parcels: fsNum(f.parcels), shifts: fsNum(f.shifts), level: fsNum(f.level),
+      name: (f.name && f.name.stringValue) || "", shiftAtMs: Date.parse(f.shiftAt && f.shiftAt.timestampValue) || 0 };
   }
-  // Отправить прибавку: не чаще раза в минуту (база сама не пустит чаще 20 секунд и быстрее LB_RATE).
+  // Раз в минуту: отправить законченную смену (если есть) или новый ник.
   async function lbSend(force) {
     if (!LB_LIVE || state.lbOff || !state.introDone || !lbName() || LB.busy) return false;
     const now = Date.now();
-    if (now - LB.lastSent < (force ? 21000 : 60000)) return false;
+    if (now - LB.lastSent < (force ? 15000 : 60000)) return false;
+    const q = rtQueue();
+    const renamed = LB.srv && !LB.srv.missing && LB.srv.uid === lbMyId() && LB.srv.name !== lbName();
+    if (!q.items.length && !renamed && !force && LB.srv) return false;
     LB.lastSent = now;
     LB.busy = true;
     try {
       const a = await lbAuth();
+      if (q.uid !== a.uid) { if (q.uid) q.items = []; q.uid = a.uid; writeJSON(RT_QUEUE, q); }
       if (!LB.srv || LB.srv.uid !== a.uid) LB.srv = await lbSrv(a);
-      const s = LB.srv, mk = lbMark(a.uid);
-      let allowM = LB_CREATE * 0.95, allowP = LB_CREATE * 0.95;
-      if (!s.missing) {
-        const dt = Math.min(LB_WINDOW, (Date.now() + LB.skew - s.atMs) / 1000 - 2);
-        if (dt < 21) return false;
-        allowM = dt * LB_RATE(s.money) * 0.95;
-        allowP = dt * LB_RATE(s.parcels) * 0.95;
+      const s = LB.srv, name = lbName(), level = Math.max(1, Math.min(999, Math.floor(state.level)));
+      const doc = `${LB_DOCS}/${LB_COL}/${a.uid}`;
+      let body = null, inc = null;
+      if (q.items.length) {
+        if (!s.missing && Date.now() + LB.skew - s.shiftAtMs < RT_GAP + 3000) return false;   // база примет только через 7 минут после прошлой смены
+        const k = (s.missing ? 0 : s.shifts) + 1, lim = rtLimit(k), it = q.items[0];
+        inc = { m: Math.min(it.m, lim.m), p: Math.min(it.p, lim.p), k };
+        body = { writes: [{
+          update: { name: doc, fields: { name: { stringValue: name }, level: fsInt(level) } },
+          updateMask: { fieldPaths: ["name", "level"] },
+          updateTransforms: [
+            { fieldPath: "money", increment: { integerValue: String(inc.m) } },
+            { fieldPath: "parcels", increment: { integerValue: String(inc.p) } },
+            { fieldPath: "shifts", increment: { integerValue: "1" } },
+            { fieldPath: "at", setToServerValue: "REQUEST_TIME" },
+            { fieldPath: "shiftAt", setToServerValue: "REQUEST_TIME" }]
+        }] };
+      } else if (!s.missing && (s.name !== name || s.level !== level)) {
+        body = { writes: [{
+          update: { name: doc, fields: { name: { stringValue: name }, level: fsInt(level) } },
+          updateMask: { fieldPaths: ["name", "level"] },
+          updateTransforms: [{ fieldPath: "at", setToServerValue: "REQUEST_TIME" }],
+          currentDocument: { exists: true }
+        }] };
       }
-      const incM = Math.floor(Math.max(0, Math.min(state.totalEarned - mk.m, allowM)));
-      const incP = Math.floor(Math.max(0, Math.min(state.parcels - mk.p, allowP)));
-      const meta = { name: lbName(), level: Math.max(1, Math.min(999, Math.floor(state.level))), shifts: Math.min(1000000, Math.floor(state.shiftsDone)) };
-      const sig = JSON.stringify(meta);
-      if (!incM && !incP && (s.missing || sig === LB.lastSig)) return false;    // пустую строку не заводим: в рейтинг попадаешь, когда что-то заработал
-      const body = { writes: [{
-        update: { name: `${LB_DOCS}/${LB_COL}/${a.uid}`, fields: { name: { stringValue: meta.name }, level: fsInt(meta.level), shifts: fsInt(meta.shifts) } },
-        updateMask: { fieldPaths: ["name", "level", "shifts"] },
-        updateTransforms: [
-          { fieldPath: "money", increment: { integerValue: String(incM) } },
-          { fieldPath: "parcels", increment: { integerValue: String(incP) } },
-          { fieldPath: "at", setToServerValue: "REQUEST_TIME" }]
-      }] };
+      if (!body) return false;
       const r = await fetch(`${LB_FS}:commit?key=${LB.key}`, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", Authorization: `Bearer ${a.idToken}` }, body: JSON.stringify(body) });
       if (r.ok) {
         const j = await r.json();
         const ct = Date.parse(j.commitTime);
         if (ct) LB.skew = ct - Date.now();
-        mk.m += incM; mk.p += incP;
-        writeJSON(LB_MARK, mk);
-        Object.assign(s, { missing: false, money: s.money + incM, parcels: s.parcels + incP, atMs: ct || Date.now() + LB.skew });
-        LB.lastSig = sig; LB.cache = {};
+        s.name = name; s.level = level;
+        if (inc) {
+          q.items.shift();
+          writeJSON(RT_QUEUE, q);
+          Object.assign(s, { missing: false, money: s.money + inc.m, parcels: s.parcels + inc.p, shifts: inc.k, shiftAtMs: ct || Date.now() + LB.skew });
+        }
+        LB.cache = {};
         return true;
       }
-      LB.srv = null;        // база не пустила (например, только что писало другое устройство) — перечитаем строку
+      LB.srv = null;        // база не пустила (например, смену уже записало другое устройство) — перечитаем строку
     } catch (e) { /* нет сети — попробуем через минуту */ } finally { LB.busy = false; }
     return false;
   }
@@ -4914,6 +4938,7 @@
       const a = await lbAuth();
       await fetch(`${LB_FS}/${LB_COL}/${a.uid}?key=${LB.key}`, { method: "DELETE", headers: { Authorization: `Bearer ${a.idToken}` } });
       LB.cache = {}; LB.lastSig = ""; LB.srv = null;
+      writeJSON(RT_QUEUE, null);
     } catch (e) { /* ignore */ }
   }
   async function lbLoad(sort) {
@@ -5065,7 +5090,7 @@
     return "pushed";
   }
   function accOut() {
-    writeJSON(LB_STORE, null); writeJSON(CLOUD_STORE, null); writeJSON(LB_MARK, null);
+    writeJSON(LB_STORE, null); writeJSON(CLOUD_STORE, null); writeJSON(RT_QUEUE, null);
     LB.auth = null; LB.srv = null; LB.lastSig = ""; LB.cache = {};
     cloud.sig = "";
   }
@@ -5153,7 +5178,9 @@
     const id = lbMyId();
     const pos = rows ? rows.findIndex(r => r.id === id) : -1;
     const where = state.lbOff ? t("lb_me_off") : !rows ? "" : pos >= 0 ? t("lb_me_rank", { n: pos + 1 }) : t("lb_me_out");
-    me.innerHTML = `<span>${t("lb_you")}</span><b>${escapeHtml(lbName() || "—")}</b><small>${where}</small><button type="button" class="lb-edit">${t("lb_edit")}</button>`;
+    const k = (LB.srv && LB.srv.uid === id && !LB.srv.missing ? LB.srv.shifts : 0) + 1;
+    const next = state.lbOff || !LB_LIVE ? "" : `<small class="lb-next">${t("lb_next", { k, m: money(rtLimit(k).m) })}</small>`;
+    me.innerHTML = `<span>${t("lb_you")}</span><b>${escapeHtml(lbName() || "—")}</b><small>${where}</small><button type="button" class="lb-edit">${t("lb_edit")}</button>${next}`;
     me.querySelector(".lb-edit").addEventListener("click", () => {
       me.innerHTML = `<input class="lb-name" maxlength="16" spellcheck="false" value="${escapeHtml(lbName())}" placeholder="${t("name_ph")}"><button type="button" class="lb-edit lb-ok">${t("lb_save")}</button>`;
       const inp = me.querySelector(".lb-name");
@@ -5218,7 +5245,7 @@
     { id: "r_ontime", kind: "r_ontime", goals: [3, 4, 5], max: true, roles: ["truck"] }
   ];
   const taskDef = id => TASK_POOL.find(x => x.id === id);
-  const taskReward = () => Math.max(100, Math.round(D.auto * 50 + D.clickPower * 40));
+  const taskReward = () => Math.max(50, Math.round((D.auto * 50 + D.clickPower * 40) * PAY));
   const taskFits = d => (!d.workers || D.workers > 0) && (!d.roles || d.roles.includes(state.role)) && (d.kind !== "boss" || bossOpen());
   const ownTask = d => !!d.roles && d.roles.length === 1;
   function newTasks() {
@@ -5514,7 +5541,7 @@
   function render() {
     renderQueued = false;
     const mult = eventMult();
-    const rate = autoPaused() ? 0 : D.auto * mult;
+    const rate = autoPaused() ? 0 : D.auto * mult * PAY;
 
     $("money").innerHTML = `${fmt(state.money)} <small>zł</small>`;
     $("incomeRate").textContent = autoPaused() ? t("rate_stopped") : t("rate", { v: fmtRate(rate) });
@@ -5769,19 +5796,19 @@
     const produced = awayPay(away);
     if (produced <= 0) return null;
     state.parcels += produced;
-    state.money += produced;
-    state.totalEarned += produced;
+    state.money += produced * PAY;
+    state.totalEarned += produced * PAY;
     state.record = Math.max(state.record, state.parcels);
-    return { away, sec, produced };
+    return { away, sec, produced, earned: produced * PAY };
   }
 
   function catchUp(sec) {
     const produced = awayPay(sec);
     if (produced <= 0) return;
     state.parcels += produced;
-    earn(produced);
+    earn(produced * PAY);
     state.record = Math.max(state.record, state.parcels);
-    if (sec >= 60) toast(t("toast_catchup", { d: fmtDuration(sec), m: money(produced) }));
+    if (sec >= 60) toast(t("toast_catchup", { d: fmtDuration(sec), m: money(produced * PAY) }));
   }
 
   /* ======================================================================
@@ -5895,7 +5922,7 @@
       state.parcels += produced;
       state.shiftParcels += produced;
       state.record = Math.max(state.record, state.parcels);
-      earn(produced * eventMult());
+      earn(produced * eventMult() * PAY);
       addXP(produced);
       if (boss.active && performance.now() >= boss.shieldUntil) {
         const dmg = produced * eventMult() * BOSS_PASSIVE;
@@ -6044,7 +6071,7 @@
   $("breakSkip").addEventListener("click", () => endBreak(true));
   $("outroSkip").addEventListener("click", skipOutro);
   $("incSpot").addEventListener("click", fixWrongCage);
-  if (/[?&]rtest/.test(location.search)) window.__rt = { get game() { return roleGame; }, get state() { return state; }, chooseRole, showRolePick, startBriefing, startBoss, fitStage, addParked, setZone, get parked() { return PARKED; }, get docks() { return docks; }, get auto() { return D.auto; }, lbSend, cloudPush, cloudSync, openSettings, get LB() { return LB; }, get cloud() { return cloud; } };
+  if (/[?&]rtest/.test(location.search)) window.__rt = { get game() { return roleGame; }, get state() { return state; }, chooseRole, showRolePick, startBriefing, startBoss, fitStage, addParked, setZone, get parked() { return PARKED; }, get docks() { return docks; }, get auto() { return D.auto; }, lbSend, cloudPush, cloudSync, openSettings, endShift, get LB() { return LB; }, get cloud() { return cloud; } };
   if (/[?&]sndtest/.test(location.search)) window.__snd = { SND, SFX, out, state, ambBuild, AMB, engineStart, engineStop, amb };
   initKitchenControls();
   // Если экран сенсорный, а браузер этого не сообщает, включаем телефонное управление после первого касания.
@@ -6216,13 +6243,13 @@
   if (state.introDone && !state.rolesSeen && !brk && openRoles().length > 1) setTimeout(() => { if (!briefing && !brk && !outro && !introActive) showRolePick("new"); }, 1200);
   if (!state.introDone) runIntro();
   else if (offline) {
-    log(t("log_offline", { m: money(offline.produced) }), "DONE");
+    log(t("log_offline", { m: money(offline.earned) }), "DONE");
     openModal({
       icon: "clock", eyebrow: t("off_eyebrow"), title: t("off_title"), kind: "offline",
       html: `<p>${t("off_text", { d: fmtDuration(offline.away), r: Math.round(OFFLINE_RATE * 100), cap: offline.away > OFFLINE_CAP ? t("off_cap") : "" })}</p>
         <div class="report">
           <div><small>${t("lbl_parcels")}</small><b>${fmt(offline.produced)}</b></div>
-          <div class="accent"><small>${t("lbl_earned")}</small><b>+${money(offline.produced)}</b></div>
+          <div class="accent"><small>${t("lbl_earned")}</small><b>+${money(offline.earned)}</b></div>
         </div>
         ${KEEP_SHIFT ? "" : `<p>${t("off_shift")}</p>`}`,
       actions: [{ label: t("btn_collect"), primary: true }]
@@ -6233,5 +6260,6 @@
   }
   save(false);
   if (cloudOn()) setTimeout(cloudSync, 400);
+  if (LB_LIVE && state.introDone && !state.lbOff) setTimeout(() => lbSend(true), 2500);   // узнать свою строку рейтинга (и дослать смены, если ждут)
   if (state.introDone && state.tutNew) setTimeout(() => { if (!briefing && !introActive && state.tutNew) tutCard(() => { if (!briefing && !rolePick && openRoles().length > 1) showRolePick("new"); }); }, 1600);
 })();

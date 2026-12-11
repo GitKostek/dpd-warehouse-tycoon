@@ -1,4 +1,4 @@
-/* DPD Warehouse Tycoon — languages: русский / polski (build 1.28.0)
+/* DPD Warehouse Tycoon — languages: русский / polski (build 1.29.0)
  * window.I18N.t(key, vars) — перевод строки, {name} в строке заменяется на vars.name.
  * В HTML: data-i18n="key" (текст), data-i18n-html="key" (разметка), data-i18n-attr="aria-label:key;title:key".
  * Кнопки с data-lang="ru|pl" переключают язык. Выбор хранится в localStorage отдельно от сохранения игры.
@@ -334,7 +334,11 @@
     lb_error: ["Нет связи с рейтингом. Проверь интернет и открой ещё раз.", "Brak połączenia z rankingiem. Sprawdź internet i otwórz ponownie."],
     lb_empty: ["Пока никого нет. Будь первым!", "Jeszcze nikogo nie ma. Bądź pierwszy!"],
     lb_show_me: ["Показывать меня в рейтинге", "Pokazuj mnie w rankingu"],
-    lb_note: ["Счёт копится с момента, как ты попал в рейтинг, и не растёт быстрее, чем можно заработать честно. Играешь с нескольких устройств — заведи аккаунт в настройках, тогда ты в рейтинге один. Нажми на строку — увидишь подробности.", "Wynik rośnie od chwili, gdy trafiłeś do rankingu, i nie szybciej, niż da się uczciwie zarobić. Grasz na kilku urządzeniach — załóż konto w ustawieniach, wtedy jesteś w rankingu raz. Stuknij wiersz, żeby zobaczyć szczegóły."],
+    lb_note: ["Рейтинг считается по сменам. Закончил смену — в рейтинг идёт всё, что ты заработал за неё, но не больше лимита: 1-я смена — до 20 000 zł, 2-я — до 40 000, 10-я — до 200 000. Недоделанная смена не считается. Нажми на строку — увидишь подробности.", "Ranking liczy się zmianami. Kończysz zmianę — do rankingu idzie wszystko, co na niej zarobiłeś, ale nie więcej niż limit: 1. zmiana — do 20 000 zł, 2. — do 40 000, 10. — do 200 000. Niedokończona zmiana się nie liczy. Stuknij wiersz, żeby zobaczyć szczegóły."],
+    lb_next: ["Твоя {k}-я смена в рейтинге: до {m}", "Twoja {k}. zmiana w rankingu: do {m}"],
+    lbl_rating: ["В рейтинг", "Do rankingu"],
+    rep_rating: ["+{m} · +{p} пачек", "+{m} · +{p} paczek"],
+    rep_rating_cap: ["лимит {k}-й смены — {m}", "limit {k}. zmiany — {m}"],
     acc_h: ["Аккаунт и облако", "Konto i chmura"],
     acc_guest: ["Сейчас ты гость: прогресс хранится только в этом браузере. С аккаунтом он сохраняется в облаке — можно играть с телефона и компа одним профилем, и в рейтинге ты один.", "Teraz grasz jako gość: postęp jest tylko w tej przeglądarce. Z kontem zapisuje się w chmurze — grasz na telefonie i komputerze jednym profilem i w rankingu jesteś raz."],
     acc_login_ph: ["Логин (латиница, 3–20)", "Login (łacińskie litery, 3–20)"],
@@ -386,7 +390,7 @@
     cl_sum: ["Ур. {l} · {m}", "Poz. {l} · {m}"],
     cl_take: ["Взять из облака", "Weź z chmury"],
     cl_keep: ["Оставить это устройство", "Zostaw to urządzenie"],
-    lb_details: ["Пачек: {p} · Заработано: {m} · Уровень {l} · Смен: {s}", "Paczek: {p} · Zarobione: {m} · Poziom {l} · Zmian: {s}"],
+    lb_details: ["Смен в рейтинге: {s} · Пачек: {p} · Заработано: {m} · Уровень {l}", "Zmian w rankingu: {s} · Paczek: {p} · Zarobione: {m} · Poziom {l}"],
     lb_ago_now: ["обновлено только что", "zaktualizowano przed chwilą"],
     lb_ago_min: ["обновлено {n} мин назад", "zaktualizowano {n} min temu"],
     lb_ago_h: ["обновлено {n} ч назад", "zaktualizowano {n} godz. temu"],
@@ -585,13 +589,13 @@
       lost: { name: "Zagubiona paczka", info: "Nikt nie wie, skąd się wzięła" }
     },
     upgrades: {
-      scanner: { name: "Profesjonalny skaner", desc: "Więcej za ręczne sortowanie", effect: "+1 zł za klik", scene: "Wyświetlacz na bramce skanera" },
+      scanner: { name: "Profesjonalny skaner", desc: "Więcej za ręczne sortowanie", effect: "+0,5 zł za klik", scene: "Wyświetlacz na bramce skanera" },
       belt: { name: "Taśma transportowa", desc: "Automatycznie przetwarza paczki", effect: "+1 paczka / s", scene: "Taśma kręci się szybciej" },
       worker: { name: "Pracownik na linii", desc: "Zatrudnij kolejnego magazyniera", effect: "+3 paczki / s", scene: "Nowa osoba w magazynie" },
-      energy: { name: "Energetyk XXL", desc: "Wątpliwa, ale skuteczna motywacja", effect: "+5 zł za klik", scene: "Lodówka, brygada biega szybciej" },
+      energy: { name: "Energetyk XXL", desc: "Wątpliwa, ale skuteczna motywacja", effect: "+2,5 zł za klik", scene: "Lodówka, brygada biega szybciej" },
       sorter: { name: "Automatyczny sorter", desc: "Przemysłowy system sortowania", effect: "+8 paczek / s", scene: "Maszyna na taśmie" },
       forklift: { name: "Wózek widłowy", desc: "Palety jeżdżą same. Prawie.", effect: "+20 paczek / s", scene: "Jeździ po magazynie" },
-      ring: { name: "Skaner pierścieniowy", desc: "Skaner na palcu: ręce wolne, tempo wyższe", effect: "+20 zł za klik", scene: "Podwójna wiązka skanera" },
+      ring: { name: "Skaner pierścieniowy", desc: "Skaner na palcu: ręce wolne, tempo wyższe", effect: "+10 zł za klik", scene: "Podwójna wiązka skanera" },
       brigadier: { name: "Doświadczony brygadzista", desc: "Rozdziela zadania tak, że linia nie stoi", effect: "+10% do automatyki", scene: "Dowodzi zmianą" },
       robot: { name: "Robot paletyzujący", desc: "Nie męczy się, nie spóźnia, nie bierze urlopu", effect: "+60 paczek / s", scene: "Układa palety" }
     },
