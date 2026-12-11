@@ -36,6 +36,44 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
+## Leaderboard 1.24.0
+
+- New trophy button in the top bar opens the leaderboard of all players: top 50 by money earned over the whole game, or by parcels. Tap a row to see the nickname, parcels, money, level, shifts and when the score was last updated. Your row is highlighted, and you can change your nickname (up to 16 characters) right there or hide yourself from the leaderboard.
+- Your score is sent by itself once a minute, at the end of a shift and when you leave the page. When the game is opened from a file on disk, nothing is sent.
+- Storage: Firebase project `dpd-warehouse-tycoon` (Firestore, region europe-central2, free Spark plan). Every player signs in anonymously; the database rules let anyone read the top 50 but write only their own row, with a sane nickname and numbers, and not more often than every 20 seconds. The web API key in `game.js` is public by design; the rules protect the data.
+
+## Three zones 1.23.0
+
+- The warehouse is now three zones, switched with tabs at the top of the scene: Unloading (docks 55–58), Line, Outbound (docks 22–26). Your role opens its own zone; the tab with a dot is where you work. During the briefing everyone is on the line.
+- Unloading: trailers stand in docks 55–58, workers carry boxes to pallets, inclined belts from docks 56 and 57 feed a belt along the wall that goes to the line. On the unloading station you stand in dock 57, and every box you take slides down the belt. Trailers come and go.
+- Line: the roller line now starts with a curve that comes out of the wall (from unloading), and SCAN stands right at its start. The wall behind the line has windows and the shift office instead of docks.
+- Outbound: full cages from the line are rolled here and wait at docks 24, 25, 26 for their city. From 05:30 couriers take parcels from these cages. Docks 22 and 23 get their own vans. The tab shows how many parcels are waiting.
+- Pallet truck: the map is the whole warehouse, three screens wide; the view follows the truck, a minimap sits bottom left, an arrow at the edge points to targets off screen. Trips go between zones: pallets from unloading to the line, full cages to their docks, pallets from the robot to dock 22, and oversized parcels straight from unloading to dock 23. The hall view follows your truck from zone to zone.
+- Parcels come in different sizes: foil mailers (flat soft bags, some black), small square boxes and very large boxes — on the belt, in the cages and on the sorter station.
+- Dock code labels (A0545 and so on) are back above the doors.
+
+## Real hall 1.22.0
+
+Based on a short video from the night shift:
+
+- Dock doors look like the real ones: white sectional doors with the number painted on the door and two windows. An open door is raised halfway, with the blue dock shelter and the van behind it. Yellow-black posts stand on both sides.
+- Location codes are painted in yellow on the floor (A0542, 546, A0647) instead of hanging on the wall. The truck map has them too, under each dock.
+- The belt is now a roller conveyor: silver rollers, red frame, and a second row of rollers underneath. The sorter station chute uses the same rollers.
+- Cages are red roll containers with a metal base on castors; one is a dark mesh cage. They hold cardboard boxes with white labels, white boxes and black foil bags.
+- New props: a blue platform trolley with boxes, a jacket hanging on the red cage, a black plastic pallet leaning by the shelf, more ceiling lamps.
+- A colleague sits on the floor by the cage with headphones and a phone. He gets up and leaves when the boss comes, during the briefing and on the break.
+- Unloading happens at dock 57: the trailer stands in the dock opening with the raised door, blue shelter and posts around it.
+
+## Phone pass 1.21.1
+
+- The SORT machine is now a closed tunnel standing on the belt: parcels go in through a rubber curtain and come out the other side instead of sliding through it. The diverter arm sits behind the belt.
+- Pallet truck on phones: a joystick and a big horn button under the map, so your finger no longer covers the truck. Touching the map itself no longer steers on touch screens.
+- On phones the chosen station scrolls fully into view (between the top bar and the bottom menu), also when the boss fight strip appears on the truck.
+- Narrow phones (360 px): station headers, the unload top row and the truck job text no longer run off the edge.
+- The long break hint on the bottom button wraps in two lines instead of being cut off; during the bus scene it shows 08:00 instead of a scan reward.
+- Kitchen hint moved to the bottom right on phones so it doesn't cover colleagues' speech bubbles.
+- Phones held sideways get a "turn your phone" note: the game is made for a vertical screen.
+
 ## New models 1.21.0
 
 People, bosses, the driver, pallet trucks and cages are redrawn in the "detailed" style: real proportions, thin dark outlines, clothing details.

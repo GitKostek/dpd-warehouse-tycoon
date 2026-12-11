@@ -12,7 +12,7 @@
   const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
   const SAVE_KEY = "dpd-warehouse-tycoon-v1";
   const SAVE_VERSION = 4;
-  const BUILD = "1.21.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+  const BUILD = "1.24.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
   const CODE_PREFIX = "DPDWT2:";
   const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
   const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
@@ -461,7 +461,7 @@
     clicks: 0, bestCombo: 0, rushCaught: 0, playSeconds: 0, palletsShipped: 0, safeShifts: 0, sorted: 0, shiftPlan: 0, plansMet: 0, tasksDone: 0, tasks: [],
     breakDone: false, rested: false, couriersSent: 0, energyBuff: false, bunBuff: false, giftDone: false, fixes: 0, complaints: 0, ambience: true, volume: 0.8,
     ach: [], sound: false, buyMode: "1", lastSaved: Date.now(),
-    playerName: "", introDone: false,
+    playerName: "", introDone: false, lbOff: false,
     role: "scan", shortRole: "", rolesSeen: false, roleXp: { scan: 0, sort: 0, unload: 0, truck: 0 }, trailers: 0, deliveries: 0, bumps: 0,
     roleHelp: {}, sortDone: 0, bestStreak: 0, goldTrailers: 0, cleanRun: 0, bestClean: 0, shiftSort: 0, shiftSortBad: 0, shiftTrailers: 0, shiftTrips: 0
   });
@@ -688,7 +688,15 @@
     if (boxes.length >= MAX_BOXES) { const old = boxes.shift(); old.anim.cancel(); old.el.remove(); }
     const el = document.createElement("i");
     el.className = `box box-${type}`;
-    if (type === "standard") { const r = Math.random(); if (r < 0.3) el.classList.add("foil"); else if (r < 0.38) el.classList.add("pink"); }
+    // Пачки разные: фолиопаки, маленькие кубики, огромные коробки, мягкие пакеты.
+    if (type === "standard") {
+      const r = Math.random();
+      if (r < 0.26) { el.classList.add("fp"); const v = pick(["", "", "k", "w"]); if (v) el.classList.add(v); }
+      else if (r < 0.42) el.classList.add("sm");
+      else if (r < 0.5) el.classList.add("huge");
+      else if (r < 0.6) el.classList.add("foil");
+      else if (r < 0.63) el.classList.add("pink");
+    } else if (type === "heavy" && Math.random() < 0.35) el.classList.add("huge");
     lane.appendChild(el);
     const bw = el.offsetWidth || 34;
     const endX = w - bw - 2;
@@ -697,10 +705,11 @@
       const lr = lane.getBoundingClientRect(), gr = $("gate").getBoundingClientRect();
       startX = clamp(gr.left + gr.width / 2 - lr.left - bw / 2, 0, endX);
     }
+    const path = atGate ? null : curvePath(lane, bw, endX);
     const frames = atGate
       ? [{ transform: `translateX(${startX}px) translateY(-8px) scale(.85)`, opacity: 0.4 }, { transform: `translateX(${startX + 6}px) translateY(0) scale(1)`, opacity: 1, offset: 0.06 }, { transform: `translateX(${endX}px)`, opacity: 1 }]
-      : [{ transform: `translateX(${startX}px)` }, { transform: `translateX(${endX}px)` }];
-    const anim = el.animate(frames, { duration: Math.max(300, (endX - startX) / boxSpeed()), easing: "linear", fill: "forwards" });
+      : path.frames;
+    const anim = el.animate(frames, { duration: Math.max(300, (atGate ? endX - startX : path.len) / boxSpeed()), easing: "linear", fill: "forwards" });
     const rec = { el, anim };
     boxes.push(rec);
     anim.onfinish = () => {
@@ -709,6 +718,31 @@
       if (i >= 0) boxes.splice(i, 1);
       addPalletBox(type);
     };
+  }
+  // Путь коробки: из проёма в стене вниз по изгибу ленты и дальше прямо через скан (точки — в единицах рисунка изгиба).
+  const CURVE_PTS = [[27, 2, 0.5, 0], [27, 12, 0.58, 1], [27.5, 36, 0.7, 1], [28.5, 58, 0.84, 1], [40, 79, 0.95, 1]];
+  function curvePath(lane, bw, endX) {
+    const cv = document.querySelector(".belt-curve");
+    const lr = lane.getBoundingClientRect(), cr = cv ? cv.getBoundingClientRect() : null;
+    const start = -bw - 4;
+    if (!cr || !cr.width) return { frames: [{ transform: `translateX(${start}px)` }, { transform: `translateX(${endX}px)` }], len: endX - start };
+    const ux = cr.width / 70, uy = cr.height / 92;
+    const pts = CURVE_PTS.map(([sx, sy, sc, op]) => ({ x: cr.left - lr.left + sx * ux - bw / 2, y: Math.min(0, cr.top + sy * uy - lr.bottom), sc, op }));
+    pts.push({ x: 2, y: 0, sc: 1, op: 1 }, { x: endX, y: 0, sc: 1, op: 1 });
+    let len = 0;
+    const at = [0];
+    for (let i = 1; i < pts.length; i++) { len += Math.hypot(pts[i].x - pts[i - 1].x, (pts[i].y - pts[i - 1].y) * 1.4); at.push(len); }
+    return { len, frames: pts.map((p, i) => ({ transform: `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) scale(${p.sc})`, opacity: p.op, offset: at[i] / len })) };
+  }
+  // Изгиб ленты тянется от стены до самой ленты — высоту подгоняем под размер сцены.
+  function fitCurve() {
+    const cv = document.querySelector(".belt-curve"), wall = document.querySelector(".scene-wall"), belt = $("belt");
+    if (!cv || !wall || !belt) return;
+    const wr = wall.getBoundingClientRect(), br = belt.getBoundingClientRect(), cr = cv.parentNode.getBoundingClientRect();
+    if (!wr.height || !br.height) return;
+    const h = Math.max(30, (br.bottom - wr.bottom) * 92 / 90);
+    cv.style.height = `${h.toFixed(1)}px`;
+    cv.style.bottom = `${(cr.bottom - br.bottom - h * 2 / 92).toFixed(1)}px`;
   }
   function setBeltPaused(paused) {
     scene.classList.toggle("stopped", paused);
@@ -786,21 +820,23 @@
       box.appendChild(el);
       c.el = el; c.count = 0; c.busy = false;
     });
+    initParked();
   }
   function putInCage(cage, type) {
     state.sorted++;
     taskEvent("sorted");
     if (cage.busy) return;
-    if (couriersOn() && cage.count >= CAGE_SIZE) return;     // клетка полная, ждёт курьера
     const b = document.createElement("i");
     if (type === "heavy" || type === "lost") b.className = type;
     cage.el.appendChild(b);
     dropSound();
-    if (++cage.count < CAGE_SIZE || couriersOn()) return;
+    const r = Math.random();
+    if (!b.className) b.className = r < 0.22 ? "fp" : r < 0.36 ? "sm" : r < 0.42 ? "bg" : "";   // фолиопаки, маленькие, большие
+    if (++cage.count < CAGE_SIZE) return;
     rollCage(cage);
   }
   // Полную (или почти полную) клетку увозят к воротам; через секунду ставят пустую.
-  function rollCage(cage) {
+  function rollCage(cage, viaTruck) {
     if (cage.busy || !cage.count) return;
     cage.busy = true;
     asfx("rattle");
@@ -810,6 +846,7 @@
       cage.el.classList.add("rolling");
       setTimeout(() => {
         cage.el.querySelectorAll("i").forEach(i => i.remove());
+        if (!viaTruck) addParked(CAGES.indexOf(cage), cage.count);   // клетку откатили в отгрузку
         cage.count = 0;
         cage.el.classList.remove("rolling");
         restartClass(cage.el, "returning");
@@ -849,12 +886,12 @@
   const SKINS = ["#d6a37c", "#c08a64", "#e3b48f", "#a8714e", "#d9a47e", "#e8bd98"];
   const PLAYER_LOOK = { hair: "#3a2a20", style: "short", phones: "#e52b3c", top: "#2e3440", pants: "#23272c", vest: "#e9c548", tool: "scanner" };
   const FOREMAN_LOOK = { hair: "#8d9397", style: "buzz", top: "#c42f2a", lower: "#17191b", pants: "#1d1f22", vest: null, broad: true, tool: "clipboard" };
-  function makeMember(cls, svg) {
+  function makeMember(cls, svg, parent) {
     const m = document.createElement("div");
     m.className = `crew-member ${cls}`;
     m.innerHTML = `<div class="cm-inner">${svg}</div>`;
     m.firstChild.style.animationDelay = `${-rand(0, 2.4).toFixed(2)}s`;
-    $("crew").appendChild(m);
+    (parent || $("crew")).appendChild(m);
     return m;
   }
   function initCrew() {
@@ -894,9 +931,9 @@
     return { hair, style, top: pick(X_TOPS), pants: pick(X_PANTS), vest: pick(X_VESTS), stripe: Math.random() < 0.35, broad: Math.random() < 0.2,
       phones: Math.random() < 0.15 ? pick(["#1d1f22", "#e8eaea", "#3f6fc4"]) : undefined, beard: style !== "bun" && style !== "long" && Math.random() < 0.3, skin: pick(SKINS), w: Math.round(rand(35, 40)) };
   }
-  function makeColleague(cls, x, d) {
+  function makeColleague(cls, x, d, parent) {
     const look = randomLook();
-    const el = makeMember(`bot extra ${cls}`, workerSVG(look));
+    const el = makeMember(`bot extra ${cls}`, workerSVG(look), parent);
     el.style.width = `${look.w}px`;
     el.style.marginLeft = `${-look.w / 2}px`;
     const m = { el, x, dead: false, timer: 0, look, extra: true };
@@ -928,14 +965,15 @@
     clearTimeout(m.timer);
     const sr = scene.getBoundingClientRect(), r = m.el.getBoundingClientRect();
     const [front, back] = depthRange();
-    const x = ((r.left + r.width / 2) - sr.left) / sr.width * 100;
-    const d = clamp(((sr.bottom - r.bottom) / sr.height * 100 - front) / (back - front), 0, 1);
+    let x = ((r.left + r.width / 2) - sr.left) / sr.width * 100;
+    let d = clamp(((sr.bottom - r.bottom) / sr.height * 100 - front) / (back - front), 0, 1);
+    if (!r.width) { const lp = livePos(m); x = lp.x; d = lp.d; }
     m.el.style.transition = "none";
     m.el.style.left = `${x.toFixed(2)}%`;
     m.x = x;
     setDepth(m, d);
     m.el.classList.remove("walking");
-    const resume = () => (m.extra ? extraThink(m) : botThink(m));
+    const resume = () => (m.resume ? m.resume() : m.extra ? extraThink(m) : botThink(m));
     if (dodge) botGo(m, clamp(x + dodge, 4, 92), () => botWait(m, ms, resume), d);
     else botWait(m, ms, resume);
   }
@@ -974,8 +1012,8 @@
   }
   function botGo(bot, x, then, d) {
     if (bot.dead) return;
-    const cr = $("crew");
-    const w = cr.clientWidth || 600, h = cr.clientHeight || 320;
+    const cr = bot.el.parentNode || $("crew");
+    const w = cr.clientWidth || scene.clientWidth || 600, h = cr.clientHeight || scene.clientHeight || 320;
     const [front, back] = depthRange();
     const nd = d === undefined ? (bot.d === undefined ? 0.5 : bot.d) : clamp(d, 0, 1);
     const dy = Math.abs(nd - (bot.d === undefined ? nd : bot.d)) * (back - front) / 100 * h;
@@ -984,6 +1022,9 @@
     bot.el.classList.add("walking");
     bot.el.style.transition = `left ${dur.toFixed(2)}s linear, bottom ${dur.toFixed(2)}s linear, scale ${dur.toFixed(2)}s linear`;
     bot.el.style.left = `${x}%`;
+    // откуда и куда идёт — схема вузека считает место по времени, даже когда зона не на экране
+    const from = livePos(bot);
+    bot.mv = { x0: from.x, d0: from.d, x1: x, d1: nd, t0: performance.now(), dur: dur * 1000 };
     setDepth(bot, nd);
     bot.x = x;
     bot.timer = setTimeout(() => { if (bot.dead) return; bot.el.classList.remove("walking"); then(); }, dur * 1000);
@@ -991,6 +1032,12 @@
   function fridgeX() {
     const cr = $("crew").getBoundingClientRect(), r = $("fridge").getBoundingClientRect();
     return cr.width && r.width ? clamp((r.left + r.width / 2 - cr.left) / cr.width * 100, 4, 96) : 74;
+  }
+  function livePos(bot) {
+    const m = bot.mv;
+    if (!m) return { x: bot.x === undefined ? 50 : bot.x, d: bot.d === undefined ? 0.5 : bot.d };
+    const k = m.dur > 0 ? clamp((performance.now() - m.t0) / m.dur, 0, 1) : 1;
+    return { x: m.x0 + (m.x1 - m.x0) * k, d: m.d0 + (m.d1 - m.d0) * k };
   }
   function botWait(bot, ms, then) { bot.timer = setTimeout(() => { if (!bot.dead) then(); }, ms); }
   function botBend(bot, then) {
@@ -1555,6 +1602,7 @@
     if (planMet) { state.plansMet++; log(t("log_plan_ok", { m: money(planBonus) }), "DONE"); }
     state.bestShift = Math.max(state.bestShift, Math.floor(state.shiftParcels));
     state.shiftsDone++;
+    setTimeout(() => lbSend(true), 1500);
     state.safeShifts++;
     state.shiftSeconds = 0;
     state.breakDone = false;
@@ -1614,6 +1662,7 @@
   function startBriefing() {
     if (briefing || introActive || document.hidden) return;
     cancelFight();
+    setZone("line");
     state.shortRole = pick(ROLE_IDS.filter(r => r !== state.shortRole));   // сегодня здесь не хватает людей
     if (!state.shiftPlan) state.shiftPlan = computePlan();
   if (!state.tasks || !state.tasks.length) newTasks();
@@ -1927,7 +1976,7 @@
     checkAchievements();
     requestRender();
   }
-  function playerBend() { if (crew.player) restartClass(crew.player, "bend"); }
+  function playerBend() { if (crew.player) restartClass(crew.player, "bend"); if (ul.me) restartClass(ul.me.el, "bend"); }
   // Проверка начальника на любом участке: верная работа бьёт по отчёту, ошибки его «лечат».
   function roleHit(mult) {
     if (!boss.active || boss.exiting) return;
@@ -1955,7 +2004,10 @@
     const el = roleGame && roleGame.root.querySelector(".rs-fight");
     if (!el) return;
     const on = boss.active;
-    if (el.hidden === on) el.hidden = !on;
+    if (el.hidden === on) {
+      el.hidden = !on;
+      if (on && roleGame.id === "truck") setTimeout(fitStage, 60);   // полоса боя не должна сталкивать джойстик под меню
+    }
     if (!on) return;
     const info = bossInfo();
     const name = t("rf_title", { b: info.fullName });
@@ -2041,6 +2093,7 @@
       toast(t(state.shortRole === id ? "toast_role_short" : "toast_role", { r }));
     }
     if (roleGame && !state.roleHelp[roleGame.id]) openHelp();
+    setTimeout(fitStage, 450);
     if (reason === "shift") finishBriefing();
     else {
       if (changed) retargetTasks();
@@ -2055,6 +2108,8 @@
     state.role = id;
     document.body.dataset.role = id;
     placePlayer();
+    unloadPlayer();
+    setZone(ROLE_ZONE[id] || "line");
     if (id !== "scan" && !roleGame) startRoleGame(id);
     requestRender();
   }
@@ -2073,6 +2128,19 @@
     roleLast = performance.now();
     cancelAnimationFrame(roleRaf);
     roleRaf = requestAnimationFrame(roleFrame);
+  }
+  // На телефоне участок должен целиком влезать между шапкой и нижним меню.
+  function fitStage() {
+    if (!roleGame || !window.matchMedia("(max-width: 800px)").matches) return;
+    const r = roleGame.root.getBoundingClientRect();
+    if (!r.height) return;
+    const head = document.querySelector(".topbar"), tab = document.querySelector(".tabbar");
+    const top = (head ? head.getBoundingClientRect().bottom : 0) + 6;
+    const tr = tab ? tab.getBoundingClientRect() : null;
+    const bottom = (tr && tr.height && tr.top < window.innerHeight ? tr.top : window.innerHeight) - 6;
+    let dy = r.bottom > bottom ? r.bottom - bottom : 0;
+    if (r.top - dy < top) dy = r.top - top;          // шапка участка не уезжает под верхнюю панель
+    if (Math.abs(dy) > 4) window.scrollBy({ top: dy, behavior: reduceMotion ? "auto" : "smooth" });
   }
   function stopRoleGame() {
     cancelAnimationFrame(roleRaf);
@@ -2125,6 +2193,7 @@
     roleGame.root.classList.remove("helping");
     roleHelp = false;
     if (!state.roleHelp[roleGame.id]) { state.roleHelp[roleGame.id] = true; save(false); }
+    setTimeout(fitStage, 60);
   }
   function renderRoleHead() {
     if (!roleGame) return;
@@ -2154,6 +2223,16 @@
   const STREETS = ["ul. Długa", "ul. Krótka", "ul. Polna", "ul. Leśna", "ul. Słoneczna", "ul. Kwiatowa", "ul. Ogrodowa", "ul. Szkolna", "ul. Lipowa", "ul. Brzozowa", "ul. Mickiewicza", "ul. Kościuszki"];
   const SORT_TYPES = ["standard", "standard", "standard", "standard", "fragile", "fragile", "heavy", "heavy", "express"];
   const WAVE_FROM = ["Katowice", "Kraków", "Wrocław", "Gliwice", "Tychy", "Opole"];
+  // Какая пачка на вид: фолиопак (мягкий пакет, бывает чёрный), маленькая коробка, огромная или обычная.
+  function sgForm(p) {
+    if (!p.form) {
+      const r = Math.random();
+      p.form = p.type === "heavy" ? (r < 0.4 ? "f-huge" : "f-box")
+        : p.type !== "standard" ? (r < 0.2 ? "f-sm" : "f-box")
+        : r < 0.3 ? (Math.random() < 0.3 ? "f-fp k" : "f-fp") : r < 0.46 ? "f-sm" : r < 0.54 ? "f-huge" : "f-box";
+    }
+    return p.form;
+  }
   function makeSorter(root) {
     root.className = "role-stage rg-sort";
     const range = p => (p.length > 1 ? `${p[0]}–${p[p.length - 1]}` : p[0]);
@@ -2200,7 +2279,7 @@
     const color = p => (p.lost || p.hard ? "#9aa0a2" : CAGES[p.bin].color);
     function renderQueue() {
       const n = perk("sort", 2) ? 2 : 1;
-      qEl.innerHTML = g.queue.slice(0, n).map(p => `<div class="sg-mini t-${p.type}${p.lost ? " lost" : ""}${p.hard ? " hard" : ""}" style="--c:${color(p)}">${labelHtml(p)}</div>`).join("");
+      qEl.innerHTML = g.queue.slice(0, n).map(p => `<div class="sg-mini t-${p.type}${p.lost ? " lost" : ""}${p.hard ? " hard" : ""} ${sgForm(p)}" style="--c:${color(p)}">${labelHtml(p)}</div>`).join("");
     }
     function spawn() {
       while (g.queue.length < 3) g.queue.push(makeSpec());
@@ -2208,7 +2287,7 @@
       const wave = g.wave > 0;
       if (wave) g.wave--;
       g.cur = { ...p, y: 0, wave, dur: fallTime() * (p.type === "express" ? 0.72 : 1) * (wave ? 0.65 : 1) };
-      pEl.className = `sg-parcel t-${p.type}${p.lost ? " lost" : ""}${p.hard ? " hard" : ""}${p.again ? " again" : ""}`;
+      pEl.className = `sg-parcel t-${p.type}${p.lost ? " lost" : ""}${p.hard ? " hard" : ""}${p.again ? " again" : ""} ${sgForm(p)}`;
       pEl.style.setProperty("--c", color(p));
       pEl.style.setProperty("--y", "0");
       const tag = { fragile: '<em class="sg-tag">FRAGILE</em>', heavy: '<em class="sg-tag dark">25 kg</em>', express: '<em class="sg-tag ex">EXPRESS</em>' }[p.type] || "";
@@ -2327,7 +2406,7 @@
       <div class="ul-wrap">
         <div class="ul-bar"><b class="ul-no"></b><span class="ul-walls"></span><span class="ul-wob" title="${t("ul_wob")}"><small>${t("ul_wob")}</small><i></i><i></i><i></i></span></div>
         <div class="ul-time"><i class="ul-tbar"><span></span></i><span class="ul-ttext"></span></div>
-        <div class="ul-trailer"><i class="ul-back"></i><div class="ul-wall"></div><div class="ul-dust"></div><span class="rg-msg"></span><b class="ul-banner" hidden></b></div>
+        <div class="ul-dock"><i class="ul-door"><b>57</b></i><i class="dock-post l"></i><i class="dock-post r"></i><div class="ul-trailer"><i class="ul-back"></i><div class="ul-wall"></div><div class="ul-dust"></div><span class="rg-msg"></span><b class="ul-banner" hidden></b></div></div>
       </div>`;
     const trailer = root.querySelector(".ul-trailer"), wall = root.querySelector(".ul-wall"), msg = root.querySelector(".rg-msg"), banner = root.querySelector(".ul-banner");
     const back = root.querySelector(".ul-back"), dust = root.querySelector(".ul-dust");
@@ -2385,6 +2464,7 @@
       buildWall();
       trailer.classList.remove("leaving");
       if (!reduceMotion) restartClass(trailer, "arriving");
+      dock57("arrive");
     }
     function info() {
       root.querySelector(".ul-no").textContent = t("ul_trailer", { n: g.no });
@@ -2430,6 +2510,7 @@
       roleXpAdd("unload", 1);
       roleHit(b.span > 1 ? 3 : 2);
       spawnBox(b.type);                 // коробка уезжает по ленте на складе
+      inclineBox("i57", b.type);        // и съезжает по наклонной ленте из твоего прицепа
       playerBend();
       dropSound();
       const el = b.el;
@@ -2520,6 +2601,7 @@
       checkAchievements();
       g.next = reduceMotion ? 0.3 : 1.8;
       setTimeout(() => { if (roleGame && roleGame.g === g && !reduceMotion) trailer.classList.add("leaving"); }, 1100);
+      setTimeout(() => dock57("leave"), 900);
       requestRender();
     }
     newTrailer();
@@ -2551,20 +2633,31 @@
 
   /* ---- Pallet truck: top view of the same hall. Top = back wall with the docks, bottom = the front lane.
      Everyone you see on the map really is in the hall: your brigade, colleagues, the foreman and the forklifts. ---- */
+  // Схема вузека — весь склад: выгрузка (x 0–100), линия (100–200), отгрузка (200–300). На экране видно 100 единиц.
   const TK = {
-    W: 100, H: 60,
+    W: 300, H: 60, VIEW: 100,
     rects: [
-      { x: 12, y: 30, w: 76, h: 6, kind: "belt" },
-      { x: 55.5, y: 28.6, w: 6.4, h: 8.8, kind: "sorter" },
-      { x: 1, y: 3, w: 7, h: 9, kind: "shelf" },
-      { x: 92, y: 3, w: 7, h: 8, kind: "fridge" }
+      { x: 106, y: 30, w: 82, h: 6, kind: "belt" },
+      { x: 101.5, y: 10, w: 5, h: 26, kind: "curve" },
+      { x: 155.8, y: 28.6, w: 6.4, h: 8.8, kind: "sorter" },
+      { x: 192, y: 3, w: 7, h: 8, kind: "fridge" },
+      { x: 133, y: 3, w: 12, h: 5, kind: "office" },
+      { x: 33.5, y: 3, w: 5, h: 7, kind: "incline" },
+      { x: 55.5, y: 3, w: 5, h: 7, kind: "incline" },
+      { x: 33.5, y: 10, w: 68, h: 3, kind: "feeder" },
+      { x: 203, y: 37, w: 8, h: 3.5, kind: "trolley" },
+      { x: 221, y: 9.5, w: 4, h: 3.5, kind: "boxes" }
     ],
-    robot: { x: 84, y: 41, r: 2.6 },
-    docks: [{ x: 34, n: 24 }, { x: 50, n: 25 }, { x: 66, n: 26 }],
-    cages: [{ x: 26, y: 11 }, { x: 52.5, y: 11 }, { x: 71, y: 11 }],
-    inbound: [{ x: 8, y: 47 }, { x: 8, y: 54 }],
-    beltDrop: { x: 6, y: 33 },
-    robotPallet: { x: 92, y: 45 },
+    robot: { x: 184, y: 41, r: 2.6 },
+    // ворота: выгрузка 55–58, отгрузка 22–26
+    udocks: [{ x: 14, n: 55 }, { x: 36, n: 56 }, { x: 58, n: 57 }, { x: 80, n: 58 }],
+    docks: [{ x: 212, n: 22 }, { x: 230, n: 23 }, { x: 248, n: 24 }, { x: 266, n: 25 }, { x: 284, n: 26 }],
+    cages: [{ x: 126, y: 11 }, { x: 152.5, y: 11 }, { x: 171, y: 11 }],
+    // палеты на полу выгрузки: обычные (к ленте) и габарит (в бус)
+    inbound: [{ x: 12, y: 37, p: 0 }, { x: 74, y: 35.5, p: 2 }],
+    big: { x: 34, y: 32.5, p: 1 },
+    beltDrop: { x: 104, y: 40 },
+    robotPallet: { x: 192, y: 45 },
     laneY: 51,                 // по этой полосе ездят вузеки склада
     crewFront: 28, crewBack: 14 // люди между лентой (спереди) и клетками (сзади)
   };
@@ -2575,14 +2668,21 @@
         <div class="tk-job"><span class="tk-step"></span><b class="tk-text"></b><span class="tk-time"></span>
           <button type="button" class="tk-horn" title="${t("tr_horn")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h3l7-5v14l-7-5H4z" fill="currentColor"/><path d="M17 9.5q2 2.5 0 5M19.4 7.5q3.6 4.5 0 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>${t("tr_horn")}</span></button></div>
         <div class="tk-box"><canvas class="tk-map"></canvas><span class="rg-msg"></span></div>
+        <div class="tk-pad">
+          <div class="tk-joy"><svg class="tk-arrows" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 7l7 8H43zM50 93l7-8H43zM7 50l8-7v14zM93 50l-8-7v14z"/></svg><i class="tk-knob"></i></div>
+          <div class="tk-pad-mid"><b class="tk-fork">${t("tr_fork_empty")}</b><small>${t("tr_pad_hint")}</small></div>
+          <button type="button" class="tk-bighorn" aria-label="${t("tr_horn")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h3l7-5v14l-7-5H4z" fill="currentColor"/><path d="M17 9.5q2 2.5 0 5M19.4 7.5q3.6 4.5 0 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>${t("tr_horn")}</span></button>
+        </div>
       </div>`;
     const cv = root.querySelector(".tk-map"), ctx = cv.getContext("2d"), msg = root.querySelector(".rg-msg"), hornBtn = root.querySelector(".tk-horn");
+    const pad = root.querySelector(".tk-pad"), pj = root.querySelector(".tk-joy"), pk = root.querySelector(".tk-knob"), bigHorn = root.querySelector(".tk-bighorn"), forkEl = root.querySelector(".tk-fork");
     const g = {
-      x: 30, y: 48, a: 0, vx: 0, vy: 0, stun: 0, load: null, lift: 0, job: null, joy: null,
+      x: 130, y: 48, a: 0, vx: 0, vy: 0, stun: 0, load: null, lift: 0, job: null, joy: null, cam: 80,
       cw: 0, ch: 0, s: 1, bg: null, bumpCool: 0, t: 0, run: 0, horn: 0, hornRing: 0,
       people: [], forks: [], marks: new WeakMap()
     };
     const dockPt = i => ({ x: TK.docks[i].x, y: 5.5 });
+    const dockNo = n => TK.docks.findIndex(d => d.n === n);
     const runMult = () => 1 + Math.min(g.run, 10) * 0.05;
     const mark = el => { let m = g.marks.get(el); if (!m) { m = { say: 0, sayText: "", face: 0, px: null, py: null }; g.marks.set(el, m); } return m; };
 
@@ -2599,12 +2699,19 @@
         const x = toX(r);
         if (x <= 1 || x >= 99) return null;
         const d = clamp(((sr.bottom - r.bottom) / sr.height * 100 - front) / (back - front), 0, 1);
-        return { m, el: m.el, look: m.look, x, y: TK.crewFront - d * (TK.crewFront - TK.crewBack) };
+        return { m, el: m.el, look: m.look, x: 100 + x, y: TK.crewFront - d * (TK.crewFront - TK.crewBack) };
       }).filter(Boolean);
       if (crew.foreman && crew.foreman.isConnected) {
         const r = crew.foreman.getBoundingClientRect();
-        if (r.width) people.push({ m: null, el: crew.foreman, look: FOREMAN_LOOK, x: toX(r), y: TK.crewFront - 0.3 * (TK.crewFront - TK.crewBack) });
+        if (r.width) people.push({ m: null, el: crew.foreman, look: FOREMAN_LOOK, x: 100 + toX(r), y: TK.crewFront - 0.3 * (TK.crewFront - TK.crewBack) });
       }
+      // на выгрузке и отгрузке место считаем по ходу человека: зона может быть не на экране
+      const zoneMen = [...ul.crew.map(m => [m, 0]), ...(ul.me ? [[ul.me, 0]] : []), ...outCrew.map(m => [m, 200]), ...docks.filter(d => d.busy && !d.busy.dead).map(d => [d.busy, 200])];
+      zoneMen.forEach(([m, off]) => {
+        if (m.dead || !m.el.isConnected) return;
+        const lp = livePos(m);
+        people.push({ m: m === ul.me ? null : m, el: m.el, look: m.look || PLAYER_LOOK, x: off + lp.x, y: TK.crewFront - lp.d * (TK.crewFront - TK.crewBack) });
+      });
       people.forEach(p => {
         const k = mark(p.el);
         if (k.px !== null && Math.hypot(p.x - k.px, p.y - k.py) > 0.05) k.face = Math.atan2(p.y - k.py, p.x - k.px);
@@ -2615,7 +2722,7 @@
       g.forks = [...document.querySelectorAll("#forklifts .forklift:not(.mine)")].map(el => {
         const r = el.getBoundingClientRect();
         const k = mark(el);
-        const x = toX(r);
+        const x = 100 + toX(r);
         if (k.px !== null && Math.abs(x - k.px) > 0.02) k.face = x < k.px ? Math.PI : 0;
         k.px = x;
         return { el, x, y: TK.laneY, k };
@@ -2623,16 +2730,21 @@
     }
     function newJob(force) {
       const full = CAGES.map((c, i) => ({ c, i })).filter(o => !o.c.busy && o.c.count >= 2);
-      const kind = force || pick(["in", "in", "out", ...(full.length ? ["cage", "cage", "cage"] : [])]);
+      const kind = force || pick(["in", "in", "out", "big", ...(full.length ? ["cage", "cage", "cage"] : [])]);
       let job;
-      if (kind === "cage") {
+      if (kind === "cage") {          // полная клетка с линии — в отгрузку, к воротам своего города
         const o = full.length ? pick(full) : { i: Math.floor(Math.random() * 3) };
-        const i = o.i;
-        job = { kind, from: { x: TK.cages[i].x, y: TK.cages[i].y }, to: dockPt(i), text: t("tr_job_cage", { c: CAGES[i].city, d: TK.docks[i].n }), load: "cage", color: CAGES[i].color, dock: i, cage: i };
-      } else if (kind === "out") job = { kind, from: TK.robotPallet, to: dockPt(2), text: t("tr_job_out", { d: TK.docks[2].n }), load: "pallet", dock: 2 };
-      else job = { kind: "in", from: pick(TK.inbound), to: TK.beltDrop, text: t("tr_job_in"), load: "pallet" };
-      // путь почти всегда идёт в объезд ленты
-      const around = (a, b) => ((a.y < 37) !== (b.y < 37) ? 1 : 0) * Math.min(Math.abs(a.x - 6) + Math.abs(b.x - 6), Math.abs(a.x - 94) + Math.abs(b.x - 94));
+        const i = o.i, di = dockNo(24 + i);
+        job = { kind, from: { x: TK.cages[i].x, y: TK.cages[i].y }, to: dockPt(di), text: t("tr_job_cage", { c: CAGES[i].city, d: TK.docks[di].n }), load: "cage", color: CAGES[i].color, dock: di, cage: i };
+      } else if (kind === "out") {
+        const di = dockNo(22);
+        job = { kind, from: TK.robotPallet, to: dockPt(di), text: t("tr_job_out", { d: 22 }), load: "pallet", dock: di };
+      } else if (kind === "big") {    // габарит: на ленту не влезает, везём с выгрузки прямо в бус
+        const di = dockNo(23);
+        job = { kind, from: TK.big, to: dockPt(di), text: t("tr_job_big", { d: 23 }), load: "big", dock: di };
+      } else job = { kind: "in", from: pick(TK.inbound), to: TK.beltDrop, text: t("tr_job_in"), load: "pallet" };
+      // путь почти всегда идёт в объезд ленты линии
+      const around = (a, b) => (a.x > 100 && b.x > 100 && a.x < 190 && b.x < 190 && (a.y < 37) !== (b.y < 37) ? 1 : 0) * Math.min(Math.abs(a.x - 100) + Math.abs(b.x - 100), Math.abs(a.x - 192) + Math.abs(b.x - 192));
       const dist = (a, b) => Math.max(Math.abs(a.x - b.x), around(a, b)) + Math.abs(a.y - b.y) * 1.3;
       job.par = (dist(g, job.from) + dist(job.from, job.to)) / 9 + 5 + (perk("truck", 2) ? 3 : 0);
       job.left = job.par;
@@ -2673,6 +2785,7 @@
       g.horn = 1.1;
       g.hornRing = 0.5;
       restartClass(hornBtn, "on");
+      restartClass(bigHorn, "on");
       xsfx("horn");
       const rad = perk("truck", 1) ? 22 : 14;
       g.people.forEach(p => {
@@ -2700,15 +2813,10 @@
       roleSay(msg, onTime ? (g.run > 1 ? t("tr_done_run", { m: money(reward), r: g.run }) : t("tr_done", { m: money(reward) })) : t("tr_done_late", { m: money(reward) }), onTime ? "ok" : "warn");
       // То, что ты привёз, видно на складе.
       if (j.kind === "in" && !reduceMotion) for (let k = 0; k < 4; k++) setTimeout(() => spawnBox(pick(["standard", "standard", "fragile", "heavy"])), k * 420);
-      if (j.kind === "out") { state.palletsShipped++; renderSceneInfo(); }
-      if (j.dock !== undefined) {           // ворота на складе на секунду открываются
-        const d = docks[j.dock];
-        if (d && !d.busy && !d.el.classList.contains("open")) {
-          d.el.classList.add("open");
-          asfx("shutterUp");
-          setTimeout(() => { if (!d.busy) { d.el.classList.remove("open"); asfx("shutterDown"); } }, 1800);
-        }
-      }
+      if (j.kind === "out" || j.kind === "big") { state.palletsShipped++; renderSceneInfo(); }
+      if (j.kind === "cage") addParked(j.cage, j.count || 0);   // клетка встала у своих ворот в отгрузке
+      if (j.from && j.from.p !== undefined) setTimeout(() => zonePallet(j.from.p, true), 5000);
+      if (j.dock !== undefined) openOutDock(TK.docks[j.dock].n);   // ворота в отгрузке на секунду открываются
       sfx("buy");
       checkAchievements();
       g.load = null;
@@ -2717,8 +2825,9 @@
     }
     // Груз забрали — на складе его больше нет на старом месте.
     function picked(j) {
-      if (j.kind === "cage" && !(docks[j.cage] && docks[j.cage].busy)) rollCage(CAGES[j.cage]);
+      if (j.kind === "cage") { j.count = CAGES[j.cage].count; rollCage(CAGES[j.cage], true); }
       if (j.kind === "out") shipPalletNow();
+      if (j.from && j.from.p !== undefined) zonePallet(j.from.p, false);   // палету забрали с пола выгрузки
     }
     function bump(text, p) {
       g.vx = -g.vx * 0.4; g.vy = -g.vy * 0.4;
@@ -2801,10 +2910,13 @@
     function syncSceneTruck(sp) {
       const el = $("myTruck");
       if (!el) return;
+      const zn = zoneOfX(g.x);
       const behind = g.y < 30;
-      const box = behind ? $("crew") : $("forklifts");
+      const box = zn === "line" ? $(behind ? "crew" : "forklifts") : zn === "unload" ? $(behind ? "crewUnload" : "laneUnload") : $(behind ? "crewOut" : "laneOut");
       if (el.parentNode !== box) box.appendChild(el);
-      el.style.left = `${g.x.toFixed(2)}%`;
+      el.style.left = `${(g.x - ZONE_OFF[zn]).toFixed(2)}%`;
+      if (g.zn !== zn) { g.zn = zn; zoneTabs(); }
+      if (zn !== zone && !briefing && !brk && performance.now() - zoneManualAt > 5000) setZone(zn);
       if (behind) {
         const [front, back] = depthRange();
         const d = clamp((TK.crewFront - g.y) / (TK.crewFront - TK.crewBack), 0, 1);
@@ -2823,66 +2935,90 @@
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       cv.width = Math.round(w * dpr);
       cv.height = Math.round(h * dpr);
-      g.s = w / TK.W;
+      g.s = w / TK.VIEW;
       g.dpr = dpr;
       g.bg = drawStatic();
     }
+    // Весь склад рисуется один раз; на экране — окно шириной TK.VIEW, оно едет за вузеком.
     function drawStatic() {
       const c = document.createElement("canvas");
-      c.width = cv.width; c.height = cv.height;
-      const x = c.getContext("2d");
       const s = g.s * g.dpr;
+      c.width = Math.ceil(TK.W * s); c.height = cv.height;
+      const x = c.getContext("2d");
       x.scale(s, s);
       x.lineJoin = "round";
       x.textAlign = "center"; x.textBaseline = "middle";
       const font = n => `700 ${n}px Archivo, Arial, sans-serif`;
-      // пол: зона людей между клетками и лентой чуть светлее, передняя полоса темнее
+      const ink = "#161715";
+      // пол
       x.fillStyle = "#8d918b"; x.fillRect(0, 0, TK.W, TK.H);
-      x.fillStyle = "#979b95"; x.fillRect(1, 12.5, 98, 17);
-      x.fillStyle = "#858983"; x.fillRect(1, 38, 98, 21);
+      x.fillStyle = "#979b95"; x.fillRect(101, 12.5, 98, 17);
+      x.fillStyle = "#858983"; x.fillRect(1, 38, TK.W - 2, 21);
       x.strokeStyle = "#81857f"; x.lineWidth = 0.25;
       for (let i = 10; i < TK.W; i += 10) { x.beginPath(); x.moveTo(i, 3); x.lineTo(i, TK.H); x.stroke(); }
-      // жёлтые линии: проход у клеток и полоса вузеков
+      // названия зон на полу
+      x.fillStyle = "#00000026"; x.font = `800 6px Archivo, Arial, sans-serif`;
+      x.fillText(t("zone_unload").toUpperCase(), 50, 24); x.fillText(t("zone_out").toUpperCase(), 250, 27);
+      // жёлтые линии: проходы и полоса вузеков через весь склад
       x.strokeStyle = "#e3c23a"; x.lineWidth = 0.6;
-      x.beginPath(); x.moveTo(1, 12.5); x.lineTo(99, 12.5); x.stroke();
-      x.beginPath(); x.moveTo(1, 38); x.lineTo(99, 38); x.stroke();
+      x.beginPath(); x.moveTo(101, 12.5); x.lineTo(199, 12.5); x.stroke();
+      x.beginPath(); x.moveTo(1, 38); x.lineTo(TK.W - 1, 38); x.stroke();
+      x.beginPath(); x.moveTo(201, 16); x.lineTo(TK.W - 1, 16); x.stroke();
       x.setLineDash([2, 1.6]); x.lineWidth = 0.4;
-      x.beginPath(); x.moveTo(16, TK.laneY + 3.6); x.lineTo(84, TK.laneY + 3.6); x.stroke();
-      x.beginPath(); x.moveTo(16, TK.laneY - 3.6); x.lineTo(84, TK.laneY - 3.6); x.stroke();
+      x.beginPath(); x.moveTo(4, TK.laneY + 3.6); x.lineTo(TK.W - 4, TK.laneY + 3.6); x.stroke();
+      x.beginPath(); x.moveTo(4, TK.laneY - 3.6); x.lineTo(TK.W - 4, TK.laneY - 3.6); x.stroke();
       x.setLineDash([]);
-      // приёмка слева спереди, отгрузка справа
-      x.fillStyle = "#7c807a"; x.fillRect(1, 41, 14, 18);
-      x.setLineDash([1, 1]); x.strokeStyle = "#e3c23a"; x.strokeRect(1.3, 41, 13.4, 17.7); x.strokeRect(85.6, 41, 13.1, 17.7); x.setLineDash([]);
-      x.fillStyle = "#161715"; x.font = font(2);
-      x.fillText(t("tr_inbound"), 8, 58); x.fillText(t("tr_outbound"), 92, 58);
-      // задняя стена и ворота
+      // граница зон — тонкий пунктир, это один зал
+      x.strokeStyle = "#ffffff59"; x.lineWidth = 0.3; x.setLineDash([1, 1.4]);
+      [100, 200].forEach(zx => { x.beginPath(); x.moveTo(zx, 3); x.lineTo(zx, TK.H - 1); x.stroke(); });
+      x.setLineDash([]);
+      // стены
       x.fillStyle = "#3a3d3b"; x.fillRect(0, 0, TK.W, 3); x.fillRect(0, 0, 1, TK.H); x.fillRect(TK.W - 1, 0, 1, TK.H); x.fillRect(0, TK.H - 1, TK.W, 1);
-      TK.docks.forEach(d => {
+      const door = (d, code) => {
         x.fillStyle = "#d9dcd6"; x.fillRect(d.x - 6, 0.6, 12, 2.6);
-        x.fillStyle = "#161715"; x.font = font(3); x.fillText(String(d.n), d.x, 2);
+        x.fillStyle = "#24408a"; x.fillRect(d.x - 6, 2.9, 12, 0.5);
+        x.fillStyle = ink; x.font = font(3); x.fillText(String(d.n), d.x, 2);
         x.strokeStyle = "#1616154d"; x.lineWidth = 0.3; x.strokeRect(d.x - 6, 3.2, 12, 5);
-      });
-      // стеллаж и холодильник у задней стены
-      const sh = TK.rects[2], fr = TK.rects[3];
-      x.fillStyle = "#c4935c"; x.fillRect(sh.x, sh.y, sh.w, sh.h); x.strokeStyle = "#161715"; x.lineWidth = 0.35; x.strokeRect(sh.x, sh.y, sh.w, sh.h);
-      x.strokeStyle = "#8a6a44"; for (let i = 1; i < 3; i++) { x.beginPath(); x.moveTo(sh.x, sh.y + i * 3); x.lineTo(sh.x + sh.w, sh.y + i * 3); x.stroke(); }
-      x.fillStyle = "#c8252f"; x.fillRect(fr.x, fr.y, fr.w, fr.h); x.strokeStyle = "#161715"; x.strokeRect(fr.x, fr.y, fr.w, fr.h);
-      x.fillStyle = "#fff"; x.font = font(1.6); x.fillText("ENERGY", fr.x + fr.w / 2, fr.y + fr.h / 2);
-      // лента: сканер и сортер
-      const b = TK.rects[0];
-      x.fillStyle = "#c8252f"; x.fillRect(b.x, b.y, b.w, b.h);
-      x.fillStyle = "#c3c7c9"; x.fillRect(b.x + 0.8, b.y + 0.9, b.w - 1.6, b.h - 1.8);
-      x.strokeStyle = "#9da3a5"; x.lineWidth = 0.35;
-      for (let i = b.x + 2; i < b.x + b.w - 1; i += 2) { x.beginPath(); x.moveTo(i, b.y + 0.9); x.lineTo(i, b.y + b.h - 0.9); x.stroke(); }
-      x.fillStyle = "#161715"; x.fillRect(39, 29, 3.2, 8);
-      x.fillStyle = "#f3d23b"; for (let i = 0; i < 4; i++) x.fillRect(39, 29 + i * 2, 3.2, 1);
-      const so = TK.rects[1];
-      x.fillStyle = "#b5262f"; x.fillRect(so.x, so.y, so.w, so.h); x.strokeStyle = "#161715"; x.lineWidth = 0.4; x.strokeRect(so.x, so.y, so.w, so.h);
-      x.fillStyle = "#161715"; x.font = font(2.2);
-      x.fillText("SCAN", 40.6, 39.6); x.fillText("SORT", so.x + so.w / 2, 39.6);
+        [d.x - 7.1, d.x + 6.3].forEach(px => { x.fillStyle = "#f2cd1d"; x.fillRect(px, 3.3, 0.8, 0.8); x.strokeStyle = ink; x.lineWidth = 0.15; x.strokeRect(px, 3.3, 0.8, 0.8); });
+        if (code) { x.fillStyle = "#e3c23acc"; x.font = font(1.5); x.fillText(code, d.x, 9.4); }
+      };
+      const CODES = { 22: "A0542", 23: "A0543", 24: "A0545", 25: "A0546", 26: "A0647" };
+      TK.udocks.forEach(d => door(d, ""));
+      TK.docks.forEach(d => door(d, CODES[d.n]));
+      const roller = (r, vertical) => {
+        x.fillStyle = "#c8252f"; x.fillRect(r.x, r.y, r.w, r.h);
+        x.fillStyle = "#c3c7c9"; x.fillRect(r.x + 0.6, r.y + 0.6, r.w - 1.2, r.h - 1.2);
+        x.strokeStyle = "#9da3a5"; x.lineWidth = 0.3;
+        if (vertical) for (let i = r.y + 1.5; i < r.y + r.h - 0.6; i += 1.5) { x.beginPath(); x.moveTo(r.x + 0.6, i); x.lineTo(r.x + r.w - 0.6, i); x.stroke(); }
+        else for (let i = r.x + 1.5; i < r.x + r.w - 0.6; i += 1.5) { x.beginPath(); x.moveTo(i, r.y + 0.6); x.lineTo(i, r.y + r.h - 0.6); x.stroke(); }
+      };
+      const box = (r, fill, label) => {
+        x.fillStyle = fill; x.fillRect(r.x, r.y, r.w, r.h); x.strokeStyle = ink; x.lineWidth = 0.35; x.strokeRect(r.x, r.y, r.w, r.h);
+        if (label) { x.fillStyle = "#fff"; x.font = font(1.5); x.fillText(label, r.x + r.w / 2, r.y + r.h / 2); }
+      };
+      const R = k => TK.rects.filter(o => o.kind === k);
+      // выгрузка: наклонные ленты из прицепов и сборная лента на линию
+      R("incline").forEach(r => { x.fillStyle = "#2c3134"; x.fillRect(r.x, r.y, r.w, r.h); x.fillStyle = "#c8252f"; x.fillRect(r.x, r.y, 0.6, r.h); x.fillRect(r.x + r.w - 0.6, r.y, 0.6, r.h); });
+      R("feeder").forEach(r => roller(r));
+      R("curve").forEach(r => roller(r, true));
+      // линия: лента, скан в начале, сортер, бюро, автомат
+      const b = R("belt")[0];
+      roller(b);
+      x.fillStyle = ink; x.fillRect(108, 29, 3.2, 8);
+      x.fillStyle = "#f3d23b"; for (let i = 0; i < 4; i++) x.fillRect(108, 29 + i * 2, 3.2, 1);
+      const so = R("sorter")[0];
+      x.fillStyle = "#b5262f"; x.fillRect(so.x, so.y, so.w, so.h); x.strokeStyle = ink; x.lineWidth = 0.4; x.strokeRect(so.x, so.y, so.w, so.h);
+      x.fillStyle = ink; x.font = font(2.2);
+      x.fillText("SCAN", 109.6, 39.6); x.fillText("SORT", so.x + so.w / 2, 39.6);
+      box(R("office")[0], "#e9ecea"); x.fillStyle = "#3a3d3b"; x.font = font(1.4); x.fillText("BIURO", 139, 5.5);
+      box(R("fridge")[0], "#c8252f", "ENERGY");
       // робот-паллетайзер
       x.fillStyle = "#3a4248"; x.beginPath(); x.arc(TK.robot.x, TK.robot.y, TK.robot.r, 0, Math.PI * 2); x.fill();
       x.strokeStyle = "#e07b2a"; x.lineWidth = 1.3; x.beginPath(); x.moveTo(TK.robot.x, TK.robot.y); x.lineTo(TK.robot.x + 3.2, TK.robot.y + 2.4); x.stroke();
+      // отгрузка: тележка и коробки, коды мест на полу
+      box(R("trolley")[0], "#2f5fb4"); box(R("boxes")[0], "#c4935c");
+      x.fillStyle = "#e3c23a99"; x.font = font(3.2);
+      x.fillText("A0542", 222, 31); x.fillText("546", 250, 31); x.fillText("A0647", 278, 31);
       return c;
     }
     function drawPallet(x, cx, cy, kind, color, fill) {
@@ -2896,6 +3032,11 @@
         if (f > 0) { x.fillStyle = "#c4935c"; x.fillRect(-2.2, 2.2 - 4.4 * f, 4.4, 4.4 * f); }
         x.fillStyle = color || "#e52b3c"; x.fillRect(-2.6, -2.9, 5.2, 0.8);
         x.strokeStyle = "#161715"; x.strokeRect(-2.6, -2.6, 5.2, 5.2);
+      } else if (kind === "big") {
+        x.fillStyle = "#a87645"; x.fillRect(-3.2, -3.2, 6.4, 6.4); x.strokeRect(-3.2, -3.2, 6.4, 6.4);
+        x.fillStyle = "#d9c3a0"; x.fillRect(-2.8, -2.8, 5.6, 5.6); x.strokeRect(-2.8, -2.8, 5.6, 5.6);
+        x.strokeStyle = "#ffffffaa"; x.lineWidth = 0.35; x.beginPath(); x.moveTo(-2.6, -1); x.lineTo(2.6, -2.2); x.moveTo(-2.6, 1.6); x.lineTo(2.6, 0.4); x.stroke();
+        x.fillStyle = "#e5e8e9"; x.fillRect(-2, -0.4, 1.6, 1.1); x.strokeStyle = "#161715"; x.lineWidth = 0.2; x.strokeRect(-2, -0.4, 1.6, 1.1);
       } else {
         x.fillStyle = "#a87645"; x.fillRect(-2.5, -2.5, 5, 5); x.strokeRect(-2.5, -2.5, 5, 5);
         x.fillStyle = "#c4935c"; x.fillRect(-2.1, -2.1, 2, 2); x.fillRect(0.1, -2.1, 2, 2); x.fillRect(-2.1, 0.1, 4.2, 2);
@@ -2951,17 +3092,27 @@
       resize();
       if (!g.bg) return;
       const s = g.s * g.dpr;
+      // окно едет за вузеком плавно и не выходит за стены
+      const want = clamp(g.x - TK.VIEW / 2, 0, TK.W - TK.VIEW);
+      g.cam += (want - g.cam) * Math.min(1, 0.18 + Math.abs(want - g.cam) / 60);
+      if (Math.abs(want - g.cam) < 0.02) g.cam = want;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(g.bg, 0, 0);
-      ctx.setTransform(s, 0, 0, s, 0, 0);
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(g.bg, -Math.round(g.cam * s), 0);
+      ctx.setTransform(s, 0, 0, s, -g.cam * s, 0);
       const j = g.job;
-      // клетки стоят там же, где на складе, и так же заполнены
+      // клетки линии стоят там же, где в зале, и так же заполнены
       TK.cages.forEach((p, i) => {
         const c = CAGES[i];
         if (c.busy || (j && j.kind === "cage" && j.cage === i && j.phase === "drop")) return;
         drawPallet(ctx, p.x, p.y, "cage", c.color, clamp((c.count || 0) / CAGE_SIZE, 0, 1));
       });
-      if (j && j.phase === "pick" && j.kind !== "cage") drawPallet(ctx, j.from.x, j.from.y, j.load, j.color);
+      // полные клетки в отгрузке, у ворот 24–26
+      PARKED.forEach((P, i) => { if (P.count) drawPallet(ctx, TK.docks[dockNo(24 + i)].x, 12.5, "cage", P.color, clamp(P.count / (CAGE_SIZE * 2), 0.2, 1)); });
+      // палеты на полу выгрузки
+      TK.inbound.forEach(o => { if (zonePal[o.p] && !(j && j.phase === "drop" && j.from === o)) drawPallet(ctx, o.x, o.y, "pallet"); });
+      if (zonePal[TK.big.p] && !(j && j.phase === "drop" && j.from === TK.big)) drawPallet(ctx, TK.big.x, TK.big.y, "big");
+      if (j && j.phase === "pick" && j.kind === "out") drawPallet(ctx, j.from.x, j.from.y, j.load, j.color);
       if (j) {
         const tg = j.phase === "pick" ? j.from : j.to;
         const pulse = 4.4 + Math.sin(g.t * 6) * 0.6;
@@ -2979,12 +3130,13 @@
         ctx.beginPath(); ctx.arc(g.x, g.y, rad, 0, Math.PI * 2); ctx.stroke();
         ctx.globalAlpha = 1;
       }
-      g.people.forEach(p => drawPerson(ctx, p));
-      g.forks.forEach(f => { drawTruckAt(ctx, f.x, f.y, f.k.face || 0, false, null); if (f.k.say > 0) bubble(ctx, f.x, f.y, f.k.sayText); });
+      const inView = px => px > g.cam - 8 && px < g.cam + TK.VIEW + 8;
+      g.people.forEach(p => { if (inView(p.x)) drawPerson(ctx, p); });
+      g.forks.forEach(f => { if (!inView(f.x)) return; drawTruckAt(ctx, f.x, f.y, f.k.face || 0, false, null); if (f.k.say > 0) bubble(ctx, f.x, f.y, f.k.sayText); });
       drawTruckAt(ctx, g.x, g.y, g.a, true, g.load);
       if (j) drawArrow(ctx, j.phase === "pick" ? j.from : j.to);
-      if (g.joy) {
-        const o = g.joy.o;
+      if (g.joy && g.joy.o) {
+        const o = { x: g.joy.o.x + g.cam, y: g.joy.o.y };
         ctx.globalAlpha = 0.5;
         ctx.strokeStyle = "#fff"; ctx.lineWidth = 0.5;
         ctx.beginPath(); ctx.arc(o.x, o.y, 6, 0, Math.PI * 2); ctx.stroke();
@@ -2992,11 +3144,37 @@
         ctx.beginPath(); ctx.arc(o.x + g.joy.x * 6, o.y + g.joy.y * 6, 2.4, 0, Math.PI * 2); ctx.fill();
         ctx.globalAlpha = 1;
       }
+      // цель за краем экрана — стрелка у края
+      if (j) {
+        const tg = j.phase === "pick" ? j.from : j.to;
+        if (tg.x < g.cam + 2 || tg.x > g.cam + TK.VIEW - 2) {
+          const left = tg.x < g.cam;
+          const ex = left ? g.cam + 3.2 : g.cam + TK.VIEW - 3.2, ey = clamp(tg.y, 8, TK.H - 6);
+          ctx.save(); ctx.translate(ex, ey); if (left) ctx.scale(-1, 1);
+          ctx.fillStyle = j.phase === "pick" ? "#f3d23b" : "#3fd06b"; ctx.strokeStyle = "#161715"; ctx.lineWidth = 0.35;
+          ctx.beginPath(); ctx.moveTo(2.4, 0); ctx.lineTo(-1.6, -2.6); ctx.lineTo(-1.6, 2.6); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+      }
+      // мини-карта всего склада: три зоны, ты и цель
+      ctx.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
+      const mw = Math.min(150, g.cw * 0.42), mh = 13, mx = 6, my = g.ch - mh - 10;
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = "#1d2022"; ctx.fillRect(mx - 1, my - 1, mw + 2, mh + 2);
+      ["#5a5f5c", "#6c716d", "#5a5f5c"].forEach((col, i) => { ctx.fillStyle = col; ctx.fillRect(mx + i * mw / 3, my, mw / 3 - (i < 2 ? 1 : 0), mh); });
+      ctx.fillStyle = "#ffffff22"; ctx.fillRect(mx + g.cam / TK.W * mw, my, TK.VIEW / TK.W * mw, mh);
+      ctx.fillStyle = "#f1f1ea"; ctx.font = "700 7px Archivo, Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ["unload", "line", "out"].forEach((z, i) => ctx.fillText(t("zone_" + z), mx + (i + 0.5) * mw / 3, my + mh / 2 + 0.5));
+      const dot = (wx, col, r) => { ctx.fillStyle = col; ctx.strokeStyle = "#161715"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(mx + wx / TK.W * mw, my - 2.5, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); };
+      if (j) { const tg = j.phase === "pick" ? j.from : j.to; dot(tg.x, j.phase === "pick" ? "#f3d23b" : "#3fd06b", 2.6); }
+      dot(g.x, "#ffffff", 2.4);
+      ctx.globalAlpha = 1;
     }
-    // Палец на схеме — плавающий джойстик: где коснулся, там центр.
-    const toMap = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * TK.W, y: (e.clientY - r.top) / r.height * TK.H }; };
+    const toMap = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * TK.VIEW, y: (e.clientY - r.top) / r.height * TK.H }; };
+    const padOn = () => pad.offsetParent !== null;
     cv.addEventListener("pointerdown", e => {
       if (!roleLive()) return;
+      if (e.pointerType !== "mouse" && padOn()) return;   // на телефоне рулим джойстиком под схемой
       e.preventDefault();
       try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       g.joy = { id: e.pointerId, o: toMap(e), x: 0, y: 0 };
@@ -3009,10 +3187,41 @@
       if (len > 1) { dx /= len; dy /= len; }
       g.joy.x = dx; g.joy.y = dy;
     });
-    const endJoy = e => { if (g.joy && e.pointerId === g.joy.id) g.joy = null; };
+    const endJoy = e => { if (g.joy && !g.joy.pad && e.pointerId === g.joy.id) g.joy = null; };
     cv.addEventListener("pointerup", endJoy);
     cv.addEventListener("pointercancel", endJoy);
     hornBtn.addEventListener("click", honk);
+    // Джойстик под схемой: палец не закрывает вузек. Чем дальше тянешь, тем быстрее едет.
+    const padMove = e => {
+      const r = pj.getBoundingClientRect();
+      let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+      const max = r.width * 0.33, len = Math.hypot(dx, dy);
+      if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+      pk.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+      let x = dx / max, y = dy / max;
+      if (Math.hypot(x, y) < 0.14) { x = 0; y = 0; }   // мёртвая зона, чтобы вузек не полз сам
+      g.joy = { id: e.pointerId, pad: true, x, y };
+    };
+    const padEnd = e => {
+      if (e && g.joy && g.joy.pad && e.pointerId !== g.joy.id) return;
+      if (g.joy && g.joy.pad) g.joy = null;
+      pj.classList.remove("held");
+      pk.style.transform = "";
+    };
+    pj.addEventListener("pointerdown", e => {
+      if (!roleLive()) return;
+      e.preventDefault();
+      try { pj.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      pj.classList.add("held");
+      padMove(e);
+    });
+    pj.addEventListener("pointermove", e => { if (g.joy && g.joy.pad && e.pointerId === g.joy.id) padMove(e); });
+    pj.addEventListener("pointerup", padEnd);
+    pj.addEventListener("pointercancel", padEnd);
+    pj.addEventListener("contextmenu", e => e.preventDefault());
+    bigHorn.addEventListener("pointerdown", e => { e.preventDefault(); honk(); });
+    bigHorn.addEventListener("click", e => { if (e.detail === 0) honk(); });   // клавиатура / экранный диктор
+    let forkShown = null;
     newJob();
     return {
       g,
@@ -3020,7 +3229,8 @@
       frame(dt, live) {
         readHall();
         if (live) step(dt);
-        else { g.joy = null; if (!roleKeys.size) { g.vx = 0; g.vy = 0; } syncSceneTruck(0); }
+        else { if (g.joy && g.joy.pad) padEnd(); g.joy = null; if (!roleKeys.size) { g.vx = 0; g.vy = 0; } syncSceneTruck(0); }
+        if (forkShown !== !!g.load) { forkShown = !!g.load; forkEl.textContent = t(forkShown ? "tr_fork_full" : "tr_fork_empty"); forkEl.classList.toggle("full", forkShown); }
         draw();
       },
       key(e, down) {
@@ -4107,7 +4317,7 @@
     { hair: "#3b2a1e", style: "short", top: "#c42f2a", lower: "#17191b", pants: "#2b2f33", vest: null, tool: "scanner" }
   ];
   function initDocks() {
-    docks = [...document.querySelectorAll(".scene-wall .dock")].slice(0, CAGES.length).map((el, i) => ({ el, cage: CAGES[i], queue: [], busy: null }));
+    docks = [...document.querySelectorAll("#zoneOut [data-courier]")].map((el, i) => ({ el, cage: PARKED[i], x: PARKED_X[i], queue: [], busy: null }));
   }
   // Убрать машины и курьеров со сцены (конец смены, загрузка).
   function clearCouriers() {
@@ -4137,21 +4347,19 @@
       d.el.dataset.q = q ? `+${q}` : "";
     });
   }
-  function dockX(d) {
-    const cr = $("crew").getBoundingClientRect(), r = d.el.getBoundingClientRect();
-    return cr.width ? (r.left + r.width / 2 - cr.left) / cr.width * 100 : 50;
-  }
+  const dockX = d => d.x;
   function startCourier(d) {
     const look = pick(COURIER_LOOKS);
     const x = dockX(d);
     d.el.querySelector(".plate").textContent = plate();
     d.el.classList.add("open");
-    asfx("shutterUp");
+    if (zone === "out") asfx("shutterUp");
     d.el.querySelector(".dock-light").classList.add("on");
-    const el = makeMember("courier", workerSVG({ ...look, skin: pick(SKINS) }));
+    const el = makeMember("courier", workerSVG({ ...look, skin: pick(SKINS) }), $("crewOut"));
     el.style.left = `${x}%`;
     el.style.setProperty("--tag", d.cage.color);
-    const c = { el, x, dead: false, timer: 0, taken: 0, trips: 0, waits: 0, dock: d };
+    const c = { el, x, dead: false, timer: 0, taken: 0, trips: 0, waits: 0, dock: d, look };
+    c.resume = () => courierThink(c);
     setDepth(c, 1);
     d.busy = c;
     c.timer = setTimeout(() => {
@@ -4162,10 +4370,13 @@
   }
   function takeFromCage(cage, n) {
     if (cage.busy) return 0;
-    const items = [...cage.el.querySelectorAll("i")].slice(-n);
-    items.forEach(i => i.remove());
-    cage.count = Math.max(0, cage.count - items.length);
-    return items.length;
+    const got = Math.min(n, cage.count);
+    if (!got) return 0;
+    cage.count -= got;
+    if (cage.line) drawParked(cage);
+    else [...cage.el.querySelectorAll("i")].slice(-got).forEach(i => i.remove());
+    zoneBadges();
+    return got;
   }
   function courierThink(c) {
     if (c.dead) return;
@@ -4191,7 +4402,7 @@
         c.dead = true;
         c.el.remove();
         d.el.classList.remove("open");
-        asfx("shutterDown");
+        if (zone === "out") asfx("shutterDown");
         d.el.querySelector(".dock-light").classList.remove("on");
         state.couriersSent++;
         taskEvent("courier");
@@ -4200,8 +4411,10 @@
           earn(pay);
           addXP(c.taken * 2);
           log(t("log_courier", { c: d.cage.city, n: c.taken, m: money(pay) }), "DONE");
-          const s = sceneRect(), r = d.el.getBoundingClientRect();
-          sceneFx("fx-label", `${d.cage.city} · ${c.taken} · +${money(pay)}`, r.left - s.left + r.width / 2, Math.max(26, r.top - s.top + 10), 1800);
+          if (zone === "out") {
+            const s = sceneRect(), r = d.el.getBoundingClientRect();
+            sceneFx("fx-label", `${d.cage.city} · ${c.taken} · +${money(pay)}`, r.left - s.left + r.width / 2, Math.max(26, r.top - s.top + 10), 1800);
+          }
           sfx("buy");
         } else {
           log(t("log_courier_empty", { c: d.cage.city }), "EVENT");
@@ -4211,6 +4424,396 @@
         requestRender();
       }, reduceMotion ? 30 : 700);
     }, 1);
+  }
+
+
+  /* ======================================================================
+   * 1.23: три зоны склада — Выгрузка → Линия → Отгрузка
+   * Линия — это прежний зал. Выгрузка и отгрузка нарисованы поверх него, а зал под ними продолжает жить.
+   * ==================================================================== */
+  const ZONES = ["unload", "line", "out"];
+  const ROLE_ZONE = { scan: "line", sort: "line", unload: "unload", truck: "line" };
+  const ZONE_OFF = { unload: 0, line: 100, out: 200 };            // где зона начинается на схеме вузека
+  const zoneOfX = x => (x < 100 ? "unload" : x < 200 ? "line" : "out");
+  let zone = "line", zoneManualAt = -1e9;
+  function myZone() {
+    if (state.role === "truck" && roleGame && roleGame.g) return zoneOfX(roleGame.g.x);
+    return ROLE_ZONE[state.role] || "line";
+  }
+  function setZone(z, manual) {
+    if (!ZONES.includes(z)) z = "line";
+    if (briefing && z !== "line") return;
+    if (manual) zoneManualAt = performance.now();
+    const was = zone;
+    zone = z;
+    $("zoneUnload").hidden = z !== "unload";
+    $("zoneOut").hidden = z !== "out";
+    scene.dataset.zone = z;
+    // заголовок панели — по зоне, которая на экране
+    const tk = { unload: ["ze_unload", "zt_unload"], line: ["main_zone", "sort_line"], out: ["ze_out", "zt_out"] }[z];
+    [["zoneEyebrow", tk[0]], ["zoneTitle", tk[1]]].forEach(([id, key]) => { const el = $(id); if (el && el.dataset.i18n !== key) { el.dataset.i18n = key; el.textContent = t(key); } });
+    zoneTabs();
+    zoneBadges();
+    if (was !== z && z === "unload") for (let k = 0; k < 3; k++) setTimeout(() => inclineBox(k % 2 ? "i56" : "i57"), k * 500);
+  }
+  function zoneTabs() {
+    const mine = myZone();
+    document.querySelectorAll("#zoneTabs [data-zone]").forEach(b => {
+      b.setAttribute("aria-selected", String(b.dataset.zone === zone));
+      b.classList.toggle("mine", b.dataset.zone === mine);
+    });
+  }
+  function zoneBadges() {
+    const el = document.querySelector('#zoneTabs [data-zone="out"] .zt-badge');
+    if (!el) return;
+    const n = PARKED.reduce((a, P) => a + P.count, 0);
+    el.hidden = !n || zone === "out";
+    el.textContent = n > 99 ? "99+" : String(n);
+  }
+
+  /* ---- Отгрузка: полные клетки ждут курьеров у ворот 24–26 ---- */
+  const PARKED_X = [48, 66, 84];
+  const PARKED_SHOW = 12;                  // столько посылок видно в клетке, остальное цифрой
+  let PARKED = [];
+  const sizeClass = () => { const r = Math.random(); return r < 0.22 ? "fp" : r < 0.36 ? "sm" : r < 0.42 ? "bg" : ""; };
+  function initParked() {
+    const box = $("pcages");
+    if (!box) return;
+    box.innerHTML = "";
+    PARKED = CAGES.map((c, i) => {
+      const el = document.createElement("div");
+      el.className = "cage";
+      el.style.setProperty("--x", `${PARKED_X[i]}%`);
+      el.style.setProperty("--xm", `${PARKED_X[i]}%`);
+      el.style.setProperty("--c", c.color);
+      el.innerHTML = `<b>${c.city}</b><em></em>`;
+      box.appendChild(el);
+      return { city: c.city, color: c.color, x: PARKED_X[i], xm: PARKED_X[i], el, count: 0, busy: false, line: c };
+    });
+    docks.forEach((d, i) => { d.cage = PARKED[i]; });
+    zoneBadges();
+  }
+  function drawParked(P) {
+    const items = [...P.el.querySelectorAll("i")];
+    const want = Math.min(P.count, PARKED_SHOW);
+    for (let k = items.length; k < want; k++) {
+      const b = document.createElement("i");
+      b.className = sizeClass();
+      P.el.insertBefore(b, P.el.querySelector("em"));
+    }
+    for (let k = items.length - 1; k >= want; k--) items[k].remove();
+    P.el.querySelector("em").textContent = P.count > PARKED_SHOW ? String(P.count) : "";
+  }
+  function addParked(i, n) {
+    const P = PARKED[i];
+    if (!P || !n) return;
+    P.count += n;
+    drawParked(P);
+    zoneBadges();
+  }
+  // Грузчики на отгрузке: ходят между клетками и бусами у ворот 22–23.
+  const outCrew = [];
+  function initOutCrew() {
+    outCrew.forEach(m => { m.dead = true; clearTimeout(m.timer); m.el.remove(); });
+    outCrew.length = 0;
+    [[16, 0.6], [34, 0.3]].forEach(([x, d]) => {
+      const m = makeColleague("", x, d, $("crewOut"));
+      m.resume = () => loaderThink(m);
+      outCrew.push(m);
+      if (!reduceMotion) m.timer = setTimeout(() => loaderThink(m), rand(300, 2000));
+    });
+  }
+  function loaderThink(m) {
+    if (m.dead) return;
+    const again = () => loaderThink(m);
+    if (document.hidden || boss.active || briefing || brk || outro) return botWait(m, 1200, again);
+    const dock = pick([12, 30]);
+    botGo(m, rand(6, 40), () => botBend(m, () => {
+      m.el.classList.add("carrying");
+      botGo(m, dock + rand(-2, 2), () => botBend(m, () => { m.el.classList.remove("carrying"); botWait(m, rand(800, 2400), again); }), 1);
+    }), rand(0.1, 0.5));
+  }
+  // Ворота 22 и 23: бусы подъезжают и уезжают сами по себе; вузек привозит туда палеты и габариты.
+  const sideDocks = { next: 0 };
+  function sideDockTick(now) {
+    if (now < sideDocks.next) return;
+    sideDocks.next = now + rand(14000, 26000);
+    [...document.querySelectorAll("#zoneOut .dock:not([data-courier])")].forEach(el => {
+      if (Math.random() < 0.5) return;
+      const open = !el.classList.contains("open");
+      if (open) el.querySelector(".plate").textContent = plate();
+      el.classList.toggle("open", open);
+      el.querySelector(".dock-light").classList.toggle("on", open);
+      if (zone === "out") asfx(open ? "shutterUp" : "shutterDown");
+    });
+  }
+  function openOutDock(n) {
+    const el = [...document.querySelectorAll("#zoneOut .dock")].find(d => d.querySelector("span").textContent === String(n));
+    if (!el || el.dataset.courier !== undefined && docks.some(d => d.el === el && d.busy)) return;
+    if (el.classList.contains("open")) return;
+    el.classList.add("open");
+    if (zone === "out") asfx("shutterUp");
+    setTimeout(() => { el.classList.remove("open"); if (zone === "out") asfx("shutterDown"); }, 1800);
+  }
+
+  /* ---- Выгрузка: прицепы 55–58, наклонные ленты, сборная лента уходит на линию ---- */
+  const ul = { crew: [], me: null, boxes: 0, next: 0 };
+  const tdocks = () => [...document.querySelectorAll("#zoneUnload .tdock")];
+  function initUnload() {
+    ul.crew.forEach(m => { m.dead = true; clearTimeout(m.timer); m.el.remove(); });
+    ul.crew = [];
+    tdocks().forEach(el => { el.classList.add("open"); el.querySelector(".dock-light").classList.add("on"); });
+    // у 55 и 58 носят из прицепа на палеты, у 56 ставят коробки на наклонную ленту
+    [[14, 12], [36, null], [80, 74]].forEach(([dx, px]) => {
+      const m = makeColleague("", dx, 1, $("crewUnload"));
+      m.dock = dx; m.pal = px;
+      m.resume = () => unloaderThink(m);
+      ul.crew.push(m);
+      if (!reduceMotion) m.timer = setTimeout(() => unloaderThink(m), rand(200, 1800));
+    });
+    unloadPlayer();
+  }
+  function unloaderThink(m) {
+    if (m.dead) return;
+    const again = () => unloaderThink(m);
+    if (document.hidden || boss.active || briefing || brk || outro) return botWait(m, 1200, again);
+    if (m.pal === null) return botWait(m, rand(1500, 2600), () => { restartClass(m.el, "bend"); inclineBox("i56"); botWait(m, 500, again); });
+    botGo(m, m.dock + rand(-2, 2), () => botBend(m, () => {
+      m.el.classList.add("carrying");
+      botGo(m, m.pal + rand(-3, 3), () => botBend(m, () => { m.el.classList.remove("carrying"); botWait(m, rand(300, 900), again); }), rand(0, 0.15));
+    }), 1);
+  }
+  // Ты на выгрузке — стоишь в воротах 57.
+  function unloadPlayer() {
+    const want = state.role === "unload";
+    if (want && !ul.me) {
+      const el = makeMember("zv-me face-left", workerSVG({ ...PLAYER_LOOK, tool: "" }), $("crewUnload"));
+      const tag = document.createElement("b");
+      tag.className = "you-tag";
+      el.appendChild(tag);
+      ul.me = { el, x: 58, dead: false, timer: 0 };
+      el.style.left = "58%";
+      setDepth(ul.me, 1);
+    } else if (!want && ul.me) { ul.me.el.remove(); ul.me = null; }
+    if (ul.me) ul.me.el.querySelector(".you-tag").textContent = nm();
+    const d57 = $("dock57");
+    if (d57) d57.classList.toggle("mine", want);
+  }
+  // Коробка съезжает по наклонной ленте из прицепа и уезжает по сборной ленте на линию.
+  function inclineBox(which, type) {
+    if (reduceMotion || document.hidden || zone !== "unload" || ul.boxes > 12) return;
+    const inc = document.querySelector(`#zoneUnload .zv-incline.${which}`), lane = $("feedLane");
+    if (!inc || !lane) return;
+    const ir = inc.getBoundingClientRect(), lr = lane.getBoundingClientRect();
+    if (!ir.width || !lr.width) return;
+    ul.boxes++;
+    const el = document.createElement("i");
+    el.className = `box box-${type || pick(["standard", "standard", "standard", "fragile", "heavy", "express"])} ${sizeClass()}`.trim();
+    lane.appendChild(el);
+    const bw = el.offsetWidth || 30;
+    const x0 = ir.left + ir.width / 2 - lr.left - bw / 2;
+    const y0 = ir.top - lr.bottom + 4;
+    const endX = lr.width + 12;
+    const t1 = 750, t2 = Math.max(400, (endX - x0) / 0.085);
+    const a = el.animate([
+      { transform: `translate(${x0}px, ${y0}px) scale(.55)`, opacity: 0 },
+      { transform: `translate(${x0}px, ${y0 + 4}px) scale(.6)`, opacity: 1, offset: 0.03 },
+      { transform: `translate(${x0}px, 0px) scale(.85)`, offset: t1 / (t1 + t2) },
+      { transform: `translate(${endX}px, 0px) scale(.85)` }], { duration: t1 + t2, easing: "linear", fill: "forwards" });
+    a.onfinish = () => { el.remove(); ul.boxes--; };
+  }
+  // Прицепы у 55, 56 и 58 иногда уезжают пустыми и встают новые.
+  function unloadTick(now) {
+    if (now < ul.next) return;
+    ul.next = now + rand(16000, 30000);
+    const el = pick(tdocks().filter(d => d.id !== "dock57"));
+    if (!el) return;
+    el.classList.remove("open");
+    el.querySelector(".dock-light").classList.remove("on");
+    if (zone === "unload") asfx("shutterDown");
+    setTimeout(() => {
+      el.querySelector(".plate").textContent = plate();
+      el.classList.add("open");
+      el.querySelector(".dock-light").classList.add("on");
+      if (zone === "unload") asfx("shutterUp");
+    }, reduceMotion ? 50 : 4500);
+  }
+  // Палеты на полу выгрузки: 0 и 2 — обычные (вузек везёт к ленте), 1 — габарит (прямо в бус).
+  const zonePal = [true, true, true];
+  function zonePallet(i, on) {
+    zonePal[i] = on;
+    const el = document.querySelector(`#bigPallets .p${i + 1}`);
+    if (el) el.classList.toggle("gone", !on);
+  }
+  // Твой прицеп в воротах 57 уезжает, когда он пуст, и встаёт следующий.
+  function dock57(state57) {
+    const el = $("dock57");
+    if (!el) return;
+    if (state57 === "leave") { el.classList.remove("open"); el.querySelector(".dock-light").classList.remove("on"); if (zone === "unload") asfx("shutterDown"); }
+    else { el.querySelector(".plate").textContent = plate(); el.classList.add("open"); el.querySelector(".dock-light").classList.add("on"); if (zone === "unload") asfx("shutterUp"); }
+  }
+  function zoneTick(now) {
+    sideDockTick(now);
+    unloadTick(now);
+    if (zone === "unload" && Math.random() < 0.08) inclineBox(Math.random() < 0.6 ? "i56" : "i57");
+  }
+
+
+  /* ======================================================================
+   * 1.24: общий рейтинг игроков (Firebase Firestore через обычные запросы, без библиотек)
+   * Каждый игрок — анонимный вход Firebase; писать можно только свою строку (так в правилах базы).
+   * ==================================================================== */
+  const LB = {
+    key: "AIzaSyAv6DrYSdMlfOFulK1Yyv-tJli8rRJmhDg",
+    project: "dpd-warehouse-tycoon",
+    auth: null, lastSent: 0, lastSig: "", sort: "money", cache: {}, open: -1
+  };
+  const LB_STORE = "dpd-lb-auth";
+  const LB_LIVE = /^https?:$/.test(location.protocol);        // с диска (file://) счёт не отправляем
+  const LB_DOCS = `projects/${LB.project}/databases/(default)/documents`;
+  const LB_FS = `https://firestore.googleapis.com/v1/${LB_DOCS}`;
+  const lbName = () => (state.playerName || "").replace(/\s+/g, " ").trim().slice(0, 16);
+  const lbMyId = () => (LB.auth && LB.auth.uid) || (() => { try { return (JSON.parse(localStorage.getItem(LB_STORE) || "null") || {}).uid; } catch (e) { return null; } })();
+  async function lbAuth() {
+    if (LB.auth && Date.now() < LB.auth.exp - 60000) return LB.auth;
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(LB_STORE) || "null"); } catch (e) { /* ignore */ }
+    let j = null;
+    if (saved && saved.refresh) {
+      const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${LB.key}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(saved.refresh)}` });
+      if (r.ok) { const d = await r.json(); j = { uid: d.user_id, idToken: d.id_token, refresh: d.refresh_token, ttl: +d.expires_in }; }
+    }
+    if (!j) {
+      const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${LB.key}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ returnSecureToken: true }) });
+      if (!r.ok) throw new Error(`auth ${r.status}`);
+      const d = await r.json();
+      j = { uid: d.localId, idToken: d.idToken, refresh: d.refreshToken, ttl: +d.expiresIn };
+    }
+    LB.auth = { uid: j.uid, idToken: j.idToken, refresh: j.refresh, exp: Date.now() + (j.ttl || 3600) * 1000 };
+    try { localStorage.setItem(LB_STORE, JSON.stringify({ uid: j.uid, refresh: j.refresh })); } catch (e) { /* ignore */ }
+    return LB.auth;
+  }
+  // Отправить свой счёт: не чаще раза в минуту (база сама не пустит чаще 20 секунд).
+  async function lbSend(force) {
+    if (!LB_LIVE || state.lbOff || !state.introDone || !lbName()) return false;
+    const now = Date.now();
+    if (now - LB.lastSent < (force ? 21000 : 60000)) return false;
+    const p = { name: lbName(), money: Math.floor(state.totalEarned), parcels: Math.floor(state.parcels), level: Math.floor(state.level), shifts: Math.floor(state.shiftsDone) };
+    const sig = JSON.stringify(p);
+    if (sig === LB.lastSig) return false;
+    LB.lastSent = now;
+    try {
+      const a = await lbAuth();
+      const int = v => ({ integerValue: String(Math.max(0, v)) });
+      const body = { writes: [{ update: { name: `${LB_DOCS}/leaders/${a.uid}`, fields: { name: { stringValue: p.name }, money: int(p.money), parcels: int(p.parcels), level: int(Math.max(1, p.level)), shifts: int(p.shifts) } },
+        updateTransforms: [{ fieldPath: "at", setToServerValue: "REQUEST_TIME" }] }] };
+      const r = await fetch(`${LB_FS}:commit?key=${LB.key}`, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", Authorization: `Bearer ${a.idToken}` }, body: JSON.stringify(body) });
+      if (r.ok) { LB.lastSig = sig; LB.cache = {}; return true; }
+    } catch (e) { /* нет сети — попробуем через минуту */ }
+    return false;
+  }
+  function lbTick() { if (LB_LIVE && !document.hidden) lbSend(false); }
+  async function lbHide() {
+    try {
+      const a = await lbAuth();
+      await fetch(`${LB_FS}/leaders/${a.uid}?key=${LB.key}`, { method: "DELETE", headers: { Authorization: `Bearer ${a.idToken}` } });
+      LB.cache = {}; LB.lastSig = "";
+    } catch (e) { /* ignore */ }
+  }
+  async function lbLoad(sort) {
+    const c = LB.cache[sort];
+    if (c && Date.now() - c.t < 30000) return c.rows;
+    const body = { structuredQuery: { from: [{ collectionId: "leaders" }], orderBy: [{ field: { fieldPath: sort }, direction: "DESCENDING" }], limit: 50 } };
+    const r = await fetch(`${LB_FS}:runQuery?key=${LB.key}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(`query ${r.status}`);
+    const j = await r.json();
+    const num = f => (f ? +(f.integerValue || f.doubleValue || 0) : 0);
+    const rows = j.filter(x => x.document).map(x => {
+      const f = x.document.fields || {};
+      return { id: x.document.name.split("/").pop(), name: (f.name && f.name.stringValue) || "?", money: num(f.money), parcels: num(f.parcels), level: num(f.level), shifts: num(f.shifts), at: Date.parse(x.document.updateTime) || 0 };
+    });
+    LB.cache[sort] = { t: Date.now(), rows };
+    return rows;
+  }
+  function lbAgo(ts) {
+    const m = Math.floor((Date.now() - ts) / 60000);
+    if (m < 1) return t("lb_ago_now");
+    if (m < 60) return t("lb_ago_min", { n: m });
+    const h = Math.floor(m / 60);
+    return h < 24 ? t("lb_ago_h", { n: h }) : t("lb_ago_d", { n: Math.floor(h / 24) });
+  }
+  function openLeaderboard() {
+    LB.open = -1;
+    openModal({
+      icon: "trophy", eyebrow: t("lb_eyebrow"), title: t("lb_title"), noAutofocus: true,
+      html: `<div class="lb">
+        <div class="lb-tabs" role="tablist"><button type="button" role="tab" data-sort="money">${t("lb_money")}</button><button type="button" role="tab" data-sort="parcels">${t("lb_parcels")}</button></div>
+        <div class="lb-me"></div>
+        <ol class="lb-list" aria-live="polite"></ol>
+        <label class="lb-opt"><input type="checkbox" class="lb-show"${state.lbOff ? "" : " checked"}> ${t("lb_show_me")}</label>
+        <p class="lb-note">${t("lb_note")}</p>
+      </div>`,
+      onOpen: body => {
+        const root = body.querySelector(".lb");
+        root.querySelectorAll("[data-sort]").forEach(b => b.addEventListener("click", () => { LB.sort = b.dataset.sort; LB.open = -1; lbRender(root); }));
+        root.querySelector(".lb-show").addEventListener("change", async e => {
+          state.lbOff = !e.target.checked;
+          save(false);
+          if (state.lbOff) await lbHide(); else { LB.lastSent = 0; await lbSend(true); }
+          LB.cache = {};
+          lbRender(root);
+        });
+        lbRender(root);
+        lbSend(true).then(sent => { if (sent) lbRender(root); });
+      }
+    });
+  }
+  function lbMe(root, rows) {
+    const me = root.querySelector(".lb-me");
+    const id = lbMyId();
+    const pos = rows ? rows.findIndex(r => r.id === id) : -1;
+    const where = state.lbOff ? t("lb_me_off") : !rows ? "" : pos >= 0 ? t("lb_me_rank", { n: pos + 1 }) : t("lb_me_out");
+    me.innerHTML = `<span>${t("lb_you")}</span><b>${escapeHtml(lbName() || "—")}</b><small>${where}</small><button type="button" class="lb-edit">${t("lb_edit")}</button>`;
+    me.querySelector(".lb-edit").addEventListener("click", () => {
+      me.innerHTML = `<input class="lb-name" maxlength="16" spellcheck="false" value="${escapeHtml(lbName())}" placeholder="${t("name_ph")}"><button type="button" class="lb-edit lb-ok">${t("lb_save")}</button>`;
+      const inp = me.querySelector(".lb-name");
+      inp.focus(); inp.select();
+      const ok = async () => {
+        const v = inp.value.replace(/\s+/g, " ").trim().slice(0, 16);
+        if (v && v !== state.playerName) { state.playerName = v; save(false); requestRender(); LB.lastSent = 0; await lbSend(true); LB.cache = {}; }
+        lbRender(root);
+      };
+      me.querySelector(".lb-ok").addEventListener("click", ok);
+      inp.addEventListener("keydown", e => { if (e.key === "Enter") ok(); });
+    });
+  }
+  async function lbRender(root) {
+    if (!root.isConnected) return;
+    root.querySelectorAll("[data-sort]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.sort === LB.sort)));
+    const list = root.querySelector(".lb-list");
+    if (!LB.cache[LB.sort]) list.innerHTML = `<li class="lb-msg">${t("lb_loading")}</li>`;
+    lbMe(root, null);
+    let rows;
+    try { rows = await lbLoad(LB.sort); } catch (e) { list.innerHTML = `<li class="lb-msg">${t("lb_error")}</li>`; return; }
+    if (!root.isConnected) return;
+    lbMe(root, rows);
+    if (!rows.length) { list.innerHTML = `<li class="lb-msg">${t("lb_empty")}</li>`; return; }
+    const id = lbMyId();
+    list.innerHTML = rows.map((r, i) => `<li class="${r.id === id ? "me" : ""}${i === LB.open ? " open" : ""}">
+        <button type="button" class="lb-row" data-i="${i}" aria-expanded="${i === LB.open}"><em class="p${i < 3 ? i + 1 : ""}">${i + 1}</em><b>${escapeHtml(r.name)}${r.id === id ? ` <i>${t("lb_you_tag")}</i>` : ""}</b><span>${LB.sort === "money" ? money(r.money) : fmt(r.parcels)}</span></button>
+        <div class="lb-more"${i === LB.open ? "" : " hidden"}>${t("lb_details", { p: fmt(r.parcels), m: money(r.money), l: r.level, s: r.shifts })}<small>${lbAgo(r.at)}</small></div>
+      </li>`).join("");
+    list.querySelectorAll(".lb-row").forEach(b => b.addEventListener("click", () => {
+      const i = +b.dataset.i;
+      LB.open = LB.open === i ? -1 : i;
+      list.querySelectorAll("li").forEach((li, k) => {
+        li.classList.toggle("open", k === LB.open);
+        const more = li.querySelector(".lb-more");
+        if (more) more.hidden = k !== LB.open;
+        const btn = li.querySelector(".lb-row");
+        if (btn) btn.setAttribute("aria-expanded", String(k === LB.open));
+      });
+    }));
   }
 
   /* ---- Shift tasks: three small goals per shift ---- */
@@ -4586,8 +5189,9 @@
     renderBuffs();
     renderMobileHud();
     $("mobileBar").classList.toggle("attack", boss.active);
-    $("clickReward").textContent = rolePick ? t("rp_hint") : brk ? t("break_hint") : briefing ? t("brief_board", { plan: fmt(state.shiftPlan) }) : boss.active ? `−${fmt(bossDamage())} HP` : `+${money(scanReward())}`;
+    $("clickReward").textContent = outro ? "08:00" : rolePick ? t("rp_hint") : brk ? t("break_hint") : briefing ? t("brief_board", { plan: fmt(state.shiftPlan) }) : boss.active ? `−${fmt(bossDamage())} HP` : `+${money(scanReward())}`;
     $("mbReward").textContent = $("clickReward").textContent;
+    $("mobileBar").classList.toggle("long", $("clickReward").textContent.length > 14);   // длинная подсказка вместо суммы — мельче и в две строки
     $("gateScreen").textContent = `+${fmt(currentParcel.pay * D.clickPower * eventMult() * (state.energyBuff ? ENERGY_MULT : 1) * roleMult("scan"))} zł`;
     $("record").textContent = fmt(Math.max(state.record, state.parcels));
     $("totalEarned").textContent = money(state.totalEarned);
@@ -4678,6 +5282,7 @@
     const rh = saved.roleHelp && typeof saved.roleHelp === "object" ? saved.roleHelp : {};
     s.roleHelp = { sort: rh.sort === true, unload: rh.unload === true, truck: rh.truck === true };
     s.playerName = typeof saved.playerName === "string" ? saved.playerName.replace(/\s+/g, " ").trim().slice(0, 20) : "";
+    s.lbOff = saved.lbOff === true;
     // У тех, кто уже играл до 1.4, вступление не показываем принудительно (его можно открыть в настройках).
     s.introDone = saved.introDone === true || (saved.introDone === undefined && (s.parcels > 0 || s.totalEarned > 0));
     return s;
@@ -4740,6 +5345,8 @@
     clearCouriers();
     initCages();
     initCrew();
+    initUnload();
+    initOutCrew();
     syncScene(false);
     setRole(state.role);
     upgradeRows.forEach(r => { r.lockedShown = null; });
@@ -4929,6 +5536,8 @@
 
     const now = performance.now();
     bossTick(now);
+    zoneTick(now);
+    lbTick();
     const bubble = $("bossBubble");
     if (!bubble.hidden && now >= boss.bubbleUntil) bubble.hidden = true;
     if (boss.active || boss.exiting || now < boss.cooldownUntil + 300) renderBoss();
@@ -5007,9 +5616,11 @@
   $("breakSkip").addEventListener("click", () => endBreak(true));
   $("outroSkip").addEventListener("click", skipOutro);
   $("incSpot").addEventListener("click", fixWrongCage);
-  if (/[?&]rtest/.test(location.search)) window.__rt = { get game() { return roleGame; }, get state() { return state; }, chooseRole, showRolePick, startBriefing, startBoss };
+  if (/[?&]rtest/.test(location.search)) window.__rt = { get game() { return roleGame; }, get state() { return state; }, chooseRole, showRolePick, startBriefing, startBoss, fitStage, addParked, setZone, get parked() { return PARKED; }, get docks() { return docks; } };
   if (/[?&]sndtest/.test(location.search)) window.__snd = { SND, SFX, out, state, ambBuild, AMB, engineStart, engineStop, amb };
   initKitchenControls();
+  // Если экран сенсорный, а браузер этого не сообщает, включаем телефонное управление после первого касания.
+  document.addEventListener("pointerdown", e => { if (e.pointerType === "touch") document.body.classList.add("touch-ui"); }, { capture: true, passive: true });
   initParallax();
   initTabs();
   // Нижняя панель на телефоне видна, только когда большая кнопка ушла с экрана.
@@ -5062,7 +5673,8 @@
 
   document.addEventListener("keyup", e => { if (roleGame && roleGame.key) roleGame.key(e, false); });
   window.addEventListener("blur", () => roleKeys.clear());
-  document.addEventListener("visibilitychange", () => { if (document.hidden) save(false); else checkUpdate(false); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { save(false); lbSend(true); } else checkUpdate(false); });
+  $("lbBtn").addEventListener("click", openLeaderboard);
 
   /* ---- Auto-update: a page left open on a phone (or a home-screen icon) reloads itself when a new version is out ---- */
   let lastUpdateCheck = 0;
@@ -5110,9 +5722,20 @@
   if (!state.tasks || !state.tasks.length) newTasks();
   initCages();
   initDocks();
+  initParked();
   initCrew();
+  initUnload();
+  initOutCrew();
+  $("zoneTabs").addEventListener("click", e => {
+    const b = e.target.closest("[data-zone]");
+    if (!b || briefing || brk) return;
+    setZone(b.dataset.zone, true);
+  });
   syncScene(false);
   setRole(state.role);
+  fitCurve();
+  requestAnimationFrame(fitCurve);
+  window.addEventListener("resize", fitCurve);
   setBeltPaused(autoPaused());
   scheduleRush(performance.now() - 20000);
   log(t("log_boot", { n: pad(state.shiftsDone + 1) }));
