@@ -36,6 +36,13 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
+## Depth 1.28.0
+
+- Unloading: people, the feed belt, the inclined belts and the pallets are drawn in depth order. Whoever works in a dock door stands behind the belt (the belt hides their legs); whoever is on the floor is in front of it. Nobody looks like they stand on the belt any more.
+- The worker at dock 58 now takes boxes from the trailer and puts them straight onto the feed belt from behind it, instead of walking through the belt to a pallet.
+- The feed belt is drawn as a box: rollers on top, a red side in front, legs with feet and a shadow on the floor. Pallets, cages, the trolley and boxes cast soft shadows; the floor is darker by the wall and lit under the ceiling lamps.
+- The foreman wears the same jacket as the couriers, but black and blue instead of red and black.
+
 ## Step-by-step start 1.27.0
 
 - New players get the warehouse one piece per shift: shift 1 is only the scanner; shift 2 opens the «Фасовщик» station and the Outbound tab; shift 3 opens Unloading; shift 4 opens the pallet truck and Norbid's reports.

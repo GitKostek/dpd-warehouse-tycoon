@@ -12,7 +12,7 @@
   const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
   const SAVE_KEY = "dpd-warehouse-tycoon-v1";
   const SAVE_VERSION = 4;
-  const BUILD = "1.27.1";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+  const BUILD = "1.28.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
   const CODE_PREFIX = "DPDWT2:";
   const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
   const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
@@ -918,7 +918,7 @@
   const casualLook = (look, i) => ({ ...look, vest: null, tool: "", stripe: false, lower: "", glove: look.skin || "#d6a37c",
     top: look.vest ? CASUAL_TOPS[i % CASUAL_TOPS.length] : look.top, coat: look.coat || (i % 3 === 0 ? "puffer" : i % 3 === 1 ? "zip" : "") });
   const PLAYER_LOOK = { hair: "#3a2a20", style: "short", phones: "#e52b3c", top: "#2e3440", pants: "#23272c", vest: "#e9c548", tool: "scanner" };
-  const FOREMAN_LOOK = { hair: "#8d9397", style: "buzz", top: "#c42f2a", lower: "#17191b", pants: "#1d1f22", vest: null, broad: true, tool: "clipboard" };
+  const FOREMAN_LOOK = { hair: "#8d9397", style: "buzz", top: "#21407e", lower: "#15171a", pants: "#1d1f22", vest: null, broad: true, tool: "clipboard" };   // бригадир: куртка как у курьеров, но чёрно-синяя
   function makeMember(cls, svg, parent) {
     const m = document.createElement("div");
     m.className = `crew-member ${cls}`;
@@ -4669,8 +4669,8 @@
     ul.crew.forEach(m => { m.dead = true; clearTimeout(m.timer); m.el.remove(); });
     ul.crew = [];
     tdocks().forEach(el => { el.classList.add("open"); el.querySelector(".dock-light").classList.add("on"); });
-    // у 55 и 58 носят из прицепа на палеты, у 56 ставят коробки на наклонную ленту
-    [[14, 19.5], [36, null], [80, 66.5]].forEach(([dx, px]) => {
+    // у 55 носят из прицепа на палету, у 56 ставят коробки на наклонную ленту, у 58 — прямо на сборную ленту (стоят за ней)
+    [[14, 19.5], [36, null], [80, "belt"]].forEach(([dx, px]) => {
       const m = makeColleague("", dx, 1, $("crewUnload"));
       m.dock = dx; m.pal = px;
       m.resume = () => unloaderThink(m);
@@ -4684,6 +4684,12 @@
     const again = () => unloaderThink(m);
     if (document.hidden || boss.active || briefing || brk || outro) return botWait(m, 1200, again);
     if (m.pal === null) return botWait(m, rand(1500, 2600), () => { restartClass(m.el, "bend"); inclineBox("i56"); botWait(m, 500, again); });
+    if (m.pal === "belt") {
+      return botGo(m, m.dock + rand(-1.5, 1.5), () => botBend(m, () => {
+        m.el.classList.add("carrying");
+        botGo(m, m.dock - rand(3, 6), () => botBend(m, () => { m.el.classList.remove("carrying"); feedBox(m.el); botWait(m, rand(500, 1200), again); }), 0.92);
+      }), 1);
+    }
     botGo(m, m.dock + rand(-2, 2), () => botBend(m, () => {
       m.el.classList.add("carrying");
       botGo(m, m.pal + rand(-1, 1), () => botBend(m, () => { m.el.classList.remove("carrying"); botWait(m, rand(300, 900), again); }), rand(0, 0.08));
@@ -4726,6 +4732,27 @@
       { transform: `translate(${x0}px, ${y0 + 4}px) scale(.6)`, opacity: 1, offset: 0.03 },
       { transform: `translate(${x0}px, 0px) scale(.85)`, offset: t1 / (t1 + t2) },
       { transform: `translate(${endX}px, 0px) scale(.85)` }], { duration: t1 + t2, easing: "linear", fill: "forwards" });
+    a.onfinish = () => { el.remove(); ul.boxes--; };
+  }
+  // Коробка, которую поставили на сборную ленту руками (за лентой стоит грузчик): падает на ролики и едет на линию.
+  function feedBox(who) {
+    if (reduceMotion || document.hidden || zone !== "unload" || ul.boxes > 12) return;
+    const lane = $("feedLane");
+    if (!lane || !who) return;
+    const wr = who.getBoundingClientRect(), lr = lane.getBoundingClientRect();
+    if (!wr.width || !lr.width) return;
+    ul.boxes++;
+    const el = document.createElement("i");
+    el.className = `box box-${pick(["standard", "standard", "standard", "fragile", "heavy", "express"])} ${sizeClass()}`.trim();
+    lane.appendChild(el);
+    const bw = el.offsetWidth || 30;
+    const x0 = clamp(wr.left + wr.width / 2 - lr.left - bw / 2, 0, lr.width - bw);
+    const endX = lr.width + 12, t2 = Math.max(400, (endX - x0) / 0.085);
+    const a = el.animate([
+      { transform: `translate(${x0}px, -16px) scale(.8)`, opacity: 0 },
+      { transform: `translate(${x0}px, -10px) scale(.84)`, opacity: 1, offset: 0.04 },
+      { transform: `translate(${x0 + 4}px, 0px) scale(.85)`, offset: 280 / (280 + t2) },
+      { transform: `translate(${endX}px, 0px) scale(.85)` }], { duration: 280 + t2, easing: "linear", fill: "forwards" });
     a.onfinish = () => { el.remove(); ul.boxes--; };
   }
   // Прицепы у 55, 56 и 58 иногда уезжают пустыми и встают новые.

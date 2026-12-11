@@ -2811,3 +2811,41 @@ body.touch-ui .tk-job .tk-horn { display: none; }
 .rp-card.locked:hover { transform: none; }
 .tut-next { color: var(--muted); font-size: 13px; }
 #zoneTabs[hidden], #zoneTabs [data-zone][hidden] { display: none !important; }
+
+/* 1.28: объём. Люди, лента, наклонные и палеты выгрузки стоят в одной глубине:
+   кто у ворот — за лентой (лента закрывает ноги), кто на полу — перед ней. */
+.zv-unload .zv-crew { z-index: auto; translate: none; }
+.zv-unload .zv-pallets { z-index: auto; }
+.zv-unload .zv-incline { z-index: 12; }
+.zv-unload .zv-feeder { z-index: 38; }
+.zv-unload .zv-pallet.p2 { z-index: 61; }
+.zv-unload .zv-pallet.p3 { z-index: 62; }
+.zv-unload .zv-pallet.p1 { z-index: 63; }
+.zv-unload .zv-lane { z-index: 70; }
+/* Сборная лента — коробка: ролики сверху, красный бок спереди, ножки с пятками, тень на полу. */
+.zv-roller { position: relative; height: 12px; border-top: 2px solid #7a1f1b;
+  background: linear-gradient(180deg, rgba(20, 24, 26, .38), rgba(20, 24, 26, 0) 70%),
+    repeating-linear-gradient(90deg, #4c5356 0 .5px, #eef0f0 1px 1.7px, #c3c8ca 2.4px, #7f8689 3.1px, #30363a 3.4px 4px);
+  box-shadow: 0 -1px 0 #1d1a18, inset 0 -1px 0 rgba(255, 255, 255, .55); }
+.zv-roller::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 8px; background: linear-gradient(180deg, #dc463e, #a3271f 70%, #84201a); border-bottom: 1px solid #1d1a18; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
+.zv-legs { margin-top: 8px; height: 13px; }
+.zv-legs i { position: relative; width: 5px; background: linear-gradient(90deg, #d0392f, #8e221b); }
+.zv-legs i::after { content: ""; position: absolute; left: -3px; right: -3px; bottom: -2px; height: 3px; background: #2a2d30; border-radius: 1px; }
+.zv-feeder::after { content: ""; position: absolute; left: 0; right: 0; bottom: -7px; height: 14px; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse 50% 55% at 50% 40%, rgba(0, 0, 0, .26), rgba(0, 0, 0, 0)); }
+/* Наклонная лента тоже отбрасывает тень, а палеты стоят на полу, а не висят над ним. */
+.zv-pallet::before { content: ""; position: absolute; left: -10px; right: -10px; top: 70%; height: 12px; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(0, 0, 0, .3), rgba(0, 0, 0, 0)); }
+/* Пол: тень у стены (пол уходит под неё) и светлые пятна от ламп сверху. */
+.zv-floor { background:
+  linear-gradient(180deg, rgba(0, 0, 0, .2), rgba(0, 0, 0, 0) 18px),
+  radial-gradient(ellipse 22% 45% at 20% 18%, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0)),
+  radial-gradient(ellipse 22% 45% at 52% 18%, rgba(255, 255, 255, .2), rgba(255, 255, 255, 0)),
+  radial-gradient(ellipse 22% 45% at 84% 18%, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0)),
+  linear-gradient(180deg, #cbcdc9, #b2b5b0); }
+.zv-unload .zv-pallet.p3 { bottom: 19.5%; }
+@media (max-width: 600px) { .zv-unload .zv-pallet.p3 { bottom: 21%; } }
+/* Клетки, тележка и коробки стоят на полу — мягкая тень под основанием. */
+.cage::after, .cage:nth-child(2)::after { box-shadow: 0 8px 7px -3px rgba(0, 0, 0, .38); }
+.zv-trolley svg { filter: drop-shadow(0 5px 3px rgba(0, 0, 0, .3)); }
+.zv-boxes, .zv-blackpallet { box-shadow: 0 6px 6px -3px rgba(0, 0, 0, .35); }

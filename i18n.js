@@ -1,4 +1,4 @@
-/* DPD Warehouse Tycoon — languages: русский / polski (build 1.27.1)
+/* DPD Warehouse Tycoon — languages: русский / polski (build 1.28.0)
  * window.I18N.t(key, vars) — перевод строки, {name} в строке заменяется на vars.name.
  * В HTML: data-i18n="key" (текст), data-i18n-html="key" (разметка), data-i18n-attr="aria-label:key;title:key".
  * Кнопки с data-lang="ru|pl" переключают язык. Выбор хранится в localStorage отдельно от сохранения игры.
