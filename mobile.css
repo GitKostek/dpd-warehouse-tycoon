@@ -45,3 +45,28 @@ body:has(dialog[open]) { overflow: hidden; }
   .lang-switch button { min-height: 40px; min-width: 40px; }
 }
 @media (max-width: 380px) { .icon-btn { width: 38px; height: 38px; } .topbar { gap: 6px; } }
+
+/* ---- 1.38: на телефоне зоны переключаются стрелками с подписями ---- */
+.zone-arrows { display: none; }
+@media (max-width: 800px) {
+  .zone-tabs { display: none !important; }
+  .zone-arrows { display: block; }
+  .za-btn {
+    position: absolute; top: 8px; z-index: 9; min-width: 92px; min-height: 48px; padding: 5px 12px 6px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    font: 700 13px/1.15 var(--sans, sans-serif); color: var(--px-text, #fff); background: var(--px-slab2, #1a1c20);
+    border: 3px solid var(--px-ink, #0b0c0e); border-radius: 0; cursor: pointer; white-space: nowrap;
+    box-shadow: inset 2px 2px 0 var(--px-hi, #3b4048), inset -2px -2px 0 var(--px-lo, #121417), 0 3px 0 #000;
+  }
+  .za-btn[hidden] { display: none; }
+  .za-btn.l { left: 8px; } .za-btn.r { right: 8px; }
+  .za-btn i { font-style: normal; font-size: 17px; line-height: 1; color: var(--px-yellow, #f7c01d); }
+  .za-btn:active { transform: translateY(2px); box-shadow: inset 2px 2px 0 var(--px-lo, #121417), inset -2px -2px 0 var(--px-hi, #3b4048); }
+  .za-btn em { position: absolute; top: -9px; right: -7px; min-width: 20px; padding: 0 4px; font: 700 11px/18px var(--sans, sans-serif); font-style: normal; text-align: center; color: #fff; background: var(--px-red, #d9122f); border: 2px solid var(--px-ink, #0b0c0e); }
+  .za-btn em[hidden] { display: none; }
+  .warehouse-scene.outro-on .zone-arrows, .warehouse-scene.on-break .zone-arrows, .warehouse-scene.office-on .zone-arrows { display: none; }
+  .warehouse-scene.briefing .zone-arrows { opacity: .35; pointer-events: none; }
+  /* сидящий рыжий и тележка снова видны на телефоне */
+  .sitter { display: block; width: 40px; right: calc(2% + 4px); bottom: calc(46% - 14px); }
+  .hall-trolley { display: block; }
+}

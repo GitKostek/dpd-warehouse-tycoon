@@ -12,7 +12,7 @@
   const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
   const SAVE_KEY = "dpd-warehouse-tycoon-v1";
   const SAVE_VERSION = 4;
-  const BUILD = "1.37.1";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+  const BUILD = "1.38.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
   const CODE_PREFIX = "DPDWT2:";
   const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
   const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
@@ -2704,7 +2704,7 @@
   const TUT_BOSS = 3;
   const tutNow = () => (state.tutNew ? state.tutNew - 1 : state.tut || 0);   // новое открывается, когда о нём рассказали
   const roleOpen = id => tutNow() >= (TUT_ROLE[id] || 0);
-  const zoneOpen = z => tutNow() >= (TUT_ZONE[z] || 0);
+  const zoneOpen = z => true;   // 1.38: смотреть любую зону можно с самого начала (роли по-прежнему открываются по сменам)
   const bossOpen = () => tutNow() >= TUT_BOSS;
   const openRoles = () => ROLE_IDS.filter(roleOpen);
   function tutSync() {

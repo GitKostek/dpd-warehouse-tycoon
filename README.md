@@ -36,6 +36,12 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
+## Zone arrows 1.38.0
+
+- On phones the zone tabs are replaced by two big arrow buttons with labels in the top corners of the scene: «◀ Выгрузка» / «Отгрузка ▶» (and «Линия» from the sides). The count of waiting parcels shows on the Outbound arrow.
+- All three zones can be looked at from the very first shift (roles still unlock shift by shift).
+- The orange colleague sitting by the cage and the platform trolley are visible on phones again.
+
 ## Font fix 1.37.1
 
 - Pixelify Sans replaced: its Cyrillic letters were hard to read. Everything now uses Inter (clear Cyrillic); Press Start 2P is kept only for short headings (panel and window titles). The pixel look stays in the frames, buttons and bars.

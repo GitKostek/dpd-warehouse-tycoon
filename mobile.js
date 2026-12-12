@@ -25,3 +25,46 @@
     }, { passive: true });
   }
 })();
+
+/* ---- 1.38: стрелки между зонами (Выгрузка ← Линия → Отгрузка) ---- */
+(() => {
+  "use strict";
+  const scene = document.getElementById("scene"), tabs = document.getElementById("zoneTabs");
+  if (!scene || !tabs) return;
+  const ORDER = ["unload", "line", "out"];
+  const box = document.createElement("div");
+  box.className = "zone-arrows"; box.setAttribute("aria-hidden", "false");
+  const mk = side => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "za-btn " + side;
+    b.innerHTML = '<i></i><span></span><em hidden></em>';
+    b.addEventListener("click", () => {
+      const to = b.dataset.to; if (!to) return;
+      const tab = tabs.querySelector('[data-zone="' + to + '"]'); if (tab) tab.click();
+    });
+    box.appendChild(b); return b;
+  };
+  const L = mk("l"), R = mk("r");
+  scene.appendChild(box);
+  const label = z => { const b = tabs.querySelector('[data-zone="' + z + '"] b'); return b ? b.textContent : z; };
+  const fill = (btn, z, arrow) => {
+    if (!z) { btn.hidden = true; btn.dataset.to = ""; return; }
+    btn.hidden = false; btn.dataset.to = z;
+    btn.querySelector("i").textContent = arrow;
+    btn.querySelector("span").textContent = label(z);
+    const badge = tabs.querySelector('[data-zone="' + z + '"] .zt-badge'), em = btn.querySelector("em");
+    em.hidden = !badge || badge.hidden || !badge.textContent; em.textContent = badge ? badge.textContent : "";
+  };
+  let busy = false;
+  const update = () => {
+    if (busy) return; busy = true;
+    const cur = ORDER.indexOf(scene.dataset.zone || "line");
+    const i = cur < 0 ? 1 : cur;
+    fill(L, ORDER[i - 1], "◀"); fill(R, ORDER[i + 1], "▶");
+    busy = false;
+  };
+  new MutationObserver(update).observe(scene, { attributes: true, attributeFilter: ["data-zone"] });
+  new MutationObserver(update).observe(tabs, { subtree: true, childList: true, characterData: true, attributes: true });
+  if (window.I18N && window.I18N.onChange) window.I18N.onChange(update);
+  update();
+})();
