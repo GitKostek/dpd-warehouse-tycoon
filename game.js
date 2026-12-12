@@ -12,13 +12,14 @@
   const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
   const SAVE_KEY = "dpd-warehouse-tycoon-v1";
   const SAVE_VERSION = 4;
-  const BUILD = "1.30.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+  const BUILD = "1.32.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
   const CODE_PREFIX = "DPDWT2:";
   const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
   const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
   const BREAK_AT = 240, BREAK_LEN = 30;   // перерыв 04:00–04:30 (игровые минуты от начала смены)
   const TUT_FULL = 3;                     // сколько шагов обучения (после 3-й смены открыто всё)
   const PAY = 0.5;                        // 1.29: доход в 2 раза меньше (посылок столько же, денег за них — половина)
+  const DEV_HOST = location.protocol === "file:" || /^(127\.0\.0\.1|localhost)$/.test(location.hostname);   // тестовые крючки — только на своём компьютере
   const RESTED_MULT = 1.15;               // досидели перерыв — бригада быстрее до конца смены
   const COURIER_AT = 330;                 // 05:30 — к воротам подъезжают курьеры
   const COURIERS = 12, COURIER_GAP = 7;   // 12 машин за смену, новая примерно каждые 7 минут
@@ -1002,6 +1003,7 @@
     let x = ((r.left + r.width / 2) - sr.left) / sr.width * 100;
     let d = clamp(((sr.bottom - r.bottom) / sr.height * 100 - front) / (back - front), 0, 1);
     if (!r.width) { const lp = livePos(m); x = lp.x; d = lp.d; }
+    stopMove(m);
     m.el.style.transition = "none";
     m.el.style.left = `${x.toFixed(2)}%`;
     m.x = x;
@@ -1044,22 +1046,42 @@
     m.el.style.scale = (1 - m.d * 0.17).toFixed(3);
     m.el.style.zIndex = String(60 - Math.round(m.d * 40));
   }
+  // 1.31: человек сразу ставится в точку назначения, а путь туда проигрывается сдвигом (translate + scale).
+  // Сдвиг считает видеокарта — браузеру не надо пересчитывать страницу каждый кадр (на телефонах это главное).
+  const MOVE_FLIP = !!(window.CSS && CSS.supports && CSS.supports("translate", "1px 1px") && Element.prototype.animate);
+  function stopMove(m) {
+    if (m && m.anim) { try { m.anim.cancel(); } catch (e) { /* ignore */ } m.anim = null; }
+    if (m) m.mv = null;
+  }
   function botGo(bot, x, then, d) {
     if (bot.dead) return;
     const cr = bot.el.parentNode || $("crew");
     const w = cr.clientWidth || scene.clientWidth || 600, h = cr.clientHeight || scene.clientHeight || 320;
     const [front, back] = depthRange();
-    const nd = d === undefined ? (bot.d === undefined ? 0.5 : bot.d) : clamp(d, 0, 1);
-    const dy = Math.abs(nd - (bot.d === undefined ? nd : bot.d)) * (back - front) / 100 * h;
-    const dur = Math.max(0.15, Math.hypot(Math.abs(x - bot.x) / 100 * w, dy * 1.6) / walkSpeed());
-    if (Math.abs(x - bot.x) > 0.3) bot.el.classList.toggle("face-left", x < bot.x);
-    bot.el.classList.add("walking");
-    bot.el.style.transition = `left ${dur.toFixed(2)}s linear, bottom ${dur.toFixed(2)}s linear, scale ${dur.toFixed(2)}s linear`;
-    bot.el.style.left = `${x}%`;
     // откуда и куда идёт — схема вузека считает место по времени, даже когда зона не на экране
     const from = livePos(bot);
+    const nd = d === undefined ? (bot.d === undefined ? 0.5 : bot.d) : clamp(d, 0, 1);
+    const dy = Math.abs(nd - from.d) * (back - front) / 100 * h;
+    const dur = Math.max(0.15, Math.hypot(Math.abs(x - from.x) / 100 * w, dy * 1.6) / walkSpeed());
+    if (Math.abs(x - from.x) > 0.3) bot.el.classList.toggle("face-left", x < from.x);
+    bot.el.classList.add("walking");
+    if (MOVE_FLIP) {
+      if (bot.anim) { try { bot.anim.cancel(); } catch (e) { /* ignore */ } bot.anim = null; }
+      bot.el.style.transition = "none";
+      const ox = (from.x - x) / 100 * w, oy = -(from.d - nd) * (back - front) / 100 * h;
+      const s0 = 1 - from.d * 0.17, s1 = 1 - nd * 0.17;
+      bot.el.style.left = `${x}%`;
+      setDepth(bot, nd);
+      if (Math.abs(ox) > 0.5 || Math.abs(oy) > 0.5 || Math.abs(s0 - s1) > 0.001) {
+        bot.anim = bot.el.animate([{ translate: `${ox.toFixed(1)}px ${oy.toFixed(1)}px`, scale: s0.toFixed(3) }, { translate: "0px 0px", scale: s1.toFixed(3) }],
+          { duration: dur * 1000, easing: "linear" });
+      }
+    } else {
+      bot.el.style.transition = `left ${dur.toFixed(2)}s linear, bottom ${dur.toFixed(2)}s linear, scale ${dur.toFixed(2)}s linear`;
+      bot.el.style.left = `${x}%`;
+      setDepth(bot, nd);
+    }
     bot.mv = { x0: from.x, d0: from.d, x1: x, d1: nd, t0: performance.now(), dur: dur * 1000 };
-    setDepth(bot, nd);
     bot.x = x;
     bot.timer = setTimeout(() => { if (bot.dead) return; bot.el.classList.remove("walking"); then(); }, dur * 1000);
   }
@@ -1254,11 +1276,103 @@
 
   const clickReward = () => currentParcel.pay * D.clickPower * PAY * eventMult() * comboMult() * (state.energyBuff ? ENERGY_MULT : 1);
 
-  function scan() {
+  /* ---- 1.32: защита от автокликера ----
+     • нажатия, сделанные скриптом (не человеком), не считаются;
+     • больше 15 нажатий в секунду не считается;
+     • если нажатия идут как у машины (одинаковые промежутки, точка в точку на экране) или без передышки 7 минут,
+       Norbid устраивает проверку: нажать посылку со звёздочкой. Пока проверка не пройдена — сканер не платит,
+       а линия работает как без тебя (5%). Автокликер её не пройдёт: посылки каждый раз в другом месте. */
+  const AC = { recent: [], hist: [], streakStart: 0, lastAt: 0, check: null, lockUntil: 0, fastToastAt: 0, px: null, same: 0 };
+  const AC_CPS = 15, AC_STREAK = 7 * 60 * 1000, AC_GAP = 20000, AC_TIME = 10000;
+  const acBlocked = () => !!AC.check || performance.now() < AC.lockUntil;
+  function acRegular(h) {
+    const iv = [];
+    for (let i = 1; i < h.length; i++) { const d = h[i].t - h[i - 1].t; if (d < 1500) iv.push(d); }
+    if (iv.length < 25) return false;
+    const mean = iv.reduce((a, b) => a + b, 0) / iv.length;
+    const sd = Math.sqrt(iv.reduce((a, b) => a + (b - mean) * (b - mean), 0) / iv.length);
+    return mean < 600 && sd / mean < 0.06;                       // человек так ровно не жмёт
+  }
+  // Точка в точку: пальцем так 40 раз подряд не попасть; мышкой можно, но не 150 раз подряд.
+  function acSameSpot(e, touch) {
+    if (!e || e.clientX == null || (e.clientX === 0 && e.clientY === 0)) { AC.px = null; AC.same = 0; return false; }   // клавиатура
+    const p = AC.px;
+    AC.same = p && Math.abs(e.clientX - p.x) < 1.5 && Math.abs(e.clientY - p.y) < 1.5 ? AC.same + 1 : 0;
+    AC.px = { x: e.clientX, y: e.clientY };
+    return AC.same >= (touch ? 40 : 150);
+  }
+  function acGate(e) {
+    if (e && e.isTrusted === false) return false;
+    const now = performance.now();
+    if (AC.check) { restartClass(AC.check.el, "nudge"); return false; }
+    if (now < AC.lockUntil) { if (now - AC.fastToastAt > 4000) { AC.fastToastAt = now; toast(t("ac_locked", { n: Math.ceil((AC.lockUntil - now) / 1000) })); } return false; }
+    if (AC.lockUntil) { AC.lockUntil = 0; acStart(); return false; }  // после штрафа — снова проверка
+    AC.recent = AC.recent.filter(x => now - x < 1000);
+    if (AC.recent.length >= AC_CPS) {
+      if (now - AC.fastToastAt > 8000) { AC.fastToastAt = now; toast(t("ac_fast")); }
+      return false;
+    }
+    AC.recent.push(now);
+    if (now - AC.lastAt > AC_GAP) AC.streakStart = now;
+    AC.lastAt = now;
+    const touch = e && (e.pointerType === "touch" || e.pointerType === "pen");
+    AC.hist.push({ t: now });
+    if (AC.hist.length > 30) AC.hist.shift();
+    const same = acSameSpot(e, touch);
+    if (same || acRegular(AC.hist) || now - AC.streakStart > AC_STREAK) { acStart(); return false; }
+    return true;
+  }
+  const AC_MARKS = ["★", "●", "▲", "■"];
+  function acStart() {
+    if (AC.check) return;
+    const order = AC_MARKS.slice().sort(() => Math.random() - 0.5);
+    const el = document.createElement("div");
+    el.className = "ac-check";
+    el.setAttribute("role", "dialog");
+    el.innerHTML = `<b>${t("ac_title")}</b><p>${t("ac_text")}</p>
+      <div class="ac-row">${order.map((m, i) => `<button type="button" data-m="${m}" aria-label="${i + 1}"><i>${m}</i><small>${i + 1}</small></button>`).join("")}</div>
+      <i class="ac-time"><span></span></i>`;
+    document.body.appendChild(el);   // поверх экрана, в случайном месте видимой части (каждый раз в другом)
+    const w = el.offsetWidth, h = el.offsetHeight, vw = innerWidth, vh = innerHeight;
+    el.style.left = `${Math.round(rand(8, Math.max(8, vw - w - 8)))}px`;
+    el.style.top = `${Math.round(rand(Math.min(vh * 0.1, 70), Math.max(70, vh - h - 70)))}px`;
+    const done = ok => {
+      if (!AC.check || AC.check.el !== el) return;
+      clearTimeout(AC.check.timer);
+      AC.check = null;
+      el.remove();
+      document.body.classList.remove("ac-on");
+      AC.hist = []; AC.recent = []; AC.same = 0; AC.streakStart = performance.now(); AC.lastAt = AC.streakStart;
+      if (ok) { toast(t("ac_ok")); sfx("level"); }
+      else { AC.lockUntil = performance.now() + 30000; toast(t("ac_fail")); sfx("fail"); log(t("ac_fail"), "FAIL"); }
+      requestRender();
+    };
+    const bot = AC.px;   // где стоял кликер: нажатие точно в ту же точку — не ответ, а тот же автокликер
+    el.querySelectorAll("button").forEach(b => b.addEventListener("click", ev => {
+      if (ev.isTrusted === false) return;
+      if (bot && ev.detail && Math.abs(ev.clientX - bot.x) < 3 && Math.abs(ev.clientY - bot.y) < 3) return;
+      done(b.dataset.m === "★");
+    }));
+    AC.check = { el, timer: setTimeout(() => done(false), AC_TIME), keys: order, answer: m => done(m === "★") };
+    document.body.classList.add("ac-on");
+    sfx("event");
+    requestRender();
+  }
+  // С клавиатуры проверку можно пройти цифрами 1–4.
+  function acKey(e) {
+    if (!AC.check || e.repeat || e.isTrusted === false) return false;
+    const n = ["Digit1", "Digit2", "Digit3", "Digit4"].indexOf(e.code.replace("Numpad", "Digit"));
+    if (n < 0) return false;
+    AC.check.answer(AC.check.keys[n]);      // настоящая клавиша (скриптовые нажатия сюда не доходят)
+    return true;
+  }
+
+  function scan(e) {
     if (outro) return;
     if (rolePick) { chooseRole(state.role); return; }          // «Остаться на своём участке»
     if (briefing) return;                                       // планёрку не пропустить: Norbid говорит
     if (brk) { restartClass($("breakSkip"), "nudge"); return; }   // на перерыве сканер лежит; вернуться можно кнопкой
+    if (!acGate(e)) return;                                     // автокликер, скрипт или проверка Норбида
     if (boss.active) { if (state.role === "scan") attackBoss(); else if (roleGame) restartClass(roleGame.root, "nudge"); return; }
     if (boss.exiting) return;
     if (state.role !== "scan") { if (roleGame) restartClass(roleGame.root, "nudge"); return; }   // руки заняты на другом участке
@@ -1712,7 +1826,7 @@
     // На планёрку собирается вся ночная смена, а не только твоя бригада.
     const listeners = [...crew.bots, ...crew.extras];
     crew.crowd = [];
-    const need = Math.max(0, CROWD_TARGET - listeners.length);
+    const need = Math.max(0, (isLite() ? 7 : CROWD_TARGET) - listeners.length);   // на телефоне толпа поменьше
     for (let k = 0; k < need; k++) {
       const c = makeColleague("crowd", -6 - k * 2, rand(0.3, 0.7));         // приходят из раздевалки слева
       crew.crowd.push(c);
@@ -1724,7 +1838,7 @@
       b.el.classList.remove("carrying", "drinking", "repair", "bend");
       const [x, d] = BRIEF_RING[i % BRIEF_RING.length];
       const face = () => b.el.classList.toggle("face-left", x > BRIEF_X);
-      if (reduceMotion) { b.el.style.transition = "none"; b.x = x; b.el.style.left = `${x}%`; setDepth(b, d); face(); return; }
+      if (reduceMotion) { stopMove(b); b.el.style.transition = "none"; b.x = x; b.el.style.left = `${x}%`; setDepth(b, d); face(); return; }
       if (b.el.classList.contains("crowd")) b.timer = setTimeout(() => botGo(b, x, face, d), 100 + i * 90);   // подходят по одному
       else botGo(b, x, face, d);
     });
@@ -1934,6 +2048,7 @@
     crew.bots.forEach(bot => {
       clearTimeout(bot.timer);
       bot.el.classList.remove("walking");
+      stopMove(bot);
       bot.el.style.transition = "none";
       bot.x = -8;
       bot.el.style.left = "-8%";
@@ -1942,6 +2057,7 @@
     crew.extras.forEach(e => {
       clearTimeout(e.timer);
       e.el.classList.remove("walking");
+      stopMove(e);
       e.el.style.transition = "none";
       e.x = -8;
       e.el.style.left = "-8%";
@@ -3320,6 +3436,44 @@
     };
   }
 
+  /* ---- 1.31: экономная графика. На телефонах (и если кадров мало) — без наклона, ролики стоят,
+     ноги и колёса двигаются рывками в 3 кадра, полоски прогресса без плавной анимации. ---- */
+  const LITE_AUTO = (window.matchMedia && matchMedia("(pointer: coarse)").matches) || (navigator.hardwareConcurrency || 8) <= 2;
+  let liteSlow = false;                                  // «Авто» само включило экономную: кадров меньше 40
+  const isLite = () => document.documentElement.classList.contains("lite");
+  // Графика — настройка этого устройства, в сохранение и облако не попадает.
+  const gfxPref = () => { try { const g = localStorage.getItem("dpd-gfx"); return ["auto", "lite", "full"].includes(g) ? g : "auto"; } catch (e) { return "auto"; } };
+  function applyGfx() {
+    const g = gfxPref();
+    const lite = g === "lite" || (g === "auto" && (LITE_AUTO || liteSlow));
+    document.documentElement.classList.toggle("lite", lite);
+    if (lite) scene.style.setProperty("--par", "0");
+  }
+  // «Авто» на компьютере: первые полминуты считаем кадры, и если их мало — переходим на экономную.
+  function gfxWatch() {
+    if (reduceMotion || gfxPref() !== "auto" || isLite()) return;
+    let n = 0, t0 = 0, slow = 0, rounds = 0;
+    const tick = t => {
+      if (document.hidden || !scene.offsetParent) { t0 = 0; n = 0; return requestAnimationFrame(tick); }
+      if (!t0) t0 = t;
+      n++;
+      if (t - t0 >= 4000) {
+        const fps = n * 1000 / (t - t0);
+        slow = fps < 40 ? slow + 1 : 0;
+        rounds++; n = 0; t0 = t;
+        if (slow >= 2) { liteSlow = true; applyGfx(); return; }
+        if (rounds >= 6) return;
+      }
+      requestAnimationFrame(tick);
+    };
+    setTimeout(() => requestAnimationFrame(tick), 6000);
+  }
+  // Сцену не видно (прокрутили вниз) — её анимации стоят и не грузят телефон.
+  function watchSceneVisible() {
+    if (!("IntersectionObserver" in window)) return;
+    new IntersectionObserver(([en]) => scene.classList.toggle("offscreen", !en.isIntersecting), { threshold: 0 }).observe(scene);
+  }
+
   /* ---- Parallax: far layers move less than near ones (mouse on a computer, tilt on Android) ---- */
   function initParallax() {
     if (reduceMotion) return;
@@ -3330,7 +3484,7 @@
       scene.style.setProperty("--par", cur.toFixed(3));
       if (Math.abs(target - cur) > 0.003) raf = requestAnimationFrame(apply);
     };
-    const set = v => { target = clamp(v, -1, 1); if (!raf) raf = requestAnimationFrame(apply); };
+    const set = v => { if (isLite()) return; target = clamp(v, -1, 1); if (!raf) raf = requestAnimationFrame(apply); };
     scene.addEventListener("pointermove", e => {
       if (e.pointerType !== "mouse") return;
       const r = scene.getBoundingClientRect();
@@ -4544,6 +4698,7 @@
   // Зона была скрыта, а люди в ней «шли» — продолжаем их шаг с того места, где они сейчас по времени,
   // иначе они стоят на месте и перебирают ногами.
   function resyncWalkers(list) {
+    if (MOVE_FLIP) return;            // сдвиг идёт по часам страницы и в скрытой зоне — ничего догонять не надо
     const now = performance.now(), [front, back] = depthRange();
     list.forEach(m => {
       const v = m && m.mv;
@@ -5801,6 +5956,9 @@
         <p>${t("set_text")}</p>
         <h4>${t("set_lang")}</h4>
         <div class="row lang-switch big" role="group"><button type="button" data-lang="ru" class="${window.I18N && I18N.lang === "ru" ? "active" : ""}">Русский</button><button type="button" data-lang="pl" class="${window.I18N && I18N.lang === "pl" ? "active" : ""}">Polski</button></div>
+        <h4>${t("set_gfx")}</h4>
+        <div class="row lang-switch big gfx-switch" role="group">${["auto", "lite", "full"].map(g => `<button type="button" data-gfx="${g}" class="${gfxPref() === g ? "active" : ""}">${t("gfx_" + g)}</button>`).join("")}</div>
+        <p class="set-note gfx-note">${t("set_gfx_note")}${isLite() ? " " + t("gfx_now_lite") : ""}</p>
         <h4>${t("set_name")}</h4>
         <div class="row"><input id="nameInput" class="name-input" maxlength="20" spellcheck="false" value="${escapeHtml(state.playerName)}" placeholder="${t("name_ph")}"><button type="button" class="btn" id="nameSave">${t("btn_save")}</button><button type="button" class="btn" id="introReplay">${t("btn_replay")}</button></div>
         <h4>${t("set_code")}</h4>
@@ -5812,6 +5970,14 @@
       actions: [{ label: t("btn_close"), primary: true }],
       onOpen: body => {
         accRender(body.querySelector("#accBox"));
+        body.querySelectorAll("[data-gfx]").forEach(b => b.addEventListener("click", () => {
+          try { localStorage.setItem("dpd-gfx", b.dataset.gfx); } catch (e) { /* ignore */ }
+          if (b.dataset.gfx !== "auto") liteSlow = false;
+          applyGfx();
+          body.querySelectorAll("[data-gfx]").forEach(x => x.classList.toggle("active", x === b));
+          const note = body.querySelector(".gfx-note");
+          if (note) note.textContent = t("set_gfx_note") + (isLite() ? " " + t("gfx_now_lite") : "");
+        }));
         body.querySelector("#ambToggle").addEventListener("change", e => {
           state.ambience = e.target.checked;
           save(false);
@@ -5893,7 +6059,7 @@
 
     syncAfk();
     if (D.auto > 0 && !autoPaused() && !brk) {
-      const produced = D.auto * (state.rested ? RESTED_MULT : 1) * (isAfk() ? OFFLINE_RATE : 1);
+      const produced = D.auto * (state.rested ? RESTED_MULT : 1) * (isAfk() || acBlocked() ? OFFLINE_RATE : 1);
       state.parcels += produced;
       state.shiftParcels += produced;
       state.record = Math.max(state.record, state.parcels);
@@ -6046,12 +6212,15 @@
   $("breakSkip").addEventListener("click", () => endBreak(true));
   $("outroSkip").addEventListener("click", skipOutro);
   $("incSpot").addEventListener("click", fixWrongCage);
-  if (/[?&]rtest/.test(location.search)) window.__rt = { get game() { return roleGame; }, get state() { return state; }, chooseRole, showRolePick, startBriefing, startBoss, fitStage, addParked, setZone, get parked() { return PARKED; }, get docks() { return docks; }, get auto() { return D.auto; }, lbSend, cloudPush, cloudSync, openSettings, endShift, get LB() { return LB; }, get cloud() { return cloud; } };
+  if (DEV_HOST && /[?&]rtest/.test(location.search)) window.__rt = { get game() { return roleGame; }, get state() { return state; }, chooseRole, showRolePick, startBriefing, startBoss, fitStage, addParked, setZone, get parked() { return PARKED; }, get docks() { return docks; }, get auto() { return D.auto; }, lbSend, cloudPush, cloudSync, openSettings, endShift, get LB() { return LB; }, get cloud() { return cloud; } };
   if (/[?&]sndtest/.test(location.search)) window.__snd = { SND, SFX, out, state, ambBuild, AMB, engineStart, engineStop, amb };
   initKitchenControls();
   // Если экран сенсорный, а браузер этого не сообщает, включаем телефонное управление после первого касания.
   document.addEventListener("pointerdown", e => { if (e.pointerType === "touch") document.body.classList.add("touch-ui"); }, { capture: true, passive: true });
+  applyGfx();
   initParallax();
+  gfxWatch();
+  watchSceneVisible();
   initTabs();
   // Нижняя панель на телефоне видна, только когда большая кнопка ушла с экрана.
   let mobileBarOn = false;
@@ -6061,9 +6230,9 @@
       document.body.classList.toggle("mb-on", mobileBarOn);
     }).observe($("workBtn"));
   }
-  $("bossBtn").addEventListener("click", () => boss.active ? (state.role === "scan" ? attackBoss() : goFloor()) : startBoss());
+  $("bossBtn").addEventListener("click", e => boss.active ? (state.role === "scan" ? (acGate(e) && attackBoss()) : goFloor()) : startBoss());
   $("bossReady").addEventListener("click", startBoss);
-  $("bossBody").addEventListener("click", attackBoss);
+  $("bossBody").addEventListener("click", e => { if (acGate(e)) attackBoss(); });
   $("repairBtn").addEventListener("click", repair);
   $("rushParcel").addEventListener("click", catchRush);
   $("saveBtn").addEventListener("click", () => save(true));
@@ -6092,12 +6261,13 @@
     }
     if (roleGame && roleGame.key && roleLive() && roleGame.key(e, true)) { e.preventDefault(); return; }
     if (e.repeat) return;
+    if (acKey(e)) { e.preventDefault(); return; }
     if (e.code === "Space" || e.code === "Enter") {
       e.preventDefault();
       const btn = $("workBtn");
       btn.classList.add("pressed");
       setTimeout(() => btn.classList.remove("pressed"), 90);
-      scan();
+      scan(e);
     }
   });
 
@@ -6153,7 +6323,7 @@
   recompute();
   const offline = applyOffline();
   // Каждый заход — новая смена с 00:00: недоделанная смена не засчитывается (и её нельзя «дофармить» перезаходом).
-  const KEEP_SHIFT = /[?&]rtest/.test(location.search) && /[?&]keepshift/.test(location.search);
+  const KEEP_SHIFT = DEV_HOST && /[?&]rtest/.test(location.search) && /[?&]keepshift/.test(location.search);
   const shiftWasOn = state.introDone && state.shiftSeconds >= 20;
   if (!KEEP_SHIFT) restartShift(state);
   buildUpgrades();

@@ -2853,3 +2853,42 @@ body.touch-ui .tk-job .tk-horn { display: none; }
 /* 1.29: рейтинг по сменам */
 .lb-me .lb-next { flex-basis: 100%; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .report .rep-rt em { display: block; font-style: normal; font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+/* 1.31: экономная графика (html.lite) — телефоны и медленные компьютеры.
+   Всё, что заставляет браузер перерисовывать сцену каждый кадр, либо стоит, либо двигается редкими шагами. */
+html.lite .scene-wall, html.lite .hall-bits, html.lite .cages, html.lite .shelf, html.lite .fridge, html.lite .scene-lamps,
+html.lite .crew, html.lite .conveyor, html.lite .scanner-gate, html.lite .pallet, html.lite .robot, html.lite .boss-actor,
+html.lite .forklifts, html.lite .scene-label { translate: none; }
+html.lite .belt, html.lite .belt.pro, html.lite .belt.max, html.lite .zv-roller { animation: none; }
+html.lite .crew-member .w-leg-l, html.lite .crew-member .w-leg-r, html.lite .crew-member .w-arm-l, html.lite .crew-member .w-arm-r,
+html.lite .b-leg-l, html.lite .b-leg-r { animation-timing-function: steps(3, jump-none) !important; }
+html.lite .fk-wheel, html.lite .ob-wheel { animation-timing-function: steps(4) !important; }
+html.lite .robot .r-arm1, html.lite .robot .r-arm2, html.lite .crew-member.foreman .w-arm-r, html.lite .sorter-flap, html.lite .sorter-arm { animation-timing-function: steps(6, jump-none) !important; }
+html.lite .progress span, html.lite .shift-track span, html.lite .boss-bar span, html.lite .event-track span, html.lite .plan-bar span,
+html.lite .k-status i span, html.lite .tb-xp span { transition: none; }
+/* Вузеки едут сдвигом (это видеокарта), а не через left (это перерасчёт страницы каждый кадр). */
+@supports (width: 1cqw) {
+  html.lite .forklifts { container-type: inline-size; }
+  html.lite .forklift:not(.mine) { left: 2%; animation-name: forkDriveT; }
+  @keyframes forkDriveT { 0% { translate: 0 0; } 46% { translate: calc(76cqw - var(--fkw, 84px)) 0; } 50% { translate: calc(76cqw - var(--fkw, 84px)) 0; } 96% { translate: 0 0; } 100% { translate: 0 0; } }
+}
+/* Сцену прокрутили и её не видно — анимации стоят. */
+.warehouse-scene.offscreen *, .warehouse-scene.offscreen *::before, .warehouse-scene.offscreen *::after { animation-play-state: paused !important; }
+html.lite .cm-inner, html.lite .crew-member.walking .cm-inner { animation-timing-function: steps(2, jump-none) !important; }
+
+/* 1.32: проверка Норбида (защита от автокликера) */
+.ac-check { position: fixed; z-index: 900; width: min(300px, calc(100vw - 16px)); box-sizing: border-box; padding: 10px 12px 12px; background: #1d2326; color: #eef1f0; border: 2px solid var(--yellow); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, .45); text-align: center; }
+.ac-check > b { display: block; font: 800 14px/1.2 var(--sans); color: var(--yellow); }
+.ac-check > p { margin: 4px 0 8px; font: 600 13px/1.3 var(--sans); }
+.ac-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.ac-row button { position: relative; height: 54px; border: 2px solid #1d1a18; border-radius: 3px; cursor: pointer;
+  background: linear-gradient(90deg, transparent 44%, #d8b07c 44% 56%, transparent 56%), #c4935c; color: #1d1a18; font: 800 22px/1 var(--sans); }
+.ac-row button i { font-style: normal; }
+.ac-row button small { position: absolute; right: 3px; bottom: 2px; font-size: 10px; opacity: .6; }
+.ac-row button:hover, .ac-row button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 1px; }
+.ac-time { display: block; height: 4px; margin-top: 8px; background: #3b4549; border-radius: 2px; overflow: hidden; }
+.ac-time span { display: block; height: 100%; background: var(--yellow); transform-origin: left; animation: acTime 10s linear forwards; }
+@keyframes acTime { to { transform: scaleX(0); } }
+.ac-check.nudge { animation: nudgeX .3s; }
+@keyframes nudgeX { 25% { translate: -5px 0; } 75% { translate: 5px 0; } }
+body.ac-on #workBtn, body.ac-on #mbScan { opacity: .45; }

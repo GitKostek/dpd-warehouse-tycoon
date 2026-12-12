@@ -1,4 +1,4 @@
-/* DPD Warehouse Tycoon — languages: русский / polski (build 1.30.0)
+/* DPD Warehouse Tycoon — languages: русский / polski (build 1.32.0)
  * window.I18N.t(key, vars) — перевод строки, {name} в строке заменяется на vars.name.
  * В HTML: data-i18n="key" (текст), data-i18n-html="key" (разметка), data-i18n-attr="aria-label:key;title:key".
  * Кнопки с data-lang="ru|pl" переключают язык. Выбор хранится в localStorage отдельно от сохранения игры.
@@ -337,6 +337,18 @@
     lb_note: ["Считается каждый злотый и каждая пачка, которые ты заработал с тех пор, как попал в рейтинг, — и в целой, и в недоделанной смене. Счёт обновляется сам раз в минуту. Играешь на нескольких устройствах — заведи аккаунт в настройках, тогда счёт общий. Нажми на строку — увидишь подробности.", "Liczy się każdy złoty i każda paczka zarobione od chwili, gdy trafiłeś do rankingu — w całej i w niedokończonej zmianie. Wynik aktualizuje się sam co minutę. Grasz na kilku urządzeniach — załóż konto w ustawieniach, wtedy wynik jest wspólny. Stuknij wiersz, żeby zobaczyć szczegóły."],
     lb_mine: ["Твой счёт: {m} · {p} пачек", "Twój wynik: {m} · {p} paczek"],
     acc_h: ["Аккаунт и облако", "Konto i chmura"],
+    ac_title: ["Проверка Норбида", "Kontrola Norbida"],
+    ac_text: ["Нажми на посылку со звёздочкой ★", "Stuknij paczkę z gwiazdką ★"],
+    ac_ok: ["Norbid: «Ладно, работай дальше»", "Norbid: „Dobra, pracuj dalej”"],
+    ac_fail: ["Проверка не пройдена — Norbid забрал сканер на 30 секунд", "Kontrola nieudana — Norbid zabrał skaner na 30 sekund"],
+    ac_locked: ["Сканер у Норбида ещё {n} с", "Skaner jest u Norbida jeszcze {n} s"],
+    ac_fast: ["Слишком быстро: больше 15 нажатий в секунду не считается", "Za szybko: ponad 15 kliknięć na sekundę się nie liczy"],
+    set_gfx: ["Графика", "Grafika"],
+    gfx_auto: ["Авто", "Auto"],
+    gfx_lite: ["Экономная", "Oszczędna"],
+    gfx_full: ["Полная", "Pełna"],
+    set_gfx_note: ["Экономная — без наклона сцены, ролики ленты стоят, люди и колёса двигаются проще. Телефон меньше греется и дольше держит батарею. «Авто» включает её на телефонах и на медленных компьютерах.", "Oszczędna — bez przechylania sceny, rolki taśmy stoją, ludzie i koła ruszają się prościej. Telefon mniej się grzeje i dłużej trzyma bateria. „Auto” włącza ją na telefonach i wolnych komputerach."],
+    gfx_now_lite: ["Сейчас включена экономная.", "Teraz działa oszczędna."],
     acc_guest: ["Сейчас ты гость: прогресс хранится только в этом браузере. С аккаунтом он сохраняется в облаке — можно играть с телефона и компа одним профилем, и в рейтинге ты один.", "Teraz grasz jako gość: postęp jest tylko w tej przeglądarce. Z kontem zapisuje się w chmurze — grasz na telefonie i komputerze jednym profilem i w rankingu jesteś raz."],
     acc_login_ph: ["Логин (латиница, 3–20)", "Login (łacińskie litery, 3–20)"],
     acc_pass_ph: ["Пароль (от 6 символов)", "Hasło (min. 6 znaków)"],

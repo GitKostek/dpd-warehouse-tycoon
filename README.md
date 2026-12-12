@@ -36,6 +36,23 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
+## Autoclicker protection 1.32.0
+
+- Clicks made by a script (the browser marks them as not from a person) give nothing: scanner, Space/Enter and hits on the boss.
+- At most 15 clicks per second count; faster clicks are ignored and the game says so.
+- Norbid's check: the game opens it when clicks come at a machine-even pace (the gaps between 30 clicks almost identical), when 40 phone taps or 150 mouse clicks in a row land on the very same pixel, or after 7 minutes of clicking without a 20-second pause. The player taps the parcel with a star (or presses 1–4) within 10 seconds. The panel appears in a random spot every time, and a click on the exact pixel where the autoclicker stood does not count as an answer.
+- While the check is open the scanner pays nothing and the line works at the away rate (5%). A wrong answer or no answer takes the scanner away for 30 seconds, then a new check.
+- The test hooks (`?rtest`) now work only on the developer's own computer (localhost / file), not on the real site.
+- The rating database still refuses impossible growth (1.30), so edited saves cannot flood the leaderboard.
+
+## Phones run lighter 1.31.0
+
+- People walk with compositor animations (translate + scale) instead of moving `left`/`bottom` every frame, so the browser no longer recalculates the page layout while they walk. This helps every device.
+- New graphics setting (Settings → «Графика»: Авто / Экономная / Полная), stored per device. «Авто» picks the light mode on phones and touch devices, and on a computer that shows fewer than 40 frames per second during the first half-minute.
+- Light mode: no tilt parallax (it restyled the whole scene on every phone movement), belt rollers stand still, legs, arms, wheels and robot arms move in a few steps instead of every frame, progress bars jump instead of sliding, forklifts drive by translate, and the briefing crowd is smaller.
+- When the scene is scrolled out of view, its animations pause.
+- On a phone emulated 6× slower the main thread is ~35% less busy in light mode (≈57 fps instead of 51–54).
+
 ## Live rating again 1.30.0
 
 - Back to counting every złoty and every parcel: the rating (collection `score`, fresh start because income is now halved) shows what you earned since you joined it, in whole and unfinished shifts alike. Money and parcels are sent together once a minute and when the game is minimised, so they always match each other.
