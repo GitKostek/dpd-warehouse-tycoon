@@ -12,7 +12,7 @@
   const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
   const SAVE_KEY = "dpd-warehouse-tycoon-v1";
   const SAVE_VERSION = 4;
-  const BUILD = "1.36.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+  const BUILD = "1.37.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
   const CODE_PREFIX = "DPDWT2:";
   const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
   const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
@@ -3484,7 +3484,7 @@
       <div class="tk-wrap">
         <div class="tk-job"><span class="tk-step"></span><b class="tk-text"></b><span class="tk-time"></span>
           <button type="button" class="tk-horn" title="${t("tr_horn")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h3l7-5v14l-7-5H4z" fill="currentColor"/><path d="M17 9.5q2 2.5 0 5M19.4 7.5q3.6 4.5 0 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>${t("tr_horn")}</span></button></div>
-        <div class="tk-box"><canvas class="tk-map"></canvas><span class="rg-msg"></span></div>
+        <div class="tk-box"><canvas class="tk-map"></canvas><span class="rg-msg"></span><button type="button" class="tk-zoom"></button></div>
         <div class="tk-pad">
           <div class="tk-joy"><svg class="tk-arrows" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 7l7 8H43zM50 93l7-8H43zM7 50l8-7v14zM93 50l-8-7v14z"/></svg><i class="tk-knob"></i></div>
           <div class="tk-pad-mid"><b class="tk-fork">${t("tr_fork_empty")}</b><small>${t("tr_pad_hint")}</small></div>
@@ -3498,6 +3498,25 @@
       cw: 0, ch: 0, s: 1, bg: null, bumpCool: 0, t: 0, run: 0, horn: 0, hornRing: 0,
       people: [], forks: [], marks: new WeakMap()
     };
+    // Масштаб карты: ближе / шире / весь склад. На телефоне по умолчанию «шире».
+    const ZOOMS = [100, 160, 300];
+    const ZNAMES = window.I18N && window.I18N.lang === "pl" ? ["Blisko", "Szerzej", "Cała hala"] : ["Ближе", "Шире", "Весь склад"];
+    const zoomBtn = root.querySelector(".tk-zoom");
+    let zi = 0;
+    try { const sv = parseInt(localStorage.getItem("dpdTkZoom"), 10); zi = sv >= 0 && sv < ZOOMS.length ? sv : (window.innerWidth <= 600 ? 1 : 0); } catch (err) { zi = window.innerWidth <= 600 ? 1 : 0; }
+    const applyZoom = () => {
+      TK.VIEW = ZOOMS[zi];
+      cv.style.aspectRatio = `${TK.VIEW} / ${TK.H}`;
+      g.cw = 0; g.ch = 0;   // заставляем карту пересчитать размер и перерисовать фон
+      g.cam = clamp(g.x - TK.VIEW / 2, 0, TK.W - TK.VIEW);
+      zoomBtn.textContent = ZNAMES[zi];
+    };
+    zoomBtn.addEventListener("click", () => {
+      zi = (zi + 1) % ZOOMS.length;
+      try { localStorage.setItem("dpdTkZoom", String(zi)); } catch (err) { /* ignore */ }
+      applyZoom();
+    });
+    applyZoom();
     const dockPt = i => ({ x: TK.docks[i].x, y: 5.5 });
     const dockNo = n => TK.docks.findIndex(d => d.n === n);
     const runMult = () => 1 + Math.min(g.run, 10) * 0.05;

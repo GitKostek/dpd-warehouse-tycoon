@@ -36,6 +36,14 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
+## Mobile pass 1.37.0
+
+- No more zoom on double tap or pinch (iPhone): `touch-action: manipulation`, locked viewport, gesture events blocked, inputs at 16px.
+- Windows: fit the screen, the body scrolls, buttons stay at the bottom, a ✕ in the corner, swipe down on the header or tap outside to close.
+- Pallet truck map: a «Ближе / Шире / Весь склад» button (phones start on «Шире»; the choice is remembered).
+- Bigger tap targets on touch screens; long text uses a plain monospace font for readability.
+- New files: `mobile.css`, `mobile.js`.
+
 ## Pixel skin 1.36.0
 
 - New file `pixel.css`, linked after `styles.css`. It only restyles the interface: pixel font (Pixelify Sans, loaded from Google Fonts), square bevelled panels and buttons, red active tab in the bottom bar, segmented progress bars, a darker warm hall with a faint pixel grid over the scene.
