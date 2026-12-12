@@ -36,6 +36,22 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
+## Pixel skin 1.36.0
+
+- New file `pixel.css`, linked after `styles.css`. It only restyles the interface: pixel font (Pixelify Sans, loaded from Google Fonts), square bevelled panels and buttons, red active tab in the bottom bar, segmented progress bars, a darker warm hall with a faint pixel grid over the scene.
+- Game logic is untouched. To go back to the old look, remove the `pixel.css` link from `index.html`.
+- Files to upload: `index.html`, `pixel.css`, `game.js`, `version.json` (`BUILD` and `build` are now 1.36.0).
+
+## Called to the shift office 1.35.0
+
+- A boss walks onto the line, calls you («Kostek, ко мне в бюро!») and the fight moves to the shift office (BIURO ZMIANY): window with blinds, KPI board, a wall of CCTV monitors, his desk with a PC. He stands behind the desk, you stand in front of it.
+- While you are in the office it is a pure fight: the scanner only throws reports at him, no parcels are scanned, no urgent parcels appear, the role games (sorting, unloading, forklift) pause, and the crew no longer chips at his patience.
+- New main move, «Разбор полётов» (2 times per fight in round I, 3 in II, 4 from III): he plays a camera clip on the big screen (you throwing a parcel, sitting on a pallet, on the phone, a parcel in the wrong cage, sleeping) or holds up one of your parcels with a defect (torn label, crushed corner, loose tape). You pick an excuse in a Detroit-style choice: options around a shrinking timer (6.5 s in round I, 5.2 s in II, 4.3 s from III), keys 1–4 or arrows work too. The fight clock stops while you answer.
+- Each boss likes different excuses: Norbid values honesty (admit and fix), Kacper procedures and papers, Marcin numbers and KPI. «It wasn't me» on a clear recording is always the worst. Two clips clear you if you look closely: the time 04:12 is the break, or the man on the tape wears a beanie and you don't.
+- Results: clear (+16 reports of damage), convinced (+12), so-so (+6), not convinced (0), excuse (he gets 5 back, −2 s), lie (9 back, −3 s), silence (6 back, −2 s).
+- Round I shows three options, later rounds four. The boss panel explains what each boss values.
+- Patience is now about 55–130 reports (no crew damage), so the excuses matter.
+
 ## Boss fights grow with the level 1.34.0
 
 - Each boss has his own moves, and every new round (II, III, …) adds more:

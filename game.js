@@ -12,7 +12,7 @@
   const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
   const SAVE_KEY = "dpd-warehouse-tycoon-v1";
   const SAVE_VERSION = 4;
-  const BUILD = "1.34.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+  const BUILD = "1.36.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
   const CODE_PREFIX = "DPDWT2:";
   const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
   const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
@@ -28,7 +28,6 @@
   const OFFLINE_RATE = 0.05;      // ...и бригада без начальника работает на 5% обычной скорости
   const AFK_AFTER = 300;          // 5 минут без единого действия — ты «АФК», линия тоже на 5%
   const BOSS_TIME = 30;           // секунд на проверку начальника
-  const BOSS_PASSIVE = 0.25;      // доля автоматики, которая идёт в урон по начальнику
   const TASK_LIFETIME = 2600;     // сколько живёт задание Kacper
   const SHIELD_TIME = 2600;       // длина кофе-паузы Marcin
   const REPAIR_CLICKS = 8;
@@ -489,9 +488,10 @@
     const rageAt = cycle === 0 ? 0 : cycle === 1 ? 0.35 : 0.5;     // доля терпения, на которой начальник злится
     return { ...b, idx, cycle, mechs, rageAt, fullName: b.name + (ROMAN[cycle] ?? ` ${cycle + 1}`) };
   }
-  const bossBtnKey = () => stopOn() ? "boss_stop_btn" : performance.now() < boss.shieldUntil ? "boss_coffee_btn" : weakOn() ? "boss_weak_short" : "report_btn";
+  const bossBtnKey = () => office.dlg ? "of_answer_btn" : stopOn() ? "boss_stop_btn" : performance.now() < boss.shieldUntil ? "boss_coffee_btn" : weakOn() ? "boss_weak_short" : "report_btn";
   function bossTraitHtml(info) {
     const li = info.mechs.map(m => `<li><b>${escapeHtml(t("mech_" + m))}</b> — ${escapeHtml(t("mech_" + m + "_d"))}</li>`);
+    li.unshift(`<li class="accuse"><b>${escapeHtml(t("mech_accuse"))}</b> — ${escapeHtml(t("mech_accuse_d", { n: accuseCount(info), taste: t("taste_" + info.id) }))}</li>`);
     if (info.rageAt) li.push(`<li class="rage"><b>${escapeHtml(t("mech_rage"))}</b> — ${escapeHtml(t("mech_rage_d", { p: Math.round(info.rageAt * 100) }))}</li>`);
     return `<p>${escapeHtml(info.trait)}</p><ul class="boss-moves">${li.join("")}</ul>`;
   }
@@ -543,8 +543,8 @@
   // 1.34: бой длиннее (~34–76 отчётов плюс ~22 с работы бригады), чтобы приёмы начальника успели сыграть.
   function bossMaxHp(level = state.bossLevel) {
     const base = 100 * Math.pow(level, 1.35);
-    const clicks = Math.min(30 + 4 * level, 76);
-    const scaled = Math.max(1, D.clickPower * 3) * clicks + D.auto * BOSS_PASSIVE * 22;
+    const clicks = Math.min(55 + 6 * level, 130);              // 1.35: бой в бюро, бригада по начальнику не бьёт
+    const scaled = Math.max(1, D.clickPower * 3) * clicks;
     return Math.round(Math.max(base, scaled));
   }
   const bossReward = () => Math.round(Math.max(200 * Math.pow(state.bossLevel, 1.3), (D.auto + D.clickPower * 4) * 45) * PAY);
@@ -569,7 +569,8 @@
   let currentParcel = PARCELS[0];
   let combo = 0, lastClickAt = 0;
   const newBossRun = () => ({ maxHp: 0, active: false, exiting: false, endsAt: 0, cooldownUntil: 0, shieldUntil: 0, nextMechAt: 0, nextTalkAt: 0, bubbleUntil: 0, saidLow: false, mechTurn: 0, tasks: [],
-    weakUntil: 0, stopFrom: 0, stopUntil: 0, raged: false, order: null, excel: null, lastMech: "", lastTick: 0 });
+    weakUntil: 0, stopFrom: 0, stopUntil: 0, raged: false, order: null, excel: null, lastMech: "", lastTick: 0, calling: false, nextAccuseAt: 0 });
+  const office = { on: false, timers: [], dlg: null, used: [], accused: 0, sayTimer: 0 };   // 1.35: бой идёт в бюро смены
   let boss = newBossRun();
   let rush = { visible: false, endsAt: 0, nextAt: 0 };
   let nextAutoBoxAt = 0;
@@ -1509,7 +1510,7 @@
     if (briefing) return;                                       // планёрку не пропустить: Norbid говорит
     if (brk) { restartClass($("breakSkip"), "nudge"); return; }   // на перерыве сканер лежит; вернуться можно кнопкой
     if (!acGate(e)) return;                                     // автокликер, скрипт или проверка Норбида
-    if (boss.active) { if (state.role === "scan") attackBoss(); else if (roleGame) restartClass(roleGame.root, "nudge"); return; }
+    if (boss.active) { if (state.role === "scan" || office.on) attackBoss(); else if (roleGame) restartClass(roleGame.root, "nudge"); return; }
     if (boss.exiting) return;
     if (state.role !== "scan") { if (roleGame) restartClass(roleGame.root, "nudge"); return; }   // руки заняты на другом участке
     const now = performance.now();
@@ -1686,13 +1687,16 @@
     const now = performance.now();
     if (boss.active || boss.exiting || now < boss.cooldownUntil || brk || outro || !bossOpen()) return;
     const info = bossInfo();
-    boss = { ...newBossRun(), active: true, endsAt: now + BOSS_TIME * 1000 + 900, nextMechAt: now + 3800, nextTalkAt: now + 5500 };
+    boss = { ...newBossRun(), active: true, calling: true, endsAt: Infinity, nextMechAt: Infinity, nextTalkAt: Infinity, nextAccuseAt: Infinity };
     boss.maxHp = bossMaxHp();
     state.bossHp = boss.maxHp;
     if (rush.visible) hideRush(now);
+    goFloor();
     scene.classList.add("boss-mode");
     showActor(info);
-    setTimeout(() => { if (boss.active) bossSay(pick(info.lines.intro), 2800); }, 750);
+    // приходит на линию и зовёт к себе в бюро; бой начинается там
+    office.timers.push(setTimeout(() => { if (boss.active) bossSay(pick(t("of_call").split("|")), 2200); }, 650));
+    office.timers.push(setTimeout(openOffice, reduceMotion ? 400 : 2500));
     log(t("log_boss_start", { b: info.fullName }), "EVENT");
     sfx("alarm");
     const r = sceneRect();
@@ -1702,7 +1706,7 @@
 
   function throwReport(onHit) {
     const fx = $("sceneFx");
-    const src = (state.role === "truck" && $("myTruck")) || crew.player;
+    const src = office.on ? officeSrc() : (state.role === "truck" && $("myTruck")) || crew.player;
     if (reduceMotion || !src || fx.querySelectorAll(".fx-report").length > 10) { onHit(); return; }
     const from = scenePoint(src, 0.4), to = scenePoint($("bossBody"), 0.35);
     const cx = (from.x + to.x) / 2, cy = Math.min(from.y, to.y) - 70;
@@ -1739,7 +1743,8 @@
     return false;
   }
   function attackBoss() {
-    if (!boss.active || boss.exiting) return;
+    if (!boss.active || boss.exiting || boss.calling) return;
+    if (office.dlg) { restartClass($("ofDlg"), "nudge"); return; }   // сначала ответь
     playerSwing();
     const now = performance.now();
     if (hitBlocked(now)) return;
@@ -1955,10 +1960,15 @@
     else if (m === "excel") bossExcel(info);
   }
   function bossTick(now) {
-    if (!boss.active) return;
-    if (now >= boss.endsAt) { failBoss(); return; }
-    const dt = boss.lastTick ? Math.min(0.25, (now - boss.lastTick) / 1000) : 0;
+    if (!boss.active || boss.calling) return;
+    const raw = boss.lastTick ? now - boss.lastTick : 0;
+    const dt = Math.min(0.25, raw / 1000);
     boss.lastTick = now;
+    if (office.dlg) {                                   // пока идёт разбор записи, часы боя стоят
+      boss.endsAt += raw; boss.nextMechAt += raw; boss.nextTalkAt += raw;
+      return;
+    }
+    if (now >= boss.endsAt) { failBoss(); return; }
     if (actor.classList.contains("shielding") && now >= boss.shieldUntil) { actor.classList.remove("shielding"); updateActorHud(); requestRender(); }
     if (boss.weakUntil && now >= boss.weakUntil) { boss.weakUntil = 0; actor.classList.remove("weak"); updateActorHud(); requestRender(); }
     if (boss.stopUntil && now >= boss.stopUntil) { boss.stopUntil = 0; actor.classList.remove("stop"); updateActorHud(); requestRender(); }
@@ -1969,7 +1979,10 @@
     if (info.rageAt && !boss.raged && state.bossHp / fightMax() <= info.rageAt) bossRage(info, now);
     const busy = now < boss.shieldUntil || boss.weakUntil || boss.stopUntil || boss.order || boss.excel;
     if (busy) boss.nextMechAt = Math.max(boss.nextMechAt, now + 1100);      // приёмы не наслаиваются
-    else if (info.mechs.length && now >= boss.nextMechAt) {
+    else if (office.on && office.accused < accuseCount(info) && now >= boss.nextAccuseAt && boss.endsAt - now > 4000) {
+      startAccuse(info);
+      return;
+    } else if (info.mechs.length && now >= boss.nextMechAt) {
       boss.nextMechAt = now + (boss.raged ? rand(3000, 4200) : info.cycle >= 2 ? rand(4400, 6000) : rand(5200, 7200));
       runMech(nextMech(info), info);
     }
@@ -1988,6 +2001,8 @@
     boss.stopUntil = 0;
     clearOrder();
     clearExcel();
+    closeDialog();
+    $("ofScreen").hidden = true;
     actor.classList.remove("shielding", "weak", "stop", "rage");
     scene.classList.remove("boss-mode");
   }
@@ -2010,7 +2025,7 @@
     toast(t("toast_boss_win", { b: info.fullName, m: money(reward) }));
     log(t("log_boss_win", { b: info.fullName, m: money(reward) }), "DONE");
     sfx("win");
-    hideActor(2000);
+    leaveFight(2000);
     checkAchievements();
     save(false);
     requestRender();
@@ -2025,16 +2040,318 @@
     toast(t("toast_boss_fail", { b: info.fullName }));
     log(t("log_boss_fail", { b: info.fullName }), "FAIL");
     sfx("fail");
-    hideActor(2000);
+    leaveFight(2000);
     requestRender();
+  }
+  // После финальной реплики: из бюро — назад на линию, иначе начальник просто уходит.
+  function leaveFight(delay) {
+    if (office.on) office.timers.push(setTimeout(() => closeOffice(), delay));
+    else hideActor(delay);
   }
   function cancelFight() {
     if (boss.active || boss.exiting) endFightCommon();
+    closeOffice(true);
     boss = newBossRun();
     actor.hidden = true;
     actor.classList.remove("walking", "leaving", "shielding", "weak", "stop", "rage");
     document.querySelectorAll(".order-box, .boss-excel").forEach(e => e.remove());
     $("bossBubble").hidden = true;
+  }
+
+  /* ======================================================================
+   * 1.35: бюро смены. Начальник вызывает к себе: камеры, придирки к пачкам и оправдания на время.
+   * ==================================================================== */
+  function tl(pair) { return window.I18N && window.I18N.lang === "pl" ? pair[1] : pair[0]; }
+  // Что кому нравится: sorry — признать и исправить, fact — процедура и бумаги, data — цифры,
+  // blame — свалить на других, deny — «это не я» при живой записи, joke — шутка, alibi — запись тебя оправдывает.
+  const EXCUSE_SCORE = {
+    norbid: { sorry: 2, data: 1, fact: 0, joke: -1, blame: -1, deny: -2, alibi: 3 },
+    kacper: { fact: 2, sorry: 1, data: 0, joke: -1, blame: -1, deny: -2, alibi: 3 },
+    marcin: { data: 2, fact: 1, sorry: 0, joke: -1, blame: -1, deny: -2, alibi: 3 }
+  };
+  const A = (type, label, line, s) => ({ type, label, line, s });
+  const ACCUSE = [
+    { id: "throw", kind: "cam", cam: 3, clip: "throw", cap: ["Бросок посылки в клетку", "Rzut paczką do klatki"], q: ["Это что, баскетбол, {name}?", "To koszykówka, {name}?"], ans: [
+      A("sorry", ["Виноват", "Moja wina"], ["Виноват. Больше кидать не буду.", "Moja wina. Więcej nie będę rzucać."]),
+      A("fact", ["Мягкая упаковка", "Miękka paczka"], ["Это была мягкая упаковка, такие можно класть сверху.", "To była miękka paczka, takie można kłaść na górę."]),
+      A("data", ["0 повреждений", "0 uszkodzeń"], ["За месяц у меня ноль повреждённых посылок.", "W tym miesiącu mam zero uszkodzonych paczek."]),
+      A("deny", ["Это не я", "To nie ja"], ["Это не я, это кто-то другой.", "To nie ja, to ktoś inny."])] },
+    { id: "sit", kind: "cam", cam: 1, clip: "sit", cap: ["Сидит на паллете", "Siedzi na palecie"], q: ["Отдыхаем, {name}?", "Odpoczywamy, {name}?"], ans: [
+      A("sorry", ["Признаю", "Przyznaję"], ["Да, присел на минуту. Уже догоняю.", "Tak, usiadłem na minutę. Już nadrabiam."]),
+      A("fact", ["Лента стояла", "Taśma stała"], ["Лента стояла, я ждал, пока её запустят.", "Taśma stała, czekałem, aż ją uruchomią."]),
+      A("data", ["План на час сделан", "Plan na godzinę zrobiony"], ["Мой план на этот час уже выполнен.", "Mój plan na tę godzinę jest już zrobiony."]),
+      A("joke", ["Тест паллеты", "Test palety"], ["Проверял паллету на прочность. Выдержала.", "Testowałem paletę na wytrzymałość. Wytrzymała."])] },
+    { id: "phone", kind: "cam", cam: 4, clip: "phone", cap: ["Телефон на линии", "Telefon na linii"], q: ["Кому пишем, {name}?", "Do kogo piszemy, {name}?"], ans: [
+      A("sorry", ["Уже убрал", "Już schowałem"], ["Извините, уже убрал.", "Przepraszam, już schowałem."]),
+      A("fact", ["Писал бригадиру", "Pisałem do brygadzisty"], ["Писал бригадиру, что сканер зависает.", "Pisałem do brygadzisty, że skaner się zawiesza."]),
+      A("data", ["Темп не упал", "Tempo nie spadło"], ["Посмотрите график: темп за это время не упал.", "Proszę spojrzeć na wykres: tempo nie spadło."]),
+      A("joke", ["Это калькулятор", "To kalkulator"], ["Это не телефон, это калькулятор. Считал посылки.", "To nie telefon, to kalkulator. Liczyłem paczki."])] },
+    { id: "cage", kind: "cam", cam: 2, clip: "cage", cap: ["Посылка во Вроцлав в клетке «Краков»", "Paczka do Wrocławia w klatce „Kraków”"], q: ["География не твоё, {name}?", "Geografia to nie twoje, {name}?"], ans: [
+      A("sorry", ["Моя ошибка", "Mój błąd"], ["Моя ошибка, сейчас переложу.", "Mój błąd, zaraz przełożę."]),
+      A("fact", ["Смазанная наклейка", "Rozmazana etykieta"], ["Наклейка была смазана, я сортировал по коду.", "Etykieta była rozmazana, sortowałem po kodzie."]),
+      A("data", ["99% точность", "99% trafności"], ["У меня 99% правильной сортировки за смену.", "Mam 99% poprawnego sortowania na zmianie."]),
+      A("blame", ["Сортер ошибся", "To sorter"], ["Это сортер ошибся, не я.", "To sorter się pomylił, nie ja."])] },
+    { id: "label", kind: "box", clip: "label", cap: ["Порвана накладная", "Podarty list przewozowy"], q: ["Кто так клеил, {name}?", "Kto to tak nakleił, {name}?"], ans: [
+      A("sorry", ["Переклею", "Przekleję"], ["Сейчас перепечатаю и переклею.", "Zaraz wydrukuję i przekleję."]),
+      A("fact", ["Пришла такой", "Przyszła taka"], ["Она пришла уже порванной, есть отметка с выгрузки.", "Przyszła już podarta, jest adnotacja z rozładunku."]),
+      A("data", ["1 из 3000", "1 na 3000"], ["Это одна пачка из трёх тысяч за смену.", "To jedna paczka na trzy tysiące na zmianie."]),
+      A("blame", ["Курьер порвал", "Kurier podarł"], ["Это курьер порвал, я видел.", "To kurier podarł, widziałem."])] },
+    { id: "crush", kind: "box", clip: "crush", cap: ["Смятый угол коробки", "Zgnieciony róg kartonu"], q: ["Ты на ней стоял, {name}?", "Stałeś na niej, {name}?"], ans: [
+      A("sorry", ["Не досмотрел", "Przeoczyłem"], ["Не досмотрел. Оформлю повреждение.", "Przeoczyłem. Zgłoszę uszkodzenie."]),
+      A("fact", ["Протокол есть", "Jest protokół"], ["Я уже составил протокол повреждения.", "Już spisałem protokół szkody."]),
+      A("data", ["Меньше всех брака", "Najmniej szkód"], ["Повреждений у меня меньше всех в смене.", "Mam najmniej uszkodzeń na zmianie."]),
+      A("deny", ["Она нормальная", "Jest w porządku"], ["Нормальная коробка, так и было.", "Normalny karton, tak było."])] },
+    { id: "tape", kind: "box", clip: "tape", cap: ["Отклеился скотч", "Odkleiła się taśma"], q: ["А это что торчит, {name}?", "A co tu wystaje, {name}?"], ans: [
+      A("sorry", ["Заклею", "Zakleję"], ["Сейчас заклею как положено.", "Zaraz zakleję jak należy."]),
+      A("fact", ["Упаковка клиента", "Opakowanie klienta"], ["Это упаковка клиента, мы её не вскрываем.", "To opakowanie klienta, nie otwieramy go."]),
+      A("data", ["Вес совпадает", "Waga się zgadza"], ["Вес на весах совпадает, ничего не пропало.", "Waga się zgadza, nic nie zginęło."]),
+      A("joke", ["Это сюрприз", "To niespodzianka"], ["Это сюрприз для получателя.", "To niespodzianka dla odbiorcy."])] },
+    // Записи, которые оправдывают: надо заметить время перерыва или чужую шапку.
+    { id: "sleep", kind: "cam", cam: 3, clip: "sleep", time: "04:12:37", cap: ["Спит на паллете", "Śpi na palecie"], q: ["Спим на работе, {name}?", "Śpimy w pracy, {name}?"], ans: [
+      A("alibi", ["На записи 04:12", "Nagranie z 04:12"], ["На записи 04:12, это перерыв. Имею право.", "Nagranie z 04:12, to przerwa. Mam prawo."]),
+      A("sorry", ["Простите", "Przepraszam"], ["Простите, больше не буду.", "Przepraszam, więcej nie będę."], -1),
+      A("joke", ["Медитация", "Medytacja"], ["Это не сон, это медитация.", "To nie sen, to medytacja."]),
+      A("blame", ["Скучная смена", "Nudna zmiana"], ["Смена такая скучная, кто угодно уснёт.", "Zmiana taka nudna, każdy by zasnął."])] },
+    { id: "beanie", kind: "cam", cam: 2, clip: "beanie", cap: ["Бросок посылки", "Rzut paczką"], q: ["Опять бросаешь, {name}?", "Znowu rzucasz, {name}?"], ans: [
+      A("alibi", ["На нём шапка", "On ma czapkę"], ["Посмотрите: на нём шапка. Я хожу без шапки.", "Proszę spojrzeć: on ma czapkę. Ja chodzę bez czapki."]),
+      A("sorry", ["Виноват", "Moja wina"], ["Виноват, больше не буду.", "Moja wina, więcej nie będę."], -1),
+      A("data", ["0 повреждений", "0 uszkodzeń"], ["За месяц у меня ноль повреждённых посылок.", "W tym miesiącu mam zero uszkodzonych paczek."], 0),
+      A("blame", ["Лента быстрая", "Taśma za szybka"], ["Это всё лента, она слишком быстрая.", "To przez taśmę, jest za szybka."])] }
+  ];
+  const VERDICT = { 3: [16, "good", "vd_3", "rx_3"], 2: [12, "good", "vd_2", "rx_2"], 1: [6, "good", "vd_1", "rx_1"], 0: [0, "", "vd_0", "rx_0"],
+    "-1": [-5, "bad", "vd_m1", "rx_m1"], "-2": [-9, "bad", "vd_m2", "rx_m2"], to: [-6, "bad", "vd_to", "rx_to"] };
+  function accuseCount(info) { return Math.min(4, info.cycle + 2); }            // 2 разбора на первом круге, до 4 дальше
+  function answerTime(info) { return info.cycle === 0 ? 6500 : info.cycle === 1 ? 5200 : 4300; }
+
+  // Записи с камер — в серых тонах; пачки — крупным планом в цвете.
+  function clipFigure(look, x, y, k, extra = "") {
+    const inner = workerSVG({ ...look, tool: "" }).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
+    return `<g transform="translate(${x} ${y}) scale(${k})${extra}">${inner}</g>`;
+  }
+  function clipSVG(a) {
+    const me = { ...PLAYER_LOOK }, other = { hair: "#1d1f22", style: "beanie", top: "#2b2e32", pants: "#1e2023", vest: "#f26a1f", beard: true };
+    const hall = `<rect width="160" height="90" fill="#8d938c"/><path d="M0 58h160v32H0z" fill="#6d736c"/><path d="M0 58h160" stroke="#4d534c"/>
+      <path d="M0 50h70v5H0z" fill="#3e4440"/><path d="M0 55h70" stroke="#2b302c" stroke-width="2" stroke-dasharray="3 2"/>`;
+    const cage = (x, label) => `<g transform="translate(${x} 20)"><path d="M0 0h34v40H0z" fill="none" stroke="#3a3f3b" stroke-width="1.6"/><path d="M0 10h34M0 20h34M0 30h34M8.5 0v40M17 0v40M25.5 0v40" stroke="#555b56" stroke-width=".7"/><rect x="3" y="-8" width="28" height="7" fill="#e8ebe6" stroke="#3a3f3b" stroke-width=".6"/><text x="17" y="-2.6" font-size="5" font-weight="800" text-anchor="middle" fill="#1d1a18" font-family="Arial, sans-serif">${label}</text></g>`;
+    const box = (x, y, w = 12, h = 9, extra = "") => `<g${extra}><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#b08a62" stroke="#3a2f24" stroke-width=".7"/><path d="M${x + w / 2} ${y}v${h}" stroke="#d3b48c" stroke-width="1.6"/></g>`;
+    const pallet = (x, y) => `<path d="M${x} ${y}h40v3h-40zM${x} ${y + 5}h40v3h-40z" fill="#9c8462" stroke="#3a2f24" stroke-width=".6"/><path d="M${x + 2} ${y + 3}h4v2h-4zM${x + 18} ${y + 3}h4v2h-4zM${x + 34} ${y + 3}h4v2h-4z" fill="#7d6a4e"/>`;
+    if (a.clip === "throw" || a.clip === "beanie") {
+      const who = a.clip === "beanie" ? other : me;
+      return `<svg viewBox="0 0 160 90">${hall}${cage(104, "KRAKÓW")}${clipFigure(who, 46, 12, 0.56)}${box(80, 30, 12, 9, ' class="clip-fly"')}${box(110, 50)}${box(122, 51)}</svg>`;
+    }
+    if (a.clip === "sit") {
+      // видно только до пояса: сидит на паллете, ноги свесил за неё
+      const inner = workerSVG({ ...me, tool: "" }).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
+      return `<svg viewBox="0 0 160 90">${hall}${cage(110, "WROCŁAW")}${box(28, 62, 14, 11)}
+        <svg x="46" y="36.5" width="37.3" height="36.5" viewBox="-3.33 0 66.67 65">${inner}</svg>${pallet(42, 73)}<path d="M58 73q4 4 3 12M66 73q3 5 2 12" stroke="#2b302c" stroke-width="3.4" fill="none" stroke-linecap="round"/></svg>`;
+    }
+    if (a.clip === "phone") {
+      return `<svg viewBox="0 0 160 90">${hall}${cage(112, "KATOWICE")}${clipFigure(me, 56, 12, 0.56)}<rect class="clip-glow" x="79.5" y="24" width="4" height="6.5" rx=".8" fill="#fff"/>${box(20, 42)}${box(36, 43)}</svg>`;
+    }
+    if (a.clip === "cage") {
+      return `<svg viewBox="0 0 160 90">${hall}${cage(70, "KRAKÓW")}${cage(116, "WROCŁAW")}${clipFigure(me, 24, 12, 0.56)}
+        <g class="clip-slide">${box(56, 36, 14, 10)}<rect x="58" y="38" width="10" height="4" fill="#f2f2ee" stroke="none"/><text x="63" y="41.3" font-size="3.2" font-weight="800" text-anchor="middle" fill="#1d1a18" font-family="Arial, sans-serif">WRO</text></g></svg>`;
+    }
+    if (a.clip === "sleep") {
+      return `<svg viewBox="0 0 160 90">${hall}${cage(112, "KRAKÓW")}${pallet(40, 72)}${clipFigure(me, 104, 52, 0.48, " rotate(90)")}
+        <g class="clip-z" font-family="Arial, sans-serif" font-weight="800" fill="#f2f2ee"><text x="64" y="46" font-size="7">Z</text><text x="71" y="38" font-size="9">Z</text></g></svg>`;
+    }
+    // крупный план пачки
+    const base = `<rect width="160" height="90" fill="#e7e9e4"/><path d="M0 70h160v20H0z" fill="#c9ccc5"/>
+      <path d="M44 28l36-12 38 12v40l-38 12-36-12z" fill="#c4935c" stroke="#1d1a18" stroke-width="1.2" stroke-linejoin="round"/>
+      <path d="M44 28l36 12 38-12M80 40v40" fill="none" stroke="#1d1a18" stroke-width="1.2"/><path d="M80 40l38-12v40l-38 12z" fill="#a97b4a"/>
+      <path d="M62 22l36 12" stroke="#d8b07c" stroke-width="4"/>`;
+    const ring = (x, y, r) => `<circle class="clip-ring" cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#c51e2d" stroke-width="2.2"/>`;
+    if (a.clip === "label") return `<svg viewBox="0 0 160 90">${base}<path d="M50 44l22 7v16l-22-7z" fill="#f4f4ef" stroke="#1d1a18" stroke-width=".7"/>
+      <path d="M53 49l15 5M53 53l10 3" stroke="#7d8285" stroke-width="1"/><path d="M58 58l3-4 2 5 3-4 2 4 2-3 2 4v6l-14-4.5z" fill="#c4935c" stroke="#1d1a18" stroke-width=".6"/>${ring(62, 58, 13)}</svg>`;
+    if (a.clip === "crush") return `<svg viewBox="0 0 160 90">${base}<path d="M108 25l10 3v12l-7-2-4-7z" fill="#8a6338" stroke="#1d1a18" stroke-width=".8"/>
+      <path d="M104 30l5 6M110 31l-1 7M113 30l2 8" stroke="#5a3f22" stroke-width=".8"/>${ring(111, 32, 12)}</svg>`;
+    return `<svg viewBox="0 0 160 90">${base}<path d="M62 22l36 12-4 6-30-10z" fill="#d8b07c" stroke="#1d1a18" stroke-width=".6"/>
+      <path d="M78 30q4-9 12-8l2 7q-6 0-9 5z" fill="#c51e2d" stroke="#1d1a18" stroke-width=".6"/><path d="M80 27l9-2M81 30l8-2" stroke="#f2f2ee" stroke-width="1.2"/>${ring(84, 28, 13)}</svg>`;
+  }
+  function camTime() {
+    let m = (SHIFT_START + Math.max(3, state.shiftSeconds - Math.floor(rand(3, 40)))) % 1440;
+    if (m >= 238 && m <= 272) m = 233;                       // запись не должна попасть в перерыв (кроме «алиби»)
+    return `${pad(Math.floor(m / 60))}:${pad(m % 60)}:${pad(Math.floor(rand(0, 60)))}`;
+  }
+
+  function officeSrc() { return $("ofPlayer"); }
+  function openOffice() {
+    if (!boss.active || boss.exiting) return;
+    const info = bossInfo(), now = performance.now();
+    office.on = true;
+    office.used = [];
+    office.accused = 0;
+    $("ofPlayer").innerHTML = workerSVG({ ...PLAYER_LOOK, tool: "" });
+    $("ofScreen").hidden = true;
+    $("ofSay").hidden = true;
+    $("ofVerdict").hidden = true;
+    actor.classList.remove("walking", "leaving");
+    actor.style.transition = "none";
+    actor.style.left = "";
+    $("ofBossSlot").appendChild(actor);
+    actor.classList.add("in-office");
+    $("office").appendChild($("bossBubble"));
+    const o = $("office");
+    o.hidden = false;
+    requestAnimationFrame(() => requestAnimationFrame(() => o.classList.add("show")));
+    scene.classList.add("office-on");
+    document.body.classList.add("in-office");
+    boss.calling = false;
+    boss.endsAt = now + BOSS_TIME * 1000;
+    boss.lastTick = now;
+    boss.nextAccuseAt = now + 2600;
+    boss.nextMechAt = now + 6800;
+    boss.nextTalkAt = now + 9000;
+    log(t("log_office", { b: info.fullName }), "EVENT");
+    sfx("door");
+    requestRender();
+  }
+  // Убрать бюро: сразу (сброс, конец смены) или после финальной реплики начальника.
+  function closeOffice(instant) {
+    office.timers.forEach(clearTimeout);
+    office.timers = [];
+    closeDialog();
+    const o = $("office");
+    const finish = () => {
+      if (office.on) return;
+      o.hidden = true;
+      o.classList.remove("show");
+      $("ofScreen").hidden = true;
+      $("ofSay").hidden = true;
+      $("ofVerdict").hidden = true;
+      if (actor.parentNode !== scene) scene.insertBefore(actor, $("kitchen"));
+      if ($("bossBubble").parentNode !== actor) actor.insertBefore($("bossBubble"), $("bossBody"));
+      actor.classList.remove("in-office");
+      actor.hidden = true;
+      $("bossBubble").hidden = true;
+      boss.exiting = false;
+      requestRender();
+    };
+    office.on = false;
+    scene.classList.remove("office-on");
+    document.body.classList.remove("in-office");
+    if (instant || o.hidden) { finish(); return; }
+    o.classList.remove("show");
+    setTimeout(finish, 450);
+  }
+  function playerSay(text, ms = 1700) {
+    const el = $("ofSay");
+    el.textContent = text;
+    el.hidden = false;
+    restartClass(el, "pop");
+    clearTimeout(office.sayTimer);
+    office.sayTimer = setTimeout(() => { el.hidden = true; }, ms);
+  }
+  function startAccuse(info) {
+    const pool = ACCUSE.filter(a => !office.used.includes(a.id));
+    const a = pick(pool.length ? pool : ACCUSE);
+    office.used.push(a.id);
+    office.accused++;
+    let answers = a.ans.map(x => ({ ...x, score: x.s ?? (EXCUSE_SCORE[info.id] || EXCUSE_SCORE.norbid)[x.type] ?? 0 }));
+    if (info.cycle === 0) {                                     // на первом круге три варианта: убираем самый слабый
+      const worst = answers.reduce((w, x) => (x.score < w.score ? x : w), answers[0]);
+      answers = answers.filter(x => x !== worst);
+    }
+    answers.sort(() => Math.random() - 0.5);
+    boss.tasks.forEach(tk => { clearTimeout(tk.timer); tk.el.remove(); });   // разговор важнее: задания убираем без штрафа
+    boss.tasks = [];
+    office.dlg = { a, answers, time: answerTime(info), phase: "show" };
+    const s = $("ofScreen");
+    $("ofsTitle").textContent = a.kind === "cam" ? `● REC  CAM 0${a.cam}` : t("ofs_qc");
+    $("ofsTime").textContent = a.kind === "cam" ? (a.time || camTime()) : `#${Math.floor(rand(1e8, 9e8))}`;
+    $("ofsView").innerHTML = clipSVG(a);
+    $("ofsCap").textContent = tl(a.cap);
+    s.className = `of-screen k-${a.kind}`;
+    s.hidden = false;
+    restartClass(s, "pop");
+    setMood("angry");
+    bossSay(fillName(tl(a.q)), 2400);
+    sfx("alarm");
+    office.timers.push(setTimeout(openChoices, reduceMotion ? 300 : 1300));
+    requestRender();
+  }
+  const DLG_SLOTS = ["t", "l", "r", "b"];
+  function openChoices() {
+    const d = office.dlg;
+    if (!d || !boss.active) return;
+    const box = $("ofDlg");
+    box.innerHTML = `<div class="dl-ring"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" class="dl-track"/><circle cx="20" cy="20" r="16" class="dl-arc"/></svg><b>${escapeHtml(t("dl_why"))}</b></div>` +
+      d.answers.map((x, i) => `<button type="button" class="dl-opt s-${DLG_SLOTS[i]}" data-i="${i}"><kbd>${i + 1}</kbd><b>${escapeHtml(tl(x.label))}</b></button>`).join("");
+    box.style.setProperty("--dl-time", `${d.time}ms`);
+    box.querySelectorAll(".dl-opt").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); if (e.isTrusted !== false) answerPick(+b.dataset.i); }));
+    box.hidden = false;
+    restartClass(box, "show");
+    d.phase = "choose";
+    d.timer = setTimeout(() => answerPick(-1), d.time);
+    requestRender();
+  }
+  function closeDialog() {
+    const d = office.dlg;
+    if (d) clearTimeout(d.timer);
+    office.dlg = null;
+    $("ofDlg").hidden = true;
+    $("ofDlg").innerHTML = "";
+  }
+  function answerPick(i) {
+    const d = office.dlg;
+    if (!d || d.phase !== "choose" || !boss.active) return;
+    clearTimeout(d.timer);
+    d.phase = "said";
+    const box = $("ofDlg");
+    box.querySelectorAll(".dl-opt").forEach((b, k) => { b.disabled = true; b.classList.add(k === i ? "picked" : "gone"); });
+    box.classList.add("done");
+    office.timers.push(setTimeout(() => { box.hidden = true; }, 380));
+    const ans = i >= 0 ? d.answers[i] : null;
+    if (ans) { playerSay(fillName(tl(ans.line)), 1900); sfx("scan"); }
+    office.timers.push(setTimeout(() => verdict(ans), ans ? (reduceMotion ? 400 : 1500) : 250));
+  }
+  function verdict(ans) {
+    if (!boss.active || !office.dlg) return;
+    const key = ans ? String(clamp(ans.score, -2, 3)) : "to";
+    const [k, kind, vd, rx] = VERDICT[key];
+    const u = bossDamage();
+    const v = $("ofVerdict");
+    v.textContent = t(vd);
+    v.className = `of-verdict ${kind}`;
+    v.hidden = false;
+    restartClass(v, "pop");
+    office.timers.push(setTimeout(() => { v.hidden = true; }, 1300));
+    bossSay(fillName(pick(t(rx).split("|"))), 1800);
+    if (k > 0) {
+      setMood("worried");
+      throwReport(() => hitFx(k * u, "good"));
+      sfx(k >= 12 ? "win" : "rush");
+      damageBoss(k * u);
+    } else if (k < 0) {
+      setMood("smug");
+      state.bossHp = Math.min(fightMax(), state.bossHp - k * u);
+      boss.endsAt -= key === "-2" ? 3000 : 2000;
+      updateActorHud();
+      const h = scenePoint($("bossBody"), 0.12);
+      sceneNum(t("boss_heal", { n: fmt(-k * u) }), h.x, h.y - 14, "bad");
+      sceneNum(t(key === "-2" ? "minus3" : "minus2"), h.x, h.y + 26, "bad");
+      sfx("fail");
+    } else sfx("block");
+    if (!boss.active) return;
+    office.timers.push(setTimeout(() => {
+      if (!boss.active) return;
+      $("ofScreen").hidden = true;
+      closeDialog();
+      boss.nextMechAt = Math.max(boss.nextMechAt, performance.now() + 1800);
+      boss.nextAccuseAt = performance.now() + rand(7000, 9500) * (boss.raged ? 0.75 : 1);
+      requestRender();
+    }, 1500));
+    requestRender();
+  }
+  function officeKey(e) {
+    const d = office.dlg;
+    if (!d || d.phase !== "choose" || e.repeat) return false;
+    let i = ["Digit1", "Digit2", "Digit3", "Digit4"].indexOf(e.code.replace("Numpad", "Digit"));
+    if (i < 0) i = DLG_SLOTS.indexOf({ ArrowUp: "t", ArrowLeft: "l", ArrowRight: "r", ArrowDown: "b" }[e.key] || "");
+    if (i < 0 || i >= d.answers.length) return false;
+    answerPick(i);
+    return true;
   }
 
   /* ---- Shift ---- */
@@ -2434,7 +2751,7 @@
   let roleRaf = 0, roleLast = 0;
   const roleKeys = new Set();
 
-  const rolePlaying = () => state.role !== "scan" && !rolePick && !briefing && !brk && !outro && !introActive;
+  const rolePlaying = () => state.role !== "scan" && !rolePick && !briefing && !brk && !outro && !introActive && !office.on;
   const roleLive = () => rolePlaying() && !roleHelp && !document.hidden && !modal.open && !(mobileTabs() && document.body.dataset.tab !== "floor");
 
   function roleXpAdd(id, n) {
@@ -5900,7 +6217,7 @@
     const top = document.querySelector(".top-status");
     if (boss.active) {
       chip.hidden = false; chip.className = "scene-chip boss";
-      chip.textContent = t("chip_boss", { b: bossInfo().fullName.toUpperCase(), n: Math.max(0, Math.ceil((boss.endsAt - performance.now()) / 1000)) });
+      chip.textContent = boss.calling ? `${bossInfo().fullName.toUpperCase()} · ${t("of_chip_call")}` : t("chip_boss", { b: bossInfo().fullName.toUpperCase(), n: Math.max(0, Math.ceil((boss.endsAt - performance.now()) / 1000)) });
     } else if (e && e.paused) {
       chip.hidden = false; chip.className = "scene-chip bad"; chip.textContent = t("chip_stopped");
     } else if (e) {
@@ -5950,10 +6267,9 @@
       const left = Math.max(0, (boss.endsAt - now) / 1000);
       $("bossTimeBar").style.width = `${clamp(left / BOSS_TIME * 100, 0, 100)}%`;
       btn.disabled = false;
-      btn.textContent = stopOn(now) ? t("boss_stop_btn") : now < boss.shieldUntil ? t("boss_coffee_btn") : weakOn(now) ? t("boss_weak_btn", { d: fmt(bossDamage() * 3) }) : t("boss_btn_hit", { d: fmt(bossDamage()) });
+      btn.textContent = office.dlg ? t("of_answer_btn") : stopOn(now) ? t("boss_stop_btn") : now < boss.shieldUntil ? t("boss_coffee_btn") : weakOn(now) ? t("boss_weak_btn", { d: fmt(bossDamage() * 3) }) : t("boss_btn_hit", { d: fmt(bossDamage()) });
       btn.classList.toggle("boss-stop-on", stopOn(now));
-      const passive = autoPaused() ? 0 : D.auto * eventMult() * BOSS_PASSIVE;
-      hint.textContent = t("boss_hint_active", { n: Math.ceil(left) }) + (passive >= 1 ? t("boss_hint_passive", { v: fmtRate(passive) }) : "");
+      hint.textContent = boss.calling ? t("of_going") : t("boss_hint_active", { n: Math.ceil(left) });
     } else if (!bossOpen()) {
       btn.disabled = true;
       btn.textContent = t("tut_boss_btn");
@@ -6380,14 +6696,6 @@
       state.record = Math.max(state.record, state.parcels);
       earn(produced * eventMult() * PAY);
       addXP(produced);
-      if (boss.active && performance.now() >= boss.shieldUntil) {
-        const dmg = produced * eventMult() * BOSS_PASSIVE;
-        if (dmg >= 1 && !document.hidden) {
-          const h = scenePoint($("bossBody"), 0.3);
-          sceneNum(`−${fmtRate(dmg)}`, h.x + 26, h.y, "small");
-        }
-        damageBoss(dmg);
-      }
     }
 
     if (state.eventId) {
@@ -6532,7 +6840,7 @@
   $("breakSkip").addEventListener("click", () => endBreak(true));
   $("outroSkip").addEventListener("click", skipOutro);
   $("incSpot").addEventListener("click", fixWrongCage);
-  if (DEV_HOST && /[?&]rtest/.test(location.search)) window.__rt = { get game() { return roleGame; }, get state() { return state; }, chooseRole, showRolePick, startBriefing, startBoss, fitStage, addParked, setZone, get parked() { return PARKED; }, get docks() { return docks; }, get auto() { return D.auto; }, lbSend, cloudPush, cloudSync, openSettings, endShift, get LB() { return LB; }, get cloud() { return cloud; }, get hands() { return HANDS; }, get boss() { return boss; }, runMech: m => runMech(m, bossInfo()), bossInfo, bossDamage, workerSVG, CREW_LOOKS, COURIER_LOOKS };
+  if (DEV_HOST && /[?&]rtest/.test(location.search)) window.__rt = { get game() { return roleGame; }, get state() { return state; }, chooseRole, showRolePick, startBriefing, startBoss, fitStage, addParked, setZone, get parked() { return PARKED; }, get docks() { return docks; }, get auto() { return D.auto; }, lbSend, cloudPush, cloudSync, openSettings, endShift, get LB() { return LB; }, get cloud() { return cloud; }, get hands() { return HANDS; }, get boss() { return boss; }, get office() { return office; }, openOffice, startAccuse: () => startAccuse(bossInfo()), ACCUSE, runMech: m => runMech(m, bossInfo()), bossInfo, bossDamage, workerSVG, CREW_LOOKS, COURIER_LOOKS };
   if (/[?&]sndtest/.test(location.search)) window.__snd = { SND, SFX, out, state, ambBuild, AMB, engineStart, engineStop, amb };
   initKitchenControls();
   // Если экран сенсорный, а браузер этого не сообщает, включаем телефонное управление после первого касания.
@@ -6553,6 +6861,7 @@
   $("bossBtn").addEventListener("click", e => boss.active ? (state.role === "scan" ? (acGate(e) && attackBoss()) : goFloor()) : startBoss());
   $("bossReady").addEventListener("click", startBoss);
   $("bossBody").addEventListener("click", e => { if (acGate(e)) attackBoss(); });
+  $("ofReport").addEventListener("click", e => { if (boss.active && acGate(e)) attackBoss(); });
   $("repairBtn").addEventListener("click", repair);
   $("rushParcel").addEventListener("click", catchRush);
   $("saveBtn").addEventListener("click", () => save(true));
@@ -6581,7 +6890,7 @@
     }
     if (roleGame && roleGame.key && roleLive() && roleGame.key(e, true)) { e.preventDefault(); return; }
     if (e.repeat) return;
-    if (acKey(e)) { e.preventDefault(); return; }
+    if (officeKey(e) || acKey(e)) { e.preventDefault(); return; }
     if (e.code === "Space" || e.code === "Enter") {
       e.preventDefault();
       const btn = $("workBtn");

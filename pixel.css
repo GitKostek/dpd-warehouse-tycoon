@@ -1,0 +1,352 @@
+/* DPD Warehouse Tycoon — pixel skin (1.36.0)
+   Подключается ПОСЛЕ styles.css и только перекрашивает/переоформляет интерфейс.
+   Чтобы вернуть старый вид — удали строку <link ... pixel.css> из index.html. */
+
+:root {
+  --px-bg: #15171a;
+  --px-slab: #23262b;
+  --px-slab2: #1a1c20;
+  --px-ink: #0b0c0e;          /* тёмная пиксельная рамка */
+  --px-hi: #3b4048;           /* светлая грань фаски */
+  --px-lo: #121417;           /* тёмная грань фаски */
+  --px-red: #d9122f;
+  --px-red-hi: #ff5468;
+  --px-red-lo: #8e0a1d;
+  --px-yellow: #f7c01d;
+  --px-yellow-hi: #ffe27a;
+  --px-yellow-lo: #b98a07;
+  --px-green: #4fd36a;
+  --px-text: #f3f1ea;
+  --px-dim: #9aa0a8;
+
+  --sans: 'Pixelify Sans', 'Courier New', ui-monospace, monospace;
+  --cond: 'Pixelify Sans', 'Courier New', ui-monospace, monospace;
+
+  --slab: var(--px-slab);
+  --slab2: var(--px-slab2);
+  --edge: var(--px-ink);
+  --hivis: var(--px-yellow);
+  --signal: var(--px-red);
+  --ink: var(--px-ink);
+  --bg: var(--px-bg);
+  --radius: 0;
+}
+
+/* ---------- база ---------- */
+html, body { -webkit-font-smoothing: none; font-smooth: never; }
+body {
+  background:
+    repeating-linear-gradient(0deg, #ffffff04 0 2px, transparent 2px 4px),
+    var(--px-bg);
+  font-family: var(--sans);
+  font-size: 15px;
+  letter-spacing: .2px;
+}
+button, input, textarea, select { font-family: var(--sans); }
+.noise { display: none; }
+h1, h2, h3, h4 { font-family: var(--sans); font-weight: 700; letter-spacing: .5px; }
+
+/* общая пиксельная фаска: тёмный контур + светлая/тёмная грань + «ступенька» тени */
+.panel, .stats-grid, .modal, .role-pick, .event-box, .upgrade, .boss-card, .inc-card,
+.current-parcel, .combo, .record-row, .shift-stats > div, .toast, .k-menu, .rp-card,
+.modal-body .report div, .achievement-list > *, .shift-tasks, .zone-tabs button {
+  border-radius: 0 !important;
+}
+
+.panel {
+  background: var(--px-slab);
+  border: 3px solid var(--px-ink);
+  box-shadow: inset 2px 2px 0 var(--px-hi), inset -2px -2px 0 var(--px-lo), 0 3px 0 #000;
+}
+.panel-heading h2 { font-size: 22px; color: var(--px-text); text-shadow: 2px 2px 0 #000; }
+
+/* ---------- верхняя панель ---------- */
+.topbar {
+  background: var(--px-slab2);
+  border-bottom: 3px solid var(--px-ink);
+  box-shadow: 0 3px 0 #000, inset 0 -2px 0 var(--px-hi);
+  backdrop-filter: none;
+}
+.brand-mark {
+  background: var(--px-red); color: #fff; border-radius: 0;
+  border: 3px solid var(--px-ink);
+  box-shadow: inset 2px 2px 0 var(--px-red-hi), inset -2px -2px 0 var(--px-red-lo);
+  font-family: var(--sans); font-weight: 700; text-transform: lowercase; letter-spacing: 0;
+  text-shadow: 2px 2px 0 var(--px-red-lo);
+}
+.tb-hud b { font-family: var(--sans); font-weight: 700; font-size: 23px; color: var(--px-text); text-shadow: 2px 2px 0 #000; }
+.tb-hud small { font-family: var(--sans); font-size: 14px; }
+#tbRate { color: var(--px-green); }
+.tb-clock { color: var(--px-yellow); }
+.tb-lvl {
+  background: var(--px-slab); border: 3px solid var(--px-ink); border-radius: 0;
+  box-shadow: inset 2px 2px 0 var(--px-hi), inset -2px -2px 0 var(--px-lo);
+  font: 700 15px var(--sans); color: var(--px-text);
+}
+.tb-xp { height: 5px; background: var(--px-ink); bottom: 0; }
+.tb-xp span {
+  background: repeating-linear-gradient(90deg, var(--px-yellow) 0 6px, var(--px-yellow-lo) 6px 8px);
+  transition: none;
+}
+.icon-btn {
+  background: var(--px-slab); color: var(--px-text);
+  border: 3px solid var(--px-ink); border-radius: 0;
+  box-shadow: inset 2px 2px 0 var(--px-hi), inset -2px -2px 0 var(--px-lo), 0 2px 0 #000;
+  transition: none;
+}
+.icon-btn:hover { background: #2d3238; border-color: var(--px-ink); }
+.icon-btn:active { transform: translateY(2px); box-shadow: inset 2px 2px 0 var(--px-lo), inset -2px -2px 0 var(--px-hi); }
+.icon-btn[aria-pressed="true"] { color: var(--px-yellow); border-color: var(--px-ink); }
+.lang-switch button { border-radius: 0; font-family: var(--sans); }
+.avatar { border-radius: 0; border: 3px solid var(--px-ink); }
+.live-dot { border-radius: 0; box-shadow: none; }
+
+/* ---------- сцена склада ---------- */
+.warehouse-scene {
+  border: 3px solid var(--px-ink); border-radius: 0;
+  box-shadow: 0 3px 0 #000;
+}
+/* виньетка + мелкая пиксельная сетка поверх всей сцены */
+.warehouse-scene::after {
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, .07) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, .05) 0 1px, transparent 1px 4px),
+    linear-gradient(90deg, #080b0c55, transparent 16%, transparent 84%, #080b0c55),
+    linear-gradient(0deg, #080b0c60, transparent 20%);
+  mix-blend-mode: multiply;
+}
+#production .warehouse-scene { border-width: 0 0 3px; }
+/* стены и пол темнее и теплее — ближе к референсу */
+.scene-wall { filter: brightness(.74) saturate(1.25) contrast(1.1) sepia(.12); }
+.scene-floor { filter: brightness(.82) saturate(1.1) contrast(1.08); }
+
+.scene-chip, .scanner-gate span, .you-tag, .wall-brand b, .dock span, .cage-sign, .cage b {
+  font-family: var(--sans);
+}
+.scanner-gate span {
+  background: var(--px-yellow); color: var(--px-ink); border: 2px solid var(--px-ink); border-radius: 0;
+  box-shadow: inset 2px 2px 0 var(--px-yellow-hi), inset -2px -2px 0 var(--px-yellow-lo);
+  letter-spacing: 1px;
+}
+.gate-screen {
+  background: #0f2a17; color: var(--px-green); border: 2px solid var(--px-ink); border-radius: 0;
+  font-family: var(--sans); text-shadow: 0 0 0 #000;
+}
+.sorter span { font-family: var(--sans); }
+.you-tag { border-radius: 0; border: 2px solid var(--px-ink); }
+
+/* вкладки зон: Выгрузка / Линия / Отгрузка */
+.zone-tabs { gap: 6px; }
+.zone-tabs button {
+  background: var(--px-slab); color: var(--px-text);
+  border: 3px solid var(--px-ink); border-radius: 0;
+  box-shadow: inset 2px 2px 0 var(--px-hi), inset -2px -2px 0 var(--px-lo), 0 2px 0 #000;
+  font-family: var(--sans); backdrop-filter: none; transition: none;
+}
+.zone-tabs button b { font-family: var(--sans); font-weight: 600; }
+.zone-tabs button.active, .zone-tabs button[aria-selected="true"] {
+  background: var(--px-yellow); color: var(--px-ink);
+  box-shadow: inset 2px 2px 0 var(--px-yellow-hi), inset -2px -2px 0 var(--px-yellow-lo), 0 2px 0 #000;
+}
+.zt-badge { border-radius: 0; font-family: var(--sans); }
+
+/* ---------- задача / комбо / прогресс ---------- */
+.current-parcel {
+  background: var(--px-slab2); color: var(--px-text);
+  border: 3px solid var(--px-ink);
+  box-shadow: inset 2px 2px 0 var(--px-hi), inset -2px -2px 0 var(--px-lo), 0 3px 0 #000;
+  border-left: 3px solid var(--px-ink);
+}
+.current-parcel small { color: var(--px-yellow); font-family: var(--sans); font-size: 13px; letter-spacing: 0; font-weight: 600; }
+.current-parcel b { color: var(--px-text); font-family: var(--sans); font-weight: 600; font-size: 16px; }
+.current-parcel span { color: var(--px-dim); font-family: var(--sans); font-size: 13px; }
+.parcel-icon {
+  background: var(--px-red) !important; color: #fff !important;
+  border: 3px solid var(--px-ink) !important; border-radius: 0 !important;
+  box-shadow: inset 2px 2px 0 var(--px-red-hi), inset -2px -2px 0 var(--px-red-lo);
+}
+.combo {
+  background: var(--px-slab2); border: 3px solid var(--px-ink);
+  box-shadow: inset 2px 2px 0 var(--px-hi), inset -2px -2px 0 var(--px-lo);
+}
+.combo small { font-family: var(--sans); letter-spacing: 0; }
+.combo b { font-family: var(--sans); color: var(--px-yellow); text-shadow: 2px 2px 0 #000; }
+.combo.active { border-color: var(--px-ink); }
+
+/* сегментные полоски (смена, босс, XP, план, события) */
+.shift-track, .boss-bar, .boss-time, .event-track, .plan-bar, .progress, .inc-timer, .rush-timer, .boss-hud i,
+.hands-bar, .k-status i, .actor-bar {
+  border-radius: 0 !important;
+  background: var(--px-ink);
+  border: 2px solid var(--px-ink);
+  box-shadow: 0 0 0 1px var(--px-hi);
+}
+.shift-track span, .progress span, .plan-bar span, .event-track span, .boss-bar span, .boss-time span {
+  border-radius: 0 !important; transition: none !important;
+  background: repeating-linear-gradient(90deg, var(--px-yellow) 0 6px, var(--px-yellow-lo) 6px 8px) !important;
+}
+.boss-bar span { background: repeating-linear-gradient(90deg, var(--px-red) 0 6px, var(--px-red-lo) 6px 8px) !important; }
+.shift-footer { border-top: 3px solid var(--px-ink); font-family: var(--sans); color: var(--px-dim); letter-spacing: 0; }
+.shift-footer > b { font-family: var(--sans); font-size: 16px; color: var(--px-text); }
+
+/* ---------- главная кнопка «Сканировать» ---------- */
+.work-btn, .mobile-bar button {
+  background: var(--px-yellow); color: var(--px-ink);
+  border: 3px solid var(--px-ink); border-radius: 0;
+  box-shadow: inset 3px 3px 0 var(--px-yellow-hi), inset -3px -3px 0 var(--px-yellow-lo), 0 5px 0 #000;
+  font-family: var(--sans); font-weight: 700; letter-spacing: 0; text-shadow: none;
+  transition: none;
+}
+.work-btn b, .mobile-bar button b { font-family: var(--sans); font-weight: 700; }
+.work-btn:hover { background: #ffd23f; filter: none; transform: none; }
+.work-btn:active, .work-btn.pressed, .mobile-bar button:active {
+  transform: translateY(4px);
+  box-shadow: inset 3px 3px 0 var(--px-yellow-lo), inset -3px -3px 0 var(--px-yellow-hi), 0 1px 0 #000;
+}
+.work-btn.attack, .mobile-bar.attack button {
+  background: var(--px-red); color: #fff;
+  box-shadow: inset 3px 3px 0 var(--px-red-hi), inset -3px -3px 0 var(--px-red-lo), 0 5px 0 #000;
+}
+.work-btn.go, .mobile-bar.go button {
+  background: #3fae5c; color: #fff;
+  box-shadow: inset 3px 3px 0 #7fe08f, inset -3px -3px 0 #23703a, 0 5px 0 #000;
+}
+.work-btn.resting, .mobile-bar.resting button {
+  background: #4a5058; color: #e6e6e0;
+  box-shadow: inset 3px 3px 0 #6a727c, inset -3px -3px 0 #2f343a, 0 5px 0 #000;
+}
+.mobile-bar { background: none; }
+
+/* ---------- прочие кнопки ---------- */
+.buy-btn, .secondary-btn, .repair-btn, .buy-mode button, .brief-skip, .boss-ready, .k-gift-btn, .of-report,
+.modal-actions button, .rp-card button, .inc-actions button, #resetBtn {
+  border-radius: 0 !important; font-family: var(--sans); letter-spacing: 0; transition: none !important;
+  border: 3px solid var(--px-ink);
+  box-shadow: inset 2px 2px 0 var(--px-hi), inset -2px -2px 0 var(--px-lo), 0 3px 0 #000;
+}
+.buy-btn { background: var(--px-red); color: #fff; font-weight: 700; font-size: 14px; }
+.buy-btn { box-shadow: inset 2px 2px 0 var(--px-red-hi), inset -2px -2px 0 var(--px-red-lo), 0 3px 0 #000; }
+.buy-btn:not(:disabled):hover { background: #ee2b45; color: #fff; }
+.buy-btn:disabled { opacity: .5; }
+.upgrade.locked .buy-btn { background: var(--px-slab2); color: var(--px-dim); border-style: solid; }
+.upgrade.bought .buy-btn { background: var(--px-yellow); color: var(--px-ink); }
+.secondary-btn { background: var(--px-yellow); color: var(--px-ink); font-weight: 700; font-size: 15px; }
+.secondary-btn { box-shadow: inset 2px 2px 0 var(--px-yellow-hi), inset -2px -2px 0 var(--px-yellow-lo), 0 3px 0 #000; }
+.buy-mode button { background: var(--px-slab2); color: var(--px-text); }
+.buy-mode button.active { background: var(--px-yellow); color: var(--px-ink); }
+.modal-actions button { background: var(--px-slab); color: var(--px-text); }
+.modal-actions button.primary, .modal-actions .primary { background: var(--px-red); color: #fff; }
+
+/* ---------- улучшения, события, начальство ---------- */
+.upgrade {
+  background: var(--px-slab2); border: 3px solid var(--px-ink); padding: 10px;
+  box-shadow: inset 2px 2px 0 var(--px-hi), inset -2px -2px 0 var(--px-lo);
+}
+.upgrade-list { gap: 8px; }
+.upgrade.affordable { border-color: var(--px-ink); box-shadow: inset 2px 2px 0 var(--px-red-hi), inset -2px -2px 0 var(--px-red-lo); }
+.upgrade-icon {
+  background: var(--px-slab); border: 3px solid var(--px-ink); border-radius: 0; color: var(--px-text);
+  box-shadow: inset 2px 2px 0 var(--px-hi), inset -2px -2px 0 var(--px-lo);
+}
+.upgrade-info b { font-family: var(--sans); font-weight: 600; font-size: 16px; }
+.upgrade-info small { font-family: var(--sans); font-size: 13px; color: var(--px-dim); }
+.upgrade-level { font-family: var(--sans); color: var(--px-yellow); }
+
+.event-box {
+  background: var(--px-slab2); border: 3px solid var(--px-ink);
+  box-shadow: inset 2px 2px 0 var(--px-hi), inset -2px -2px 0 var(--px-lo);
+}
+.event-box b { font-family: var(--sans); font-weight: 600; font-size: 16px; }
+.event-box p { font-family: var(--sans); font-size: 13px; }
+.event-icon { border-radius: 0 !important; border: 3px solid var(--px-ink); }
+.tiny-status { border-radius: 0; font-family: var(--sans); }
+.boss-card, .boss-portrait, .boss-roster > * { border-radius: 0; }
+.boss-name { font-family: var(--sans); }
+
+/* ---------- журнал и цели ---------- */
+.stats-grid {
+  background: var(--px-slab); color: var(--px-text);
+  border: 3px solid var(--px-ink);
+  box-shadow: inset 2px 2px 0 var(--px-hi), inset -2px -2px 0 var(--px-lo), 0 3px 0 #000;
+}
+.stat-card { border-left: 3px solid var(--px-ink); }
+.stat-label { font-family: var(--sans); color: var(--px-dim); font-size: 14px; }
+.stat-value { font-family: var(--sans); color: var(--px-text); text-shadow: 2px 2px 0 #000; }
+.stat-value small, .stat-foot { color: var(--px-dim); font-family: var(--sans); }
+.money-card::before { display: none; }
+.money-card { padding-bottom: 12px !important; }
+.up-arrow { color: var(--px-green); }
+.level-tag { border-radius: 0 !important; background: var(--px-yellow); color: var(--px-ink) !important; font-family: var(--sans) !important; }
+.record-row, .shift-stats > div { border-radius: 0; font-family: var(--sans); }
+.shift-stats > div { background: var(--px-slab2); border: 3px solid var(--px-ink); }
+.shift-stats b { font-family: var(--sans); }
+.log-list > * { font-family: var(--sans); font-size: 14px; }
+.eyebrow, .muted, .note { font-family: var(--sans); }
+
+/* ---------- нижняя панель вкладок ---------- */
+.tabbar {
+  background: var(--px-slab2);
+  border-top: 3px solid var(--px-ink);
+  box-shadow: 0 -3px 0 #000, inset 0 2px 0 var(--px-hi);
+  height: calc(66px + env(safe-area-inset-bottom));
+  gap: 4px; padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+}
+.tabbar button {
+  background: var(--px-slab); color: var(--px-dim);
+  border: 3px solid var(--px-ink); border-top: 3px solid var(--px-ink);
+  border-radius: 0;
+  box-shadow: inset 2px 2px 0 var(--px-hi), inset -2px -2px 0 var(--px-lo);
+  font-family: var(--sans); font-weight: 500; font-size: 11px; letter-spacing: -.3px;
+}
+.tabbar button span { font-size: 22px; }
+.tabbar button.active {
+  background: var(--px-red); color: #fff; border-top-color: var(--px-ink);
+  box-shadow: inset 2px 2px 0 var(--px-red-hi), inset -2px -2px 0 var(--px-red-lo);
+  text-shadow: 2px 2px 0 var(--px-red-lo);
+}
+.nav-badge {
+  border-radius: 0 !important; background: var(--px-red); color: #fff; font-family: var(--sans);
+  border: 2px solid var(--px-ink); box-shadow: inset 1px 1px 0 var(--px-red-hi);
+}
+.tabbar .nav-badge { top: -6px; left: auto; right: -2px; }
+
+/* ---------- окна, тосты, подсказки ---------- */
+.modal {
+  background: var(--px-slab); color: var(--px-text);
+  border: 3px solid var(--px-ink); border-top: 3px solid var(--px-ink);
+  box-shadow: inset 2px 2px 0 var(--px-hi), inset -2px -2px 0 var(--px-lo), 0 6px 0 #000, 0 0 0 9999px #000a;
+}
+.modal::backdrop { background: #000a; backdrop-filter: none; }
+.modal-head h3 { font-family: var(--sans); text-shadow: 2px 2px 0 #000; }
+.modal-icon { border-radius: 0; border: 3px solid var(--px-ink); }
+.modal-body { font-family: var(--sans); font-size: 15px; }
+.modal-body textarea, .modal-body .name-input, input[type="text"], input[type="password"] {
+  border-radius: 0; border: 3px solid var(--px-ink); background: #0f1114; font-family: var(--sans);
+}
+.toast {
+  background: var(--px-slab); color: var(--px-text); font-family: var(--sans);
+  border: 3px solid var(--px-ink); border-radius: 0;
+  box-shadow: inset 2px 2px 0 var(--px-hi), inset -2px -2px 0 var(--px-lo), 0 4px 0 #000;
+}
+.role-pick, .rp-card, .k-menu, .boss-bubble, .brief-bubble, .of-dlg, .inc-card {
+  border-radius: 0; font-family: var(--sans);
+}
+.boss-bubble, .brief-bubble, .k-menu { border: 3px solid var(--px-ink); }
+.floating, .float-layer * { font-family: var(--sans); font-weight: 700; text-shadow: 2px 2px 0 #000; }
+footer { font-family: var(--sans); }
+
+/* ---------- телефон ---------- */
+@media (max-width: 800px) {
+  .topbar { height: 60px; }
+  .tb-hud b { font-size: 24px; }
+  .mobile-bar { bottom: calc(74px + env(safe-area-inset-bottom)); }
+  .toast, body.mb-on .toast { bottom: calc(144px + env(safe-area-inset-bottom)); }
+  .shell { padding-bottom: calc(156px + env(safe-area-inset-bottom)); }
+  .mobile-bar button { min-height: 58px; }
+  .mobile-bar button span { font: 700 18px var(--sans); }
+  .mobile-bar button b { font: 700 22px var(--sans); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .work-btn:active, .icon-btn:active { transform: none; }
+}
