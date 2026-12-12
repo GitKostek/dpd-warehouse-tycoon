@@ -12,7 +12,7 @@
   const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
   const SAVE_KEY = "dpd-warehouse-tycoon-v1";
   const SAVE_VERSION = 4;
-  const BUILD = "1.32.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+  const BUILD = "1.34.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
   const CODE_PREFIX = "DPDWT2:";
   const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
   const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
@@ -126,11 +126,34 @@
     neck: c => `<path d="M22.8 9q-3.2 7.4-1.4 14.6l5.6.8q-.6-7.6 1-13.2z" fill="${c}"/>`,
     mid: c => `<path d="M22.8 9.6q-2.8 6.4-1.2 12.4l4.6.4q-.6-6.8.8-11.6z" fill="${c}"/>`
   };
-  function workerSVG({ hair = "#3a2a20", style = "short", phones = "", top = "#3a414a", pants = "#262a2f", vest = "#e9c548", broad = false, skin = "#d6a37c", tool = "", lower = "", stripe = false, beard = false, glove = W_GLOVE, pose = "", eye = "", nose = "", freckles = false, coat = "" } = {}) {
+  // Телосложение (1.34): build — "thin" худой, "stocky" плотный (раньше broad), "heavy" полный, с животом;
+  // h — рост (0.9 — невысокий, 1.1 — высокий): фигура масштабируется от ступней.
+  const BUILD_X = { thin: 0.88, stocky: 1.12, heavy: 1.2 };
+  const LIMB_X = { thin: 0.88, stocky: 1.06, heavy: 1.16 };
+  function bellySVG(vest, top, lower, lo2) {
+    const x = y => { const t = (y - 36) / 27; return 39 + 22 * t * (1 - t); };
+    const seg = (y1, y2, fill) => {
+      const pts = [`38 ${y1}`];
+      for (let y = y1; y < y2; y += 1.5) pts.push(`${x(y).toFixed(2)} ${y}`);
+      pts.push(`${x(y2).toFixed(2)} ${y2}`, `38 ${y2}`);
+      return `<path d="M${pts.join("L")}z" fill="${fill}" stroke="none"/>`;
+    };
+    let out = "";
+    if (vest) {
+      out += seg(36, 60.2, vest) + seg(60.2, 63, lo2);
+      out += seg(46.6, 50, W_REFL) + seg(53.2, 56.6, W_REFL);
+    } else if (lower) out += seg(36, 46.4, top) + seg(46.4, 60.6, lower) + seg(60.6, 63, lo2);
+    else out += seg(36, 60.6, top) + seg(60.6, 63, lo2);
+    return out + '<path d="M38.8 36Q50 49.5 38.8 63" fill="none"/>';
+  }
+  function workerSVG({ hair = "#3a2a20", style = "short", phones = "", top = "#3a414a", pants = "#262a2f", vest = "#e9c548", broad = false, skin = "#d6a37c", tool = "", lower = "", stripe = false, beard = false, glove = W_GLOVE, pose = "", eye = "", nose = "", freckles = false, coat = "", build = "", h = 1 } = {}) {
+    if (!build && broad) build = "stocky";
     const O = W_INK, sk2 = tint(skin, -0.16), t2 = tint(top, -0.28), p2 = tint(pants, -0.3), lo = lower || top, lo2 = tint(lo, -0.28);
+    const bx = BUILD_X[build] || 1, lx = LIMB_X[build] || 1;
+    const sx = (k, c) => k === 1 ? "" : ` transform="matrix(${k} 0 0 1 ${(c * (1 - k)).toFixed(2)} 0)"`;   // растянуть по ширине вокруг x = c
     const v2 = vest ? tint(vest, -0.16) : "";
     // плечи и бёдра — точки, вокруг которых двигаются руки и ноги (см. styles.css)
-    const sleeve = (fill, cuff) => `<path d="M-2.8-1.4q2.8-1.8 5.6 0l-.4 13.6l-.6 11.8h-4.4l-.4-11.8z" fill="${fill}"/><path d="M-2.4 23.2h4.8l-.1 1.8h-4.6z" fill="${cuff}"/>`;
+    const sleeve = (fill, cuff) => `<g${sx(lx, 0)}><path d="M-2.8-1.4q2.8-1.8 5.6 0l-.4 13.6l-.6 11.8h-4.4l-.4-11.8z" fill="${fill}"/><path d="M-2.4 23.2h4.8l-.1 1.8h-4.6z" fill="${cuff}"/></g>`;
     const hand = fill => `<path d="M-2.6 24.8q2.6-1.2 5.2 0l.4 4q-.2 2.6-2.9 2.6q-2.8 0-3.1-2.6z" fill="${fill}"/><path d="M2.2 26q1.6.4 1.4 2.4l-.6 1q-1-.2-1.2-1.4z" fill="${fill}"/>`;
     const scanner = tool === "scanner" ? `<g class="w-tool"><path d="M-1.4 25.6h3.4v9.6q0 1.2-1.2 1.2h-1q-1.2 0-1.2-1.2z" fill="#22272b"/><path d="M1.6 27.4h2.4v3.4h-2.4z" fill="#22272b"/><rect class="w-led" x="-.8" y="33.4" width="2.2" height="1.6" fill="#e52b3c" stroke="none"/></g>` : "";
     const board = tool === "clipboard" ? `<g class="w-tool"><rect x="-2" y="25" width="11" height="14" rx="1" fill="#b68a52"/><rect x="-.6" y="27.4" width="8.2" height="10.4" fill="#f2f2ee" stroke-width=".4"/><path d="M.6 30h5.6M.6 32.4h5.6M.6 34.8h3.6" stroke="#9aa2a4" stroke-width=".6"/><rect x="1.6" y="24" width="3.8" height="2" rx=".6" fill="#8d9497"/></g>` : "";
@@ -145,37 +168,40 @@
         : coat === "zip" ? `<path d="M29.4 27.2v33" stroke="#cfd3d5" stroke-width=".55"/><path d="M24.6 26.6q4.6 2.2 9.6-.2l.4 2.4q-5.2 2-10.4 0z" fill="${tint(top, -0.15)}"/><path d="M21.6 46h5.6M32.4 46h5.6" stroke="${tint(top, -0.35)}" stroke-width=".6"/>`
         : `<path d="M23.6 49.4h12.2l.8 8h-13.8z" fill="${tint(lo, -0.12)}"/><path d="M23.6 49.4q6-1.4 12.2 0" stroke-width=".5" fill="none"/>
       <path d="M30.6 27.4l-.6 7.4M32.6 27.6l.4 6.8" stroke="${tint(top, 0.5)}" stroke-width=".6" fill="none"/>`}`;
-    const torsoW = broad ? `transform="matrix(1.12 0 0 1 -3.5 0)"` : "";
+    const torsoW = sx(bx, 29.5);
     const beardSvg = beard
       ? `<path d="M30.6 17.4q1.4 5.4 6.4 6q4 .2 5.4-2.8q-1.6.8-3.6.4q-2.6-.6-3.4-2.6z" fill="${hair}" opacity=".9"/>`
       : `<path d="M31 18.4q2 4.4 6.6 4.8q2.8 0 4.2-1.6q-4.8.6-10.8-3.2z" fill="${sk2}" opacity=".55" stroke="none"/>`;
     const cans = phones ? `<path d="M27.6 4.4q6.4-4.4 12.6 1.4" stroke="${O}" stroke-width="1.6" fill="none"/><ellipse cx="29.2" cy="13.4" rx="2.8" ry="3.6" fill="${phones}"/>` : "";
     const laser = tool === "scanner" ? `<g stroke="none"><path class="w-laser" d="M62 50L106 79L97 90z" fill="#ff3b4d"/><path class="w-laser w-laser-core" d="M62 50L102 84" stroke="#ffe3e6" stroke-width="1.4"/></g>` : "";
-    return `<svg viewBox="${W_VB}" aria-hidden="true"><g stroke="${O}" stroke-width=".7" stroke-linejoin="round">
+    const hs = h && Math.abs(h - 1) > 0.005 ? ` style="scale:${(+h).toFixed(3)};transform-origin:50% 100%"` : "";
+    return `<svg viewBox="${W_VB}" aria-hidden="true"${hs}><g stroke="${O}" stroke-width=".7" stroke-linejoin="round">
       <g class="w-arm w-arm-l"${pose === "drive" ? ' style="transform: rotate(-30deg)"' : ""}><g transform="translate(22.6 30.8)">${sleeve(t2, tint(top, -0.4))}${hand(tint(glove, -0.2))}</g></g>
-      <g class="w-leg w-leg-l">
+      <g class="w-leg w-leg-l"><g${sx(lx, 24)}>
         <path d="M20 63h9l-.8 24.4l-.6 22.8h-8.2l-.2-22.8z" fill="${p2}"/>
         <path d="M17.4 109.4h10.6q3.2 0 4.2 3.2l.8 4.4h-15.8z" fill="${tint(W_BOOT, -0.2)}"/><rect x="17.2" y="116.2" width="16.2" height="2" fill="${W_SOLE}"/>
-      </g>
-      <g class="w-leg w-leg-r">
+      </g></g>
+      <g class="w-leg w-leg-r"><g${sx(lx, 31)}>
         <path d="M25.8 63h10l-.4 24l-.6 22.6h-8.4l-.4-22.6z" fill="${pants}"/>
         <path d="M27 69.6h6.6l-.2 9h-6.2z" fill="${tint(pants, -0.12)}"/><path d="M27 72h6.6" stroke-width=".45"/>
         <rect x="26" y="83.6" width="9.6" height="7.2" rx="2" fill="${tint(pants, -0.42)}"/>
         ${stripe ? `<path d="M35.2 64.4l-.5 44" stroke="#e8ebe8" stroke-width="1.1" fill="none"/>` : ""}
         <path d="M24.8 109.2h11.2q4.4 0 5.8 3.6l.6 4.2h-17.6z" fill="${W_BOOT}"/><path d="M36.2 109.4q4 .4 5.2 3.4" stroke="${W_SOLE}" stroke-width="1.1" fill="none"/>
         <rect x="24.6" y="116.2" width="18.2" height="2.2" fill="${W_SOLE}"/>
-      </g>
-      <g ${torsoW}>
+      </g></g>
+      <g${torsoW}>
         <path d="M18.6 31q1.8-6 9.6-6.6q8.4.4 10.4 6.6l1.4 18l-.6 15.4h-21.4l-.6-15.4z" fill="${top}"/>
         ${lower ? `<path d="M19.2 46.4h20.6l.4 3.4l-.6 14.6h-21.4l-.6-14.6z" fill="${lo}"/>` : ""}
         ${style === "hood" ? "" : `<path d="M19.4 27.4q-3.4-.4-3 4.6q1 3.4 4.4 2.6z" fill="${t2}"/>`}
         <path d="M18.8 60.6h21.2l-.2 4.4h-20.8z" fill="${lo2}"/>
         ${vestSvg}
+        ${build === "heavy" ? bellySVG(vest, top, lower, lo2) : ""}
       </g>
       ${(HAIR_BACK[style] || (() => ""))(hair)}
       <path d="M26.4 19.6h6.4l.4 8h-6.8z" fill="${sk2}"/>
       <path d="M23 12.6q0-9.6 9-10q8.4 0 9.8 7.6l1.8 4.2q.4 1.2-.8 1.4l-1.2.2l.4 3q0 2.8-2.6 3.2l-2.8.3q-1.2 2.6-4.8 2.6q-5.4-.2-7.6-4.8q-1.6-3.4-1.4-7.7z" fill="${skin}"/>
       ${beardSvg}
+      ${build === "heavy" ? `<path d="M30.4 25.6q3.4 3 7.6 1.2q1.4-.8 1.6-2.4q-2 1.6-4.6 1.6q-2.6 0-4.6-.4z" fill="${skin}"/><path d="M31.4 26.6q3 1.6 6 .4" fill="none" stroke-width=".45"/>` : ""}
       <ellipse cx="29" cy="13.6" rx="1.8" ry="2.6" fill="${sk2}"/><path d="M28.4 12.4q1.2.8.6 2.6" fill="none" stroke-width=".5"/>
       ${nose === "big" ? `<path d="M41.2 9.4q3.6 2.6 4.8 5.8q.2 1.4-1.4 1.6l-3.2.2" fill="${skin}"/><path d="M42.8 15.4q.9.4 1.6.1" stroke-width=".45" fill="none"/>` : ""}
       ${eye ? `<path d="M36.3 11q1.6-1.4 3.2 0q-1.6 1.1-3.2 0z" fill="#f6f4ee" stroke-width=".35"/><circle cx="38.1" cy="11" r=".85" fill="${eye}" stroke="none"/><circle cx="38.3" cy="11" r=".38" fill="#1a1412" stroke="none"/>`
@@ -196,18 +222,20 @@
   // Внешность начальства. id остаются прежними (совместимость), меняются только вид и имена.
   const BOSS_LOOKS = {
     norbid: { skin: "#f2d3bb", hair: "#7d5f3e", brow: "#3b2a1e", top: "#2f3a40", slim: true, head: "norwid", legs: 32 },
-    kacper: { skin: "#ecc3a2", hair: "#f1dc93", brow: "#b8973f", top: "#4d5d6b", head: "spiky", mouth: "braces", hold: "clipboard", legs: 42 },
-    marcin: { skin: "#d9a47e", hair: "#4a3426", brow: "#2a201b", top: "#3a4248", head: "short", face: "mustache", hold: "mug", legs: 32 }
+    kacper: { skin: "#ecc3a2", hair: "#c9a14e", brow: "#7d5f28", top: "#4d5d6b", head: "kacper", mouth: "braces", hold: "clipboard", legs: 42 },   // 1.34: волосы темнее, лицо прорисовано
+    marcin: { skin: "#d9a47e", hair: "#4a3426", brow: "#2a201b", top: "#3a4248", head: "bald", face: "mustache", hold: "mug", legs: 32 }        // 1.34: лысый
   };
   const MOUTHS = {
     basic: `<g fill="none" stroke="#3a2420" stroke-width="1.3" stroke-linecap="round">
         <path class="m m-angry" d="M21 24q3-2 6 0"/><path class="m m-worried" d="M20.8 23.6q1.6-1.2 3.2 0t3.2 0"/>
         <path class="m m-smug" d="M21 23q3 2.2 6 0"/></g>
       <ellipse class="m m-beaten" cx="24" cy="23.8" rx="1.5" ry="1.2" fill="#3a2420"/>`,
-    braces: `<g class="m m-angry"><rect x="20.6" y="22.3" width="6.8" height="2.9" rx="1.1" fill="#fff" stroke="#3a2420" stroke-width=".7"/>
-        <path d="M20.9 23.75h6.2" stroke="#8d9aa0" stroke-width=".55"/><circle cx="22.3" cy="23.75" r=".42" fill="#6f7c82"/><circle cx="24" cy="23.75" r=".42" fill="#6f7c82"/><circle cx="25.7" cy="23.75" r=".42" fill="#6f7c82"/></g>
-      <g class="m m-smug"><path d="M20.4 22.2h7.2q-.5 3.6-3.6 3.6t-3.6-3.6z" fill="#fff" stroke="#3a2420" stroke-width=".7"/>
-        <path d="M20.8 23.2h6.4" stroke="#8d9aa0" stroke-width=".55"/><circle cx="22.3" cy="23.2" r=".42" fill="#6f7c82"/><circle cx="24" cy="23.2" r=".42" fill="#6f7c82"/><circle cx="25.7" cy="23.2" r=".42" fill="#6f7c82"/></g>
+    // сжатые зубы с брекетами: зубы, проволока и маленькие замочки
+    braces: `<g class="m m-angry"><path d="M20.6 22.5q3.4-1.1 6.8 0v2q-3.4 1.2-6.8 0z" fill="#fbfaf6" stroke="#3a2420" stroke-width=".65"/>
+        <path d="M22.3 22.2v2.6M24 22.1v2.9M25.7 22.2v2.6" stroke="#c9c6bd" stroke-width=".35"/><path d="M20.9 23.55q3.1.45 6.2 0" fill="none" stroke="#8d9aa0" stroke-width=".5"/>
+        <g fill="#7d8a90" stroke="none"><rect x="21.2" y="23.2" width=".7" height=".7"/><rect x="22.85" y="23.35" width=".7" height=".7"/><rect x="24.45" y="23.35" width=".7" height=".7"/><rect x="26.1" y="23.2" width=".7" height=".7"/></g></g>
+      <g class="m m-smug"><path d="M20.3 22.1h7.4q-.4 3.9-3.7 3.9t-3.7-3.9z" fill="#5b2a26" stroke="#3a2420" stroke-width=".65"/><path d="M20.6 22.3h6.8l-.3 1.6q-3.1.7-6.2 0z" fill="#fbfaf6" stroke="none"/>
+        <path d="M20.9 23.1q3.1.4 6.2 0" fill="none" stroke="#8d9aa0" stroke-width=".5"/><g fill="#7d8a90" stroke="none"><rect x="21.6" y="22.75" width=".65" height=".65"/><rect x="23.65" y="22.85" width=".65" height=".65"/><rect x="25.7" y="22.75" width=".65" height=".65"/></g></g>
       <path class="m m-worried" d="M20.8 23.6q1.6-1.2 3.2 0t3.2 0" fill="none" stroke="#3a2420" stroke-width="1.3" stroke-linecap="round"/>
       <ellipse class="m m-beaten" cx="24" cy="23.8" rx="1.5" ry="1.2" fill="#3a2420"/>`,
     calm: `<g fill="none" stroke="#7a4a3c" stroke-width="1.1" stroke-linecap="round">
@@ -232,7 +260,31 @@
       <path d="M21.7 22.7q2.3-.8 4.6 0" fill="none" stroke="${L.hair}" stroke-width=".85" stroke-linecap="round"/>
       ${MOUTHS.calm}${sweat}`;
     }
+    if (L.head === "kacper") {
+      // Высокий молодой менеджер: овальное лицо, светлые глаза, торчащие пряди тёмного блонда, брекеты.
+      const h1 = tint(L.hair, -0.2), h2 = tint(L.hair, 0.2), sk2 = tint(L.skin, -0.12);
+      return `
+      <circle cx="16.2" cy="18.6" r="1.9" fill="${L.skin}"/><circle cx="31.8" cy="18.6" r="1.9" fill="${L.skin}"/>
+      <path d="M16 18.4q.2.9.9 1.3M32 18.4q-.2.9-.9 1.3" fill="none" stroke="${sk2}" stroke-width=".6"/>
+      <path d="M16.6 14.6q-.2-7.8 7.4-8q7.6.2 7.4 8l-.3 5.8q-.7 5.4-4.6 7.4l-2.5.7-2.5-.7q-3.9-2-4.6-7.4z" fill="${L.skin}"/>
+      <path d="M17.2 20.6q.6 4.6 4 6.8l2.8.8q-3.6-1.6-4.8-4.6q-.8-1.8-.6-3.6z" fill="${sk2}" opacity=".5" stroke="none"/>
+      <path d="M15.8 15.8q-.8-6.4 2.6-9.2l-.4-3.2 2.4 1.8.8-3.4 2.4 2.4 1.6-3.2 1.6 3.2 2.6-2.4.4 3.4 2.6-1.4-.6 3.2q3.2 3 2.6 8.8q-1.6-3.4-3.8-4.6q-1-.2-1.4.8q-1.2-1.8-3.2-1.6q-2.6.2-3.6 2q-1-1-2.4-.4q-2.2 1.2-3.2 3.8z" fill="${L.hair}"/>
+      <path d="M18.4 6.6q1.6.4 2.2 2.6M22.8 4.6q1 1.6.8 3.8M26.4 4.6q.4 2 0 3.6M29.4 5.6q-.2 1.8-1 3.2M20 9.4q1.8-1.4 3.6-1.2" fill="none" stroke="${h2}" stroke-width=".55" stroke-linecap="round"/>
+      <path d="M16.8 13.4q1.4-3 3.4-3.6M31.4 13q-1-2.6-3.2-3.4" fill="none" stroke="${h1}" stroke-width=".55" stroke-linecap="round"/>
+      <path d="M16.4 16.6q.4-1.8 1-2.6v3.6zM31.6 16.6q-.4-1.8-1-2.6v3.6z" fill="${L.hair}"/>
+      <g class="b-eyes" stroke="none"><path d="M19.2 18.1q1.6-1.3 3.2 0q-1.6 1.1-3.2 0zM25.6 18.1q1.6-1.3 3.2 0q-1.6 1.1-3.2 0z" fill="#f7f5ef"/>
+        <circle cx="20.8" cy="18.1" r=".78" fill="#6f93ad"/><circle cx="27.2" cy="18.1" r=".78" fill="#6f93ad"/><circle cx="20.8" cy="18.1" r=".36" fill="#1c1f20"/><circle cx="27.2" cy="18.1" r=".36" fill="#1c1f20"/>
+        <circle cx="21.05" cy="17.85" r=".2" fill="#fff"/><circle cx="27.45" cy="17.85" r=".2" fill="#fff"/></g>
+      <path d="M19.1 17.6q1.7-1.2 3.4 0M25.5 17.6q1.7-1.2 3.4 0" fill="none" stroke="#3a2a20" stroke-width=".45"/>
+      <path class="m m-angry m-smug" d="M18.6 15.6 22.6 16.3M29.4 15.6 25.4 16.3" stroke="${L.brow}" stroke-width="1.15" stroke-linecap="round"/>
+      <path class="m m-worried m-beaten" d="M18.8 16.3 22.6 15.3M29.2 16.3 25.4 15.3" stroke="${L.brow}" stroke-width="1.15" stroke-linecap="round"/>
+      <path d="M24.1 18q.1 2 -.6 3.3q.6.5 1.4.1" fill="none" stroke="#c99a80" stroke-width=".65" stroke-linecap="round" stroke-linejoin="round"/>
+      ${MOUTHS.braces}${sweat}`;
+    }
     const hair = {
+      bald: `<path d="M15.4 17.4q-.2-3.2 1.2-5l.9 5.2zM32.6 17.4q.2-3.2-1.2-5l-.9 5.2z" fill="${L.hair}" opacity=".45" stroke="none"/>
+        <ellipse cx="20.2" cy="10.8" rx="3.2" ry="1.5" fill="#fff" opacity=".3" stroke="none" transform="rotate(-28 20.2 10.8)"/>
+        <path d="M20.4 12.6q3.6-.9 7.2 0M21.2 13.9q2.8-.6 5.6 0" fill="none" stroke="${tint(L.skin, -0.2)}" stroke-width=".45" stroke-linecap="round"/>`,
       helmet: '<path d="M14.6 13.8a9.4 9.4 0 0 1 18.8 0z" fill="#eceff0"/><rect x="13" y="12.6" width="22" height="2.4" rx="1.2" fill="#cfd6d8"/><rect x="23" y="4.6" width="2" height="8" fill="#e52b3c"/>',
       short: `<path d="M15 16q-.5-9.5 9-9.5q9.5 0 9 9q-3-4-10-4q-5 .5-8 4.5z" fill="${L.hair}"/>`,
       spiky: `<path d="M14.8 15.5l1.4-5.5 2.6 3 1.6-5.5 2.6 4 1.6-5.5 2.4 4.5 2-4 1 5 1.6 4.5q-8.8-3.6-17.4-.5z" fill="${L.hair}"/>`
@@ -241,12 +293,14 @@
     return `
       <circle cx="15.2" cy="18.5" r="2" fill="${L.skin}"/><circle cx="32.8" cy="18.5" r="2" fill="${L.skin}"/>
       <circle cx="24" cy="17" r="9" fill="${L.skin}"/>${hair}
-      <g stroke="none"><circle cx="20.6" cy="18.6" r="1.15" fill="#1c1f20"/><circle cx="27.4" cy="18.6" r="1.15" fill="#1c1f20"/></g>
+      <g stroke="none"><ellipse cx="20.6" cy="18.6" rx="1.7" ry="1.25" fill="#f4f1ea"/><ellipse cx="27.4" cy="18.6" rx="1.7" ry="1.25" fill="#f4f1ea"/>
+        <circle cx="20.8" cy="18.6" r=".95" fill="#3b2418"/><circle cx="27.6" cy="18.6" r=".95" fill="#3b2418"/><circle cx="21.05" cy="18.3" r=".25" fill="#fff"/><circle cx="27.85" cy="18.3" r=".25" fill="#fff"/></g>
       <path class="m m-angry m-smug" d="M17.6 15.2 22 16.7M30.4 15.2 26 16.7" stroke="${L.brow}" stroke-width="1.6" stroke-linecap="round"/>
       <path class="m m-worried m-beaten" d="M18 16.6 22 15.2M30 16.6 26 15.2" stroke="${L.brow}" stroke-width="1.6" stroke-linecap="round"/>
       ${face}${MOUTHS[L.mouth || "basic"]}${sweat}`;
   }
-  function bossSVG(id, portrait = false) {
+  // cycle: 0 — первая встреча, 1 — «II» (гарнитура), 2+ — «III» и дальше (ещё и красная повязка «контроль»).
+  function bossSVG(id, portrait = false, cycle = 0) {
     const L = BOSS_LOOKS[id] || BOSS_LOOKS.norbid;
     const tall = L.legs - 32;                          // Kacper выше остальных
     const tx = L.slim ? 14 : 12, tw = L.slim ? 20 : 24;  // Norbid худощавый
@@ -284,11 +338,15 @@
     return `<svg class="boss-svg" data-mood="angry" viewBox="${vb}" aria-hidden="true"><g class="b-body" stroke="#1d1a18" stroke-width=".6" stroke-linejoin="round">
       <g class="b-leg b-leg-l">${leg(15, PANT2)}</g>
       <g class="b-leg b-leg-r">${leg(25, PANT)}</g>
-      <g class="b-arm b-arm-l">${arm(al, hl, top2)}</g>
+      <g class="b-arm b-arm-l">${arm(al, hl, top2)}${cycle >= 2 ? `<path d="M${al - .3} 35.6h${aw + .6}l-.2 3.6h-${aw + .2}z" fill="#c62535"/><path d="M${al + .4} 37.4h${aw - .8}" stroke="#f2f2ee" stroke-width=".7"/>` : ""}</g>
       ${torso}${torsoExtra}
       <g class="b-arm b-arm-r">${arm(ar, hr, L.top)}${hold}${extraMug}</g>
       <path d="M21.2 23h5.6v6h-5.6z" fill="${sk2}"/>
       ${bossHead(L)}
+      <g class="b-rage" stroke="none"><ellipse cx="19.2" cy="21.4" rx="2.1" ry="1.1" fill="#e0533d" opacity=".5"/><ellipse cx="28.8" cy="21.4" rx="2.1" ry="1.1" fill="#e0533d" opacity=".5"/>
+        <path d="M29.6 8.6l1.3 1.3m.6-1.9-.4 1.6m-2.9.9 1.6-.3" stroke="#d8293a" stroke-width=".8" stroke-linecap="round" fill="none"/></g>
+      ${cycle >= 1 ? `<g class="b-headset"><rect x="31.7" y="16.4" width="2.6" height="4" rx="1.1" fill="#25292c"/><path d="M32.3 20.2q-1.4 3.8-5.4 4.6" fill="none" stroke="#25292c" stroke-width=".75"/><circle cx="26.7" cy="24.8" r=".75" fill="#25292c"/><circle cx="33" cy="17.4" r=".35" fill="#4fd37a" stroke="none"/></g>` : ""}
+      <g class="b-phone"><path d="M33.4 12.6l2.8-.5 1.4 10.2-2.8.5z" fill="#1d2023"/><path d="M33.95 13.5l1.75-.3 1.1 8.1-1.75.3z" fill="#6ec3ff" opacity=".55" stroke="none"/><path d="M34.2 21.4q1.2 2.6 3.8 1.4l-.3-3q-2-.8-3.5 1.6z" fill="${L.skin}"/></g>
     </g></svg>`;
   }
 
@@ -368,19 +426,23 @@
   // Начальство. Реплики: польские словечки + русский, как на настоящем складе.
   const BOSSES = [
     {
-      id: "norbid", name: "Norbid", title: "Начальник смены", mech: null,
-      trait: "Давит темпом и придирается. Просто отчитывайся быстрее, чем он успевает ворчать.",
+      id: "norbid", name: "Norbid", title: "Начальник смены",
+      trait: "Давит темпом и придирается к каждой коробке.",
       lines: {
         intro: ["Szybciej, {name}! Это что за темп?", "Так, {name}. Посмотрим на твои цифры."],
         idle: ["Я в твои годы по 200 посылок в час делал.", "Gdzie są paczki, {name}?", "Сканер не греется? Значит, мало работаешь.", "Быстрее, быстрее!", "Кто так сканирует?"],
         low: ["Hmm… ну допустим.", "Ладно, ладно. Вижу."],
         lose: ["No dobra, {name}. Премия твоя.", "Хм. Неплохо для ночной смены."],
-        win: ["Premii nie będzie, {name}!", "Завтра поговорим, {name}."]
+        win: ["Premii nie będzie, {name}!", "Завтра поговорим, {name}."],
+        weak: ["Alo? Tak, panie dyrektorze…", "Минутку, директор звонит."],
+        stop: ["STOP! Пересчёт!", "Стоять! Что это за коробка?"],
+        order: ["Пересчитай по порядку, {name}!", "Po kolei, {name}! 1, 2, 3."],
+        rage: ["Ну всё, {name}! Szybciej!", "Я сейчас сам встану на сканер!"]
       }
     },
     {
-      id: "kacper", name: "Kacper", title: "Региональный менеджер", mech: "tasks",
-      trait: "Кидает срочные задания. Лови их кликом: +2 сек и двойной урон. Пропустишь — минус 3 секунды.",
+      id: "kacper", name: "Kacper", title: "Региональный менеджер",
+      trait: "Вечно спешит, и у него всё срочно.",
       lines: {
         intro: ["{name}, держи пачку заданий!", "У меня для тебя кое-что срочное, {name}."],
         idle: ["Отчёт к утру!", "Kto to zostawił?!", "Это тоже срочно. И это.", "Почему таблица пустая?"],
@@ -388,34 +450,50 @@
         lose: ["Ok, {name}… zaliczone.", "Ладно, справились. Пока что."],
         win: ["Задания сами себя не закроют!", "Jutro to samo."],
         task: ["Лови задание!", "{name}, срочно!", "Ещё одно!"],
-        miss: ["Не успел!", "Минус время!"]
+        miss: ["Не успел!", "Минус время!"],
+        order: ["По номерам, {name}! Сначала первая!", "1, 2, 3 — это же просто!"],
+        stop: ["Стоп-стоп-стоп! Kto to podpisał?", "STOP! Это не та накладная!"],
+        weak: ["О, мне пишет директор…", "Секунду, отвечу в чате."],
+        rage: ["Всё срочно! ВСЁ!", "Ты вообще читаешь задания?!"]
       }
     },
     {
-      id: "marcin", name: "Marcin", title: "Директор логистики", mech: "shield",
-      trait: "Уходит на кофе-паузу: пока пьёт кофе, отчёты не засчитываются. Жди и бей после.",
+      id: "marcin", name: "Marcin", title: "Директор логистики",
+      trait: "Живёт в Excel и не расстаётся с кружкой кофе.",
       lines: {
         intro: ["{name}, сначала кофе. Потом цифры.", "Excel не врёт, {name}. Покажи результат."],
         idle: ["Excel не врёт!", "Я слежу за KPI.", "Где сводная таблица?", "Хм…"],
         low: ["Кофе уже не помогает…", "Неожиданно эффективно."],
         lose: ["Dobra robota, {name}. Серьёзно.", "Записываю в KPI: отлично."],
         win: ["Jutro to samo.", "KPI не выполнен."],
-        shield: ["Перерыв на кофе!", "Минутку, я пью кофе.", "Не мешай, у меня перерыв."]
+        shield: ["Перерыв на кофе!", "Минутку, я пью кофе.", "Не мешай, у меня перерыв."],
+        excel: ["Открою-ка сводную таблицу…", "Excel всё помнит, {name}."],
+        weak: ["Алло. Да, KPI в норме…", "Минутку, звонят из Варшавы."],
+        rage: ["Где мой кофе?!", "KPI горит, {name}!"]
       }
     }
   ];
   const ROMAN = ["", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X"];
+  // 1.34: у каждого начальника свои приёмы, и с каждым кругом (II, III…) их больше, а со II он ещё и злится.
+  const BOSS_MECHS = {
+    norbid: [["weak"], ["weak", "stop"], ["weak", "stop", "order"]],
+    kacper: [["tasks"], ["tasks", "order"], ["tasks", "order", "stop", "weak"]],
+    marcin: [["shield"], ["shield", "excel"], ["shield", "excel", "tasks", "weak"]]
+  };
+  const ALL_MECHS = ["weak", "tasks", "shield", "stop", "order", "excel"];
   function bossInfo(level = state.bossLevel) {
     const idx = (level - 1) % BOSSES.length;
     const cycle = Math.floor((level - 1) / BOSSES.length);
     const b = BOSSES[idx];
-    const mechs = [];
-    if (b.mech) mechs.push(b.mech);
-    if (cycle >= 1 && !mechs.includes("tasks")) mechs.push("tasks");
-    if (cycle >= 2 && !mechs.includes("shield")) mechs.push("shield");
-    let trait = b.trait;
-    if (cycle >= 1) trait += t(mechs.length > 1 ? "rev_both" : "rev_tasks");
-    return { ...b, idx, cycle, mechs, trait, fullName: b.name + (ROMAN[cycle] ?? ` ${cycle + 1}`) };
+    const mechs = cycle >= 3 ? ALL_MECHS : BOSS_MECHS[b.id][cycle];
+    const rageAt = cycle === 0 ? 0 : cycle === 1 ? 0.35 : 0.5;     // доля терпения, на которой начальник злится
+    return { ...b, idx, cycle, mechs, rageAt, fullName: b.name + (ROMAN[cycle] ?? ` ${cycle + 1}`) };
+  }
+  const bossBtnKey = () => stopOn() ? "boss_stop_btn" : performance.now() < boss.shieldUntil ? "boss_coffee_btn" : weakOn() ? "boss_weak_short" : "report_btn";
+  function bossTraitHtml(info) {
+    const li = info.mechs.map(m => `<li><b>${escapeHtml(t("mech_" + m))}</b> — ${escapeHtml(t("mech_" + m + "_d"))}</li>`);
+    if (info.rageAt) li.push(`<li class="rage"><b>${escapeHtml(t("mech_rage"))}</b> — ${escapeHtml(t("mech_rage_d", { p: Math.round(info.rageAt * 100) }))}</li>`);
+    return `<p>${escapeHtml(info.trait)}</p><ul class="boss-moves">${li.join("")}</ul>`;
   }
 
   const ACHIEVEMENTS = [
@@ -461,11 +539,12 @@
   /* ======================================================================
    * State
    * ==================================================================== */
-  // Здоровье начальника растёт и с номером проверки, и с силой игрока: бой всегда занимает ~16–40 отчётов.
+  // Здоровье начальника растёт и с номером проверки, и с силой игрока.
+  // 1.34: бой длиннее (~34–76 отчётов плюс ~22 с работы бригады), чтобы приёмы начальника успели сыграть.
   function bossMaxHp(level = state.bossLevel) {
     const base = 100 * Math.pow(level, 1.35);
-    const clicks = Math.min(16 + 2 * level, 40);
-    const scaled = Math.max(1, D.clickPower * 3) * clicks + D.auto * BOSS_PASSIVE * 14;
+    const clicks = Math.min(30 + 4 * level, 76);
+    const scaled = Math.max(1, D.clickPower * 3) * clicks + D.auto * BOSS_PASSIVE * 22;
     return Math.round(Math.max(base, scaled));
   }
   const bossReward = () => Math.round(Math.max(200 * Math.pow(state.bossLevel, 1.3), (D.auto + D.clickPower * 4) * 45) * PAY);
@@ -489,7 +568,8 @@
   let D = { clickPower: 1, auto: 0, autoMult: 1, workers: 0 };   // derived from upgrades
   let currentParcel = PARCELS[0];
   let combo = 0, lastClickAt = 0;
-  const newBossRun = () => ({ maxHp: 0, active: false, exiting: false, endsAt: 0, cooldownUntil: 0, shieldUntil: 0, nextMechAt: 0, nextTalkAt: 0, bubbleUntil: 0, saidLow: false, mechTurn: 0, tasks: [] });
+  const newBossRun = () => ({ maxHp: 0, active: false, exiting: false, endsAt: 0, cooldownUntil: 0, shieldUntil: 0, nextMechAt: 0, nextTalkAt: 0, bubbleUntil: 0, saidLow: false, mechTurn: 0, tasks: [],
+    weakUntil: 0, stopFrom: 0, stopUntil: 0, raged: false, order: null, excel: null, lastMech: "", lastTick: 0 });
   let boss = newBossRun();
   let rush = { visible: false, endsAt: 0, nextAt: 0 };
   let nextAutoBoxAt = 0;
@@ -900,12 +980,12 @@
   const crew = { player: null, foreman: null, bots: [], extras: [], crowd: [] };
   // Внешность нанятых: причёска, цвет волос, наушники (у половины).
   const CREW_LOOKS = [
-    { hair: "#1d1f22", style: "beanie", top: "#2b2e32", pants: "#1e2023", vest: "#f26a1f", stripe: true, beard: true, w: 38 },
-    { hair: "#8a4a2a", style: "curly", top: "#33373b", pants: "#1d1f22", vest: "#f26a1f", stripe: true, w: 37 },
-    { hair: "#e6d5a0", style: "short", top: "#17191b", pants: "#2c2e31", vest: "#f26a1f", w: 36 },
-    { hair: "#2c2f33", style: "hood", top: "#2c2f33", pants: "#232528", vest: "#f26a1f", broad: true, beard: true, w: 41 },
-    { hair: "#2b211b", style: "buzz", phones: "#e52b3c", top: "#7a7f84", pants: "#30343a", vest: null, w: 38 },
-    { hair: "#4a3426", style: "bun", top: "#3a3f45", pants: "#1f2124", vest: "#c9ec3c", stripe: true, w: 35 }
+    { hair: "#1d1f22", style: "beanie", top: "#2b2e32", pants: "#1e2023", vest: "#f26a1f", stripe: true, beard: true, w: 39, build: "heavy", h: 0.97 },
+    { hair: "#8a4a2a", style: "curly", top: "#33373b", pants: "#1d1f22", vest: "#f26a1f", stripe: true, w: 37, build: "thin", h: 1.08 },
+    { hair: "#e6d5a0", style: "short", top: "#17191b", pants: "#2c2e31", vest: "#f26a1f", w: 36, h: 0.9 },
+    { hair: "#2c2f33", style: "hood", top: "#2c2f33", pants: "#232528", vest: "#f26a1f", build: "stocky", beard: true, w: 41, h: 1.04 },
+    { hair: "#2b211b", style: "buzz", phones: "#e52b3c", top: "#7a7f84", pants: "#30343a", vest: null, w: 38, h: 1.1 },
+    { hair: "#4a3426", style: "bun", top: "#3a3f45", pants: "#1f2124", vest: "#c9ec3c", stripe: true, w: 35, build: "thin", h: 0.92 }
   ];
   const SKINS = ["#d6a37c", "#c08a64", "#e3b48f", "#a8714e", "#d9a47e", "#e8bd98"];
   // Друзья с работы: едут с тобой на автобусе после смены (уже в своей одежде).
@@ -961,9 +1041,10 @@
   const X_TOPS = ["#2b2e32", "#3a3f45", "#4a5058", "#1f3a5c", "#5a2a2e", "#2f4a3a", "#17191b", "#6a6e73", "#43383a"];
   const X_PANTS = ["#1e2023", "#2c2e31", "#30343a", "#243042"];
   const X_VESTS = ["#f26a1f", "#f26a1f", "#f26a1f", "#f26a1f", "#c9ec3c", null];   // жёлтая жилетка с красными наушниками — только у тебя
+  const BUILDS = ["thin", "", "", "stocky", "heavy"];
   function randomLook() {
     const [hair, style] = pick(X_HAIR);
-    return { hair, style, top: pick(X_TOPS), pants: pick(X_PANTS), vest: pick(X_VESTS), stripe: Math.random() < 0.35, broad: Math.random() < 0.2,
+    return { hair, style, top: pick(X_TOPS), pants: pick(X_PANTS), vest: pick(X_VESTS), stripe: Math.random() < 0.35, build: pick(BUILDS), h: +rand(0.9, 1.1).toFixed(2),
       phones: Math.random() < 0.15 ? pick(["#1d1f22", "#e8eaea", "#3f6fc4"]) : undefined, beard: style !== "bun" && style !== "long" && Math.random() < 0.3, skin: pick(SKINS), w: Math.round(rand(35, 40)) };
   }
   function makeColleague(cls, x, d, parent) {
@@ -1285,6 +1366,54 @@
   const AC = { recent: [], hist: [], streakStart: 0, lastAt: 0, check: null, lockUntil: 0, fastToastAt: 0, px: null, same: 0 };
   const AC_CPS = 15, AC_STREAK = 7 * 60 * 1000, AC_GAP = 20000, AC_TIME = 10000;
   const acBlocked = () => !!AC.check || performance.now() < AC.lockUntil;
+
+  /* ---- 1.33: руки забиваются ----
+     Каждый засчитанный клик (скан, Пробел, удар по боссу) тратит 1 силу рук из 100. Силы возвращаются:
+     4 в секунду, пока жмёшь, и 12 в секунду, если 1,5 с не жать. Кончились — руки забились:
+     8 секунд нажать нельзя, потом половина сил. Обычный темп (до ~4–5 кликов в секунду) руки не забивает,
+     а автокликер упирается в ту же скорость, что и быстрый человек. */
+  const HANDS_MAX = 100, HANDS_REGEN = 4, HANDS_REST = 12, HANDS_LOCK = 8000;
+  const HANDS = { v: HANDS_MAX, at: performance.now(), click: 0, until: 0, warned: false, shown: -1, toastAt: 0 };
+  const handsTired = () => performance.now() < HANDS.until;
+  function handsTick(now) {
+    if (HANDS.until) {
+      if (now < HANDS.until) { HANDS.at = now; return; }
+      HANDS.until = 0; HANDS.v = HANDS_MAX / 2; HANDS.at = now; HANDS.warned = false;
+      requestRender();
+      return;
+    }
+    const dt = Math.max(0, now - HANDS.at) / 1000;
+    HANDS.at = now;
+    HANDS.v = Math.min(HANDS_MAX, HANDS.v + dt * (now - HANDS.click > 1500 ? HANDS_REST : HANDS_REGEN));
+    if (HANDS.v > 40) HANDS.warned = false;
+  }
+  function handsSpend(now) {
+    HANDS.v -= 1;
+    HANDS.click = now;
+    if (HANDS.v <= 0) {
+      HANDS.v = 0;
+      HANDS.until = now + HANDS_LOCK;
+      HANDS.toastAt = now;                                       // «ещё забиты» не перебивает это сообщение
+      toast(t("hands_tired"));
+      sfx("fail");
+      requestRender();
+    } else if (HANDS.v < 25 && !HANDS.warned) {
+      HANDS.warned = true;
+      toast(t("hands_low"));
+    }
+  }
+  // Полоска сил на кнопке: во время «забились» показывает, сколько осталось ждать.
+  function handsShow(now) {
+    const k = HANDS.until ? 0.5 * (1 - (HANDS.until - now) / HANDS_LOCK) : HANDS.v / HANDS_MAX;
+    const v = Math.round(clamp(k, 0, 1) * 100);
+    if (v === HANDS.shown) return;
+    HANDS.shown = v;
+    for (const id of ["workBtn", "mbScan"]) {
+      const b = $(id);
+      b.style.setProperty("--hands", (v / 100).toFixed(2));
+      b.classList.toggle("hands-low", !HANDS.until && v < 30);
+    }
+  }
   function acRegular(h) {
     const iv = [];
     for (let i = 1; i < h.length; i++) { const d = h[i].t - h[i - 1].t; if (d < 1500) iv.push(d); }
@@ -1307,6 +1436,12 @@
     if (AC.check) { restartClass(AC.check.el, "nudge"); return false; }
     if (now < AC.lockUntil) { if (now - AC.fastToastAt > 4000) { AC.fastToastAt = now; toast(t("ac_locked", { n: Math.ceil((AC.lockUntil - now) / 1000) })); } return false; }
     if (AC.lockUntil) { AC.lockUntil = 0; acStart(); return false; }  // после штрафа — снова проверка
+    handsTick(now);
+    if (HANDS.until) {                                          // руки забились — нажатие не проходит
+      restartClass($("workBtn"), "nudge"); restartClass($("mbScan"), "nudge");
+      if (now - HANDS.toastAt > 3000) { HANDS.toastAt = now; toast(t("hands_wait", { n: Math.ceil((HANDS.until - now) / 1000) })); }
+      return false;
+    }
     AC.recent = AC.recent.filter(x => now - x < 1000);
     if (AC.recent.length >= AC_CPS) {
       if (now - AC.fastToastAt > 8000) { AC.fastToastAt = now; toast(t("ac_fast")); }
@@ -1320,6 +1455,7 @@
     if (AC.hist.length > 30) AC.hist.shift();
     const same = acSameSpot(e, touch);
     if (same || acRegular(AC.hist) || now - AC.streakStart > AC_STREAK) { acStart(); return false; }
+    handsSpend(now);
     return true;
   }
   const AC_MARKS = ["★", "●", "▲", "■"];
@@ -1515,11 +1651,12 @@
     if (boss.active && performance.now() >= boss.shieldUntil) setMood(bossMood());
   }
   function showActor(info) {
-    if (actorBossId !== info.id) { $("bossBody").innerHTML = bossSVG(info.id); actorBossId = info.id; }
+    const key = `${info.id}:${Math.min(info.cycle, 2)}`;
+    if (actorBossId !== key) { $("bossBody").innerHTML = bossSVG(info.id, false, info.cycle); actorBossId = key; }
     actor.dataset.boss = info.id;
     $("actorName").textContent = info.fullName;
     $("bossBubble").hidden = true;
-    actor.classList.remove("leaving", "shielding", "hit");
+    actor.classList.remove("leaving", "shielding", "hit", "weak", "stop", "rage");
     actor.hidden = false;
     actor.style.transition = "none";
     actor.style.left = "-22%";
@@ -1582,22 +1719,32 @@
     const a = el.animate(frames, { duration: 380, easing: "linear" });
     a.onfinish = () => { el.remove(); onHit(); };
   }
-  function hitFx(dmg) {
+  function hitFx(dmg, kind = "") {
     restartClass(actor, "hit");
     const h = scenePoint($("bossBody"), 0.12);
-    sceneNum(`−${fmt(dmg)}`, h.x, h.y - 14);
+    sceneNum(`−${fmt(dmg)}`, h.x, h.y - 14, kind);
+  }
+  const WEAK_TIME = 2600, STOP_TIME = 1900, STOP_GRACE = 350, ORDER_TIME = 5600, EXCEL_TIME = 7000;
+  const weakOn = (now = performance.now()) => now < boss.weakUntil;
+  const stopOn = (now = performance.now()) => now < boss.stopUntil;
+  // Отчёт не проходит (кофе или СТОП). Под знаком СТОП после первых 0,35 с отчёт ещё и лечит начальника.
+  function hitBlocked(now) {
+    if (stopOn(now) && now - boss.stopFrom > STOP_GRACE) { bossHeal(1.5, "stopped"); sfx("block"); return true; }
+    if (now < boss.shieldUntil || stopOn(now)) {
+      const h = scenePoint($("bossBody"), 0.12);
+      sceneNum(t("not_counted"), h.x, h.y - 14, "block");
+      sfx("block");
+      return true;
+    }
+    return false;
   }
   function attackBoss() {
     if (!boss.active || boss.exiting) return;
     playerSwing();
-    if (performance.now() < boss.shieldUntil) {
-      const h = scenePoint($("bossBody"), 0.12);
-      sceneNum(t("not_counted"), h.x, h.y - 14, "block");
-      sfx("block");
-      return;
-    }
-    const dmg = bossDamage();
-    throwReport(() => hitFx(dmg));
+    const now = performance.now();
+    if (hitBlocked(now)) return;
+    const weak = weakOn(now), dmg = bossDamage() * (weak ? 3 : 1);
+    throwReport(() => hitFx(dmg, weak ? "good" : ""));
     sfx("throw");
     damageBoss(dmg);
   }
@@ -1663,16 +1810,168 @@
     setMood("smug");
     bossSay(bossLine(info, "shield"), SHIELD_TIME);
     sfx("event");
+    requestRender();
+  }
+  // Звонок сверху: начальник отвлёкся на телефон — отчёты бьют втрое.
+  function bossWeak(info) {
+    boss.weakUntil = performance.now() + WEAK_TIME;
+    actor.classList.add("weak");
+    setMood("worried");
+    bossSay(bossLine(info, "weak"), WEAK_TIME);
+    sfx("event");
+    requestRender();
+  }
+  // СТОП: поднял руку со знаком. Кто продолжает жать (в том числе автокликер) — возвращает ему терпение.
+  function bossStop(info) {
+    const now = performance.now();
+    boss.stopFrom = now;
+    boss.stopUntil = now + STOP_TIME + (boss.raged ? 400 : 0);
+    actor.classList.add("stop");
+    setMood("angry");
+    bossSay(bossLine(info, "stop"), STOP_TIME);
+    sfx("alarm");
+    requestRender();
+  }
+  // Пересчёт: коробки с номерами в разных местах сцены, жать строго по порядку.
+  function bossOrder(info) {
+    const s = sceneRect(), n = info.cycle >= 2 ? 4 : 3;
+    const cells = [];
+    for (let cx = 0; cx < 4; cx++) for (let cy = 0; cy < 2; cy++) cells.push([cx, cy]);
+    cells.sort(() => Math.random() - 0.5);
+    const o = { next: 1, n, els: [], until: performance.now() + ORDER_TIME - (boss.raged ? 900 : 0) };
+    for (let k = 1; k <= n; k++) {
+      const [cx, cy] = cells[k - 1];
+      const x = (0.43 + cx * 0.135 + rand(-0.02, 0.02)) * s.width, y = (0.2 + cy * 0.25 + rand(-0.03, 0.03)) * s.height;
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "order-box";
+      el.innerHTML = `<b>${k}</b>`;
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.setAttribute("aria-label", t("order_aria", { n: k }));
+      el.addEventListener("click", e => { e.stopPropagation(); if (e.isTrusted !== false) orderPick(k, el, x, y); });
+      if (!reduceMotion) el.animate([{ transform: "scale(.3)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 220, delay: k * 60, easing: "ease-out", fill: "backwards" });
+      scene.appendChild(el);
+      o.els.push(el);
+    }
+    boss.order = o;
+    bossSay(bossLine(info, "order"), 1800);
+    sfx("event");
+  }
+  function clearOrder() { if (boss.order) { boss.order.els.forEach(e => e.remove()); boss.order = null; } }
+  function orderPick(k, el, x, y) {
+    const o = boss.order;
+    if (!o || !boss.active) return;
+    if (k !== o.next) { orderFail(true, x, y); return; }
+    el.classList.add("done");
+    el.disabled = true;
+    sfx("scan");
+    if (++o.next <= o.n) return;
+    clearOrder();
+    boss.endsAt += 3000;
+    sceneNum(t("plus3"), x, y - 22, "good");
+    const dmg = bossDamage() * 2.5 * o.n;
+    throwReport(() => hitFx(dmg, "good"));
+    damageBoss(dmg);
+    sfx("rush");
+  }
+  function orderFail(wrong, x, y) {
+    if (!boss.order) return;
+    const el = boss.order.els.find(e => !e.disabled) || boss.order.els[0];
+    const s = sceneRect(), r = el.getBoundingClientRect();
+    if (x == null) { x = r.left - s.left + r.width / 2; y = r.top - s.top; }
+    clearOrder();
+    if (!boss.active) return;
+    if (wrong) { bossHeal(3, "order_bad"); return; }
+    boss.endsAt -= 2000;
+    sceneNum(t("minus2"), x, y - 22, "bad");
+    bossSay(bossLine(bossInfo(), "miss"), 1500);
+    sfx("fail");
+  }
+  // Открытый Excel: пока ноутбук открыт, терпение растёт. Закрыть — три нажатия.
+  function bossExcel(info) {
+    const s = sceneRect(), p = scenePoint($("bossBody"), 0.62);
+    const x = clamp(p.x + 52, 40, s.width - 40), y = clamp(p.y, 40, s.height - 30);
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "boss-excel";
+    el.setAttribute("aria-label", t("excel_aria"));
+    el.innerHTML = `<svg viewBox="0 0 48 34" aria-hidden="true"><g stroke="#1d1a18" stroke-width="1" stroke-linejoin="round">
+      <path d="M8 3h32v22H8z" fill="#2b3134"/><path d="M10.5 5.5h27v17h-27z" fill="#eef3ee"/>
+      <path d="M10.5 9.5h27M10.5 13.5h27M10.5 17.5h27M17 5.5v17M24 5.5v17M31 5.5v17" stroke="#9db8a2" stroke-width=".6"/>
+      <path d="M10.5 5.5h27v4h-27z" fill="#2f7d4f" stroke="none"/><path d="M2 25h44l-3 6H5z" fill="#3a4246"/></g></svg><b>3</b>`;
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    el.addEventListener("click", e => { e.stopPropagation(); if (e.isTrusted !== false) excelHit(); });
+    scene.appendChild(el);
+    boss.excel = { el, left: 3, until: performance.now() + EXCEL_TIME, x, y, shown: 0 };
+    bossSay(bossLine(info, "excel"), 2000);
+    sfx("event");
+  }
+  function clearExcel() { if (boss.excel) { boss.excel.el.remove(); boss.excel = null; } }
+  function excelHit() {
+    const e = boss.excel;
+    if (!e || !boss.active) return;
+    e.left--;
+    restartClass(e.el, "nudge");
+    sfx("scan");
+    if (e.left > 0) { e.el.querySelector("b").textContent = e.left; return; }
+    sceneNum(t("excel_closed"), e.x, e.y - 30, "good");
+    clearExcel();
+    sfx("buy");
+  }
+  function excelTick(now, dt) {
+    const e = boss.excel;
+    if (now >= e.until) { clearExcel(); return; }
+    const heal = fightMax() * (boss.raged ? 0.03 : 0.018) * dt;
+    state.bossHp = Math.min(fightMax(), state.bossHp + heal);
+    e.shown += heal;
+    if (e.shown >= fightMax() * 0.02) { sceneNum(`+${fmt(e.shown)}`, e.x, e.y - 30, "bad"); e.shown = 0; }
+    updateActorHud();
+  }
+  // Злость: на своей доле терпения начальник краснеет, и приёмы идут чаще.
+  function bossRage(info, now) {
+    boss.raged = true;
+    actor.classList.add("rage");
+    bossSay(bossLine(info, "rage"), 2400);
+    sfx("alarm");
+    boss.nextMechAt = Math.min(boss.nextMechAt, now + 1500);
+    requestRender();
+  }
+  function nextMech(info) {
+    const pool = info.mechs.length > 1 ? info.mechs.filter(m => m !== boss.lastMech) : info.mechs;
+    const m = pick(pool);
+    boss.lastMech = m;
+    return m;
+  }
+  function runMech(m, info) {
+    if (m === "tasks") {
+      bossTask(info);
+      if (boss.raged && info.cycle >= 2) setTimeout(() => { if (boss.active) bossTask(info); }, 700);
+    } else if (m === "shield") bossShield(info);
+    else if (m === "weak") bossWeak(info);
+    else if (m === "stop") bossStop(info);
+    else if (m === "order") bossOrder(info);
+    else if (m === "excel") bossExcel(info);
   }
   function bossTick(now) {
     if (!boss.active) return;
     if (now >= boss.endsAt) { failBoss(); return; }
-    if (actor.classList.contains("shielding") && now >= boss.shieldUntil) { actor.classList.remove("shielding"); updateActorHud(); }
+    const dt = boss.lastTick ? Math.min(0.25, (now - boss.lastTick) / 1000) : 0;
+    boss.lastTick = now;
+    if (actor.classList.contains("shielding") && now >= boss.shieldUntil) { actor.classList.remove("shielding"); updateActorHud(); requestRender(); }
+    if (boss.weakUntil && now >= boss.weakUntil) { boss.weakUntil = 0; actor.classList.remove("weak"); updateActorHud(); requestRender(); }
+    if (boss.stopUntil && now >= boss.stopUntil) { boss.stopUntil = 0; actor.classList.remove("stop"); updateActorHud(); requestRender(); }
+    if (boss.excel) excelTick(now, dt);
+    if (boss.order && now >= boss.order.until) orderFail(false);
+    if (!boss.active) return;
     const info = bossInfo();
-    if (info.mechs.length && now >= boss.nextMechAt) {
-      const mech = info.mechs[boss.mechTurn++ % info.mechs.length];
-      boss.nextMechAt = now + rand(5200, 7200);      // сначала планируем следующий приём, потом выполняем
-      if (mech === "tasks") bossTask(info); else bossShield(info);
+    if (info.rageAt && !boss.raged && state.bossHp / fightMax() <= info.rageAt) bossRage(info, now);
+    const busy = now < boss.shieldUntil || boss.weakUntil || boss.stopUntil || boss.order || boss.excel;
+    if (busy) boss.nextMechAt = Math.max(boss.nextMechAt, now + 1100);      // приёмы не наслаиваются
+    else if (info.mechs.length && now >= boss.nextMechAt) {
+      boss.nextMechAt = now + (boss.raged ? rand(3000, 4200) : info.cycle >= 2 ? rand(4400, 6000) : rand(5200, 7200));
+      runMech(nextMech(info), info);
     }
     if (now >= boss.nextTalkAt) {
       if (now >= boss.bubbleUntil) bossSay(pick(info.lines.idle));
@@ -1685,7 +1984,11 @@
     boss.tasks.forEach(t => { clearTimeout(t.timer); t.el.remove(); });
     boss.tasks = [];
     boss.shieldUntil = 0;
-    actor.classList.remove("shielding");
+    boss.weakUntil = 0;
+    boss.stopUntil = 0;
+    clearOrder();
+    clearExcel();
+    actor.classList.remove("shielding", "weak", "stop", "rage");
     scene.classList.remove("boss-mode");
   }
   function winBoss() {
@@ -1729,7 +2032,8 @@
     if (boss.active || boss.exiting) endFightCommon();
     boss = newBossRun();
     actor.hidden = true;
-    actor.classList.remove("walking", "leaving", "shielding");
+    actor.classList.remove("walking", "leaving", "shielding", "weak", "stop", "rage");
+    document.querySelectorAll(".order-box, .boss-excel").forEach(e => e.remove());
     $("bossBubble").hidden = true;
   }
 
@@ -2163,24 +2467,25 @@
   // Проверка начальника на любом участке: верная работа бьёт по отчёту, ошибки его «лечат».
   function roleHit(mult) {
     if (!boss.active || boss.exiting) return;
-    if (performance.now() < boss.shieldUntil) {
+    const now = performance.now();
+    if (now < boss.shieldUntil || stopOn(now)) {               // на участках СТОП не лечит: там жмут не ради урона
       const h = scenePoint($("bossBody"), 0.12);
       sceneNum(t("not_counted"), h.x, h.y - 14, "block");
       return;
     }
-    const dmg = bossDamage() * mult;
-    throwReport(() => hitFx(dmg));
+    const weak = weakOn(now), dmg = bossDamage() * mult * (weak ? 3 : 1);
+    throwReport(() => hitFx(dmg, weak ? "good" : ""));
     sfx("throw");
     damageBoss(dmg);
   }
-  function bossHeal(mult) {
+  function bossHeal(mult, line = "miss") {
     if (!boss.active || boss.exiting) return;
     const n = bossDamage() * mult;
     state.bossHp = Math.min(fightMax(), state.bossHp + n);
     updateActorHud();
     const h = scenePoint($("bossBody"), 0.12);
-    sceneNum(t("boss_heal", { n: fmt(n) }), h.x, h.y - 14, "bad");
-    if (performance.now() >= boss.bubbleUntil) bossSay(bossLine(bossInfo(), "miss"), 1400);
+    sceneNum(t(line === "stopped" ? "boss_heal_stop" : "boss_heal", { n: fmt(n) }), h.x, h.y - 14, "bad");
+    if (performance.now() >= boss.bubbleUntil) bossSay(bossLine(bossInfo(), line), 1400);
     requestRender();
   }
   function renderRoleFight() {
@@ -2201,6 +2506,8 @@
     const te = el.querySelector(".rf-time");
     if (te.textContent !== sec) te.textContent = sec;
     el.classList.toggle("shield", performance.now() < boss.shieldUntil);
+    el.classList.toggle("stop", stopOn());
+    el.classList.toggle("weak", weakOn());
   }
 
   /* ---- where the player stands in the hall ---- */
@@ -4548,10 +4855,10 @@
   const PLATE_L = "ABCEGKLMNPRSTWXY";
   const plate = () => `SB ${Math.floor(rand(1, 9.99))}${PLATE_L[Math.floor(rand(0, PLATE_L.length))]}${Math.floor(rand(100, 999))}`;
   const COURIER_LOOKS = [     // курьеры в красно-чёрных куртках
-    { hair: "#1d1f22", style: "beanie", top: "#c42f2a", lower: "#17191b", pants: "#1d1f22", vest: null, tool: "scanner" },
-    { hair: "#b98b54", style: "buzz", top: "#c42f2a", lower: "#17191b", pants: "#24282b", vest: null, broad: true, tool: "scanner" },
-    { hair: "#2c2f33", style: "hood", top: "#17191b", lower: "#c42f2a", pants: "#1d1f22", vest: null, tool: "scanner" },
-    { hair: "#3b2a1e", style: "short", top: "#c42f2a", lower: "#17191b", pants: "#2b2f33", vest: null, tool: "scanner" }
+    { hair: "#1d1f22", style: "beanie", top: "#c42f2a", lower: "#17191b", pants: "#1d1f22", vest: null, tool: "scanner", build: "heavy", h: 0.95 },
+    { hair: "#b98b54", style: "buzz", top: "#c42f2a", lower: "#17191b", pants: "#24282b", vest: null, build: "stocky", tool: "scanner", h: 1.05 },
+    { hair: "#2c2f33", style: "hood", top: "#17191b", lower: "#c42f2a", pants: "#1d1f22", vest: null, tool: "scanner", build: "thin", h: 1.09 },
+    { hair: "#3b2a1e", style: "short", top: "#c42f2a", lower: "#17191b", pants: "#2b2f33", vest: null, tool: "scanner", h: 0.9 }
   ];
   function initDocks() {
     docks = [...document.querySelectorAll("#zoneOut [data-courier]")].map((el, i) => ({ el, cage: PARKED[i], x: PARKED_X[i], queue: [], busy: null }));
@@ -4592,7 +4899,7 @@
     d.el.classList.add("open");
     if (zone === "out") asfx("shutterUp");
     d.el.querySelector(".dock-light").classList.add("on");
-    const el = makeMember("courier", workerSVG({ ...look, skin: pick(SKINS) }), $("crewOut"));
+    const el = makeMember("courier", workerSVG({ ...look, skin: pick(SKINS), h: look.h * rand(0.97, 1.03) }), $("crewOut"));
     el.style.left = `${x}%`;
     el.style.setProperty("--tag", d.cage.color);
     const c = { el, x, dead: false, timer: 0, taken: 0, trips: 0, waits: 0, dock: d, look };
@@ -5615,7 +5922,7 @@
       const lvl = cycle * BOSSES.length + i + 1;
       const st = lvl < state.bossLevel ? "beaten" : lvl === state.bossLevel ? "current" : "upcoming";
       const label = t(st === "beaten" ? "roster_beaten" : st === "current" ? "roster_current" : "roster_next");
-      return `<div class="${st}"><span class="face">${bossSVG(b.id, true)}</span><div><b>${b.name}${ROMAN[cycle] ?? ""}</b><small>${label}</small></div></div>`;
+      return `<div class="${st}"><span class="face">${bossSVG(b.id, true, cycle)}</span><div><b>${b.name}${ROMAN[cycle] ?? ""}</b><small>${label}</small></div></div>`;
     }).join("");
   }
   function renderBoss() {
@@ -5625,10 +5932,10 @@
     const hpNow = boss.active ? state.bossHp : maxHp;
     const key = `${info.id}:${state.bossLevel}`;
     if (portraitKey !== key) {
-      $("bossPortrait").innerHTML = bossSVG(info.id, true);
+      $("bossPortrait").innerHTML = bossSVG(info.id, true, info.cycle);
       $("bossName").textContent = info.fullName;
       $("bossTitle").textContent = info.title;
-      $("bossTrait").textContent = info.trait;
+      $("bossTrait").innerHTML = bossTraitHtml(info);
       $("bossLevelTag").textContent = t("boss_tag", { n: state.bossLevel });
       renderRoster();
       portraitKey = key;
@@ -5643,7 +5950,8 @@
       const left = Math.max(0, (boss.endsAt - now) / 1000);
       $("bossTimeBar").style.width = `${clamp(left / BOSS_TIME * 100, 0, 100)}%`;
       btn.disabled = false;
-      btn.textContent = t("boss_btn_hit", { d: fmt(bossDamage()) });
+      btn.textContent = stopOn(now) ? t("boss_stop_btn") : now < boss.shieldUntil ? t("boss_coffee_btn") : weakOn(now) ? t("boss_weak_btn", { d: fmt(bossDamage() * 3) }) : t("boss_btn_hit", { d: fmt(bossDamage()) });
+      btn.classList.toggle("boss-stop-on", stopOn(now));
       const passive = autoPaused() ? 0 : D.auto * eventMult() * BOSS_PASSIVE;
       hint.textContent = t("boss_hint_active", { n: Math.ceil(left) }) + (passive >= 1 ? t("boss_hint_passive", { v: fmtRate(passive) }) : "");
     } else if (!bossOpen()) {
@@ -5664,7 +5972,7 @@
     }
     ready.hidden = !canStart;
     if (canStart && readyKey !== key) {
-      ready.innerHTML = `<span class="mini-face">${bossSVG(info.id, true)}</span>${escapeHtml(t("boss_ready", { b: info.fullName }))}`;
+      ready.innerHTML = `<span class="mini-face">${bossSVG(info.id, true, info.cycle)}</span>${escapeHtml(t("boss_ready", { b: info.fullName }))}`;
       readyKey = key;
     }
   }
@@ -5715,7 +6023,14 @@
 
     const wb = $("workBtn");
     wb.classList.toggle("attack", boss.active);
-    $("workLabel").textContent = outro ? t("outro_home") : rolePick ? t("rp_keep", { r: t("role_" + state.role) }) : brk ? t("break_btn", { n: breakLeft() }) : t(briefing ? "brief_listen" : boss.active ? "report_btn" : "scan_btn");
+    const tired = !outro && !rolePick && !brk && !briefing && handsTired();
+    $("workLabel").textContent = outro ? t("outro_home") : rolePick ? t("rp_keep", { r: t("role_" + state.role) }) : brk ? t("break_btn", { n: breakLeft() }) : tired ? t("hands_btn", { n: Math.max(1, Math.ceil((HANDS.until - performance.now()) / 1000)) }) : t(briefing ? "brief_listen" : boss.active ? bossBtnKey() : "scan_btn");
+    wb.classList.toggle("boss-stop-on", boss.active && stopOn());
+    wb.classList.toggle("boss-weak-on", boss.active && weakOn());
+    $("mbScan").classList.toggle("boss-stop-on", boss.active && stopOn());
+    $("mbScan").classList.toggle("boss-weak-on", boss.active && weakOn());
+    wb.classList.toggle("tired", tired);
+    $("mobileBar").classList.toggle("tired", tired);
     wb.classList.toggle("resting", !!brk || !!outro);
     if (brk) { $("kLeft").textContent = t("break_left", { n: breakLeft() }); $("kBar").style.width = `${clamp((state.shiftSeconds - BREAK_AT) / BREAK_LEN * 100, 0, 100)}%`; setKitchenClock(); }
     wb.classList.toggle("go", !!rolePick);
@@ -5730,7 +6045,7 @@
     renderBuffs();
     renderMobileHud();
     $("mobileBar").classList.toggle("attack", boss.active);
-    $("clickReward").textContent = outro ? "08:00" : rolePick ? t("rp_hint") : brk ? t("break_hint") : briefing ? t("brief_board", { plan: fmt(state.shiftPlan) }) : boss.active ? `−${fmt(bossDamage())} HP` : `+${money(scanReward())}`;
+    $("clickReward").textContent = outro ? "08:00" : rolePick ? t("rp_hint") : brk ? t("break_hint") : briefing ? t("brief_board", { plan: fmt(state.shiftPlan) }) : tired ? t("hands_hint") : boss.active ? `−${fmt(bossDamage() * (weakOn() ? 3 : 1))} HP` : `+${money(scanReward())}`;
     $("mbReward").textContent = $("clickReward").textContent;
     $("mobileBar").classList.toggle("long", $("clickReward").textContent.length > 14);   // длинная подсказка вместо суммы — мельче и в две строки
     $("gateScreen").textContent = `+${fmt(currentParcel.pay * D.clickPower * eventMult() * (state.energyBuff ? ENERGY_MULT : 1) * roleMult("scan"))} zł`;
@@ -6152,6 +6467,11 @@
     if (brk) kitchenChat(now); else chatter(now);
     if (combo > 0 && now - lastClickAt >= comboWindow()) { combo = 0; renderCombo(); }
     else if (combo >= 3) renderCombo();
+    const wasTired = !!HANDS.until;
+    handsTick(now);
+    handsShow(now);
+    if (HANDS.until && Math.ceil((HANDS.until - now) / 1000) !== HANDS.sec) { HANDS.sec = Math.ceil((HANDS.until - now) / 1000); requestRender(); }
+    else if (wasTired && !HANDS.until) requestRender();
   }
 
   /* ======================================================================
@@ -6212,7 +6532,7 @@
   $("breakSkip").addEventListener("click", () => endBreak(true));
   $("outroSkip").addEventListener("click", skipOutro);
   $("incSpot").addEventListener("click", fixWrongCage);
-  if (DEV_HOST && /[?&]rtest/.test(location.search)) window.__rt = { get game() { return roleGame; }, get state() { return state; }, chooseRole, showRolePick, startBriefing, startBoss, fitStage, addParked, setZone, get parked() { return PARKED; }, get docks() { return docks; }, get auto() { return D.auto; }, lbSend, cloudPush, cloudSync, openSettings, endShift, get LB() { return LB; }, get cloud() { return cloud; } };
+  if (DEV_HOST && /[?&]rtest/.test(location.search)) window.__rt = { get game() { return roleGame; }, get state() { return state; }, chooseRole, showRolePick, startBriefing, startBoss, fitStage, addParked, setZone, get parked() { return PARKED; }, get docks() { return docks; }, get auto() { return D.auto; }, lbSend, cloudPush, cloudSync, openSettings, endShift, get LB() { return LB; }, get cloud() { return cloud; }, get hands() { return HANDS; }, get boss() { return boss; }, runMech: m => runMech(m, bossInfo()), bossInfo, bossDamage, workerSVG, CREW_LOOKS, COURIER_LOOKS };
   if (/[?&]sndtest/.test(location.search)) window.__snd = { SND, SFX, out, state, ambBuild, AMB, engineStart, engineStop, amb };
   initKitchenControls();
   // Если экран сенсорный, а браузер этого не сообщает, включаем телефонное управление после первого касания.

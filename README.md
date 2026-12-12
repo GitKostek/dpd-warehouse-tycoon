@@ -36,6 +36,29 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
+## Boss fights grow with the level 1.34.0
+
+- Each boss has his own moves, and every new round (II, III, …) adds more:
+  - Norbid: phone call from above (reports hit ×3 while he talks) → II adds STOP → III adds the recount.
+  - Kacper: urgent tasks → II adds the recount → III adds STOP and the phone call.
+  - Marcin: coffee break → II adds the open Excel → III adds tasks and the phone call. From round IV every boss uses all six moves.
+- New moves: **STOP** (while he holds the sign, every report after the first 0.35 s gives him patience back — an autoclicker loses here), **recount** (boxes numbered 1–3 or 1–4 appear around the hall; tap them in order for a big hit and +3 s, a wrong number heals him, letting it expire costs 2 s), **open Excel** (a laptop next to him; while it is open his patience grows, three taps close it).
+- From round II bosses get angry at 35% patience (round III+: at 50%): they blush and use moves more often.
+- The boss panel lists the current boss's moves. The scan button shows «СТОП — не жми!», «Кофе-пауза — подожди» or «БЕЙ! УРОН ×3».
+- Fights last longer (about 34–76 reports plus ~22 s of crew work instead of 16–40), so the moves have time to matter.
+- Looks: Marcin is bald now; Kacper has a more detailed face, darker blond hair and new braces. Round II bosses wear a headset, round III+ a red armband.
+
+## Different body types 1.34.0
+
+- Warehouse workers, colleagues and couriers now come thin, normal, stocky or heavy (with a belly and a double chin), and short or tall (about 0.9–1.1 of normal height).
+
+## Hands get tired 1.33.0
+
+- Every counted click (scanner, Space/Enter, hit on the boss) uses 1 of 100 hand strength, shown as a thin bar at the bottom of the scan button. Strength comes back at 4 per second while you click and 12 per second after 1.5 s without clicking.
+- At 0 the hands clog: for 8 seconds clicks do nothing (the button says «Руки забились · 8 с»), then the hands come back at half strength. A warning appears when strength drops below 25.
+- A calm pace (about 4 clicks per second) never clogs the hands. Fast clicking clogs them after about 10–15 seconds. An autoclicker therefore earns about as much as a person who clicks steadily: in a 60-second test at ~13 clicks per second only about 6 per second counted.
+- The Norbid check from 1.32 stays for autoclickers left running alone.
+
 ## Autoclicker protection 1.32.0
 
 - Clicks made by a script (the browser marks them as not from a person) give nothing: scanner, Space/Enter and hits on the boss.

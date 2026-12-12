@@ -1,4 +1,4 @@
-/* DPD Warehouse Tycoon — languages: русский / polski (build 1.32.0)
+/* DPD Warehouse Tycoon — languages: русский / polski (build 1.34.0)
  * window.I18N.t(key, vars) — перевод строки, {name} в строке заменяется на vars.name.
  * В HTML: data-i18n="key" (текст), data-i18n-html="key" (разметка), data-i18n-attr="aria-label:key;title:key".
  * Кнопки с data-lang="ru|pl" переключают язык. Выбор хранится в localStorage отдельно от сохранения игры.
@@ -165,8 +165,30 @@
     boss_call: ["Вызвать {b} · {n} сек", "Wezwij: {b} · {n} s"],
     boss_reward_hint: ["Победа: {m} и опыт. Премия растёт вместе с твоим складом.", "Wygrana: {m} i doświadczenie. Premia rośnie razem z magazynem."],
     boss_ready: ["{b} ждёт отчёт", "{b} czeka na raport"],
-    rev_both: [" Реванш: теперь ещё и задания, и кофе-паузы.", " Rewanż: teraz także zadania i przerwy na kawę."],
-    rev_tasks: [" Реванш: теперь с заданиями.", " Rewanż: teraz z zadaniami."],
+    mech_weak: ["Звонок сверху", "Telefon z góry"],
+    mech_weak_d: ["пока он говорит по телефону, отчёты бьют втрое.", "gdy rozmawia przez telefon, raporty biją potrójnie."],
+    mech_tasks: ["Срочные задания", "Pilne zadania"],
+    mech_tasks_d: ["лови их кликом: +2 с и двойной урон. Пропустишь — минус 3 с.", "łap je kliknięciem: +2 s i podwójne obrażenia. Przegapisz — minus 3 s."],
+    mech_shield: ["Кофе-пауза", "Przerwa na kawę"],
+    mech_shield_d: ["пока пьёт кофе, отчёты не засчитываются.", "gdy pije kawę, raporty się nie liczą."],
+    mech_stop: ["СТОП", "STOP"],
+    mech_stop_d: ["пока он держит знак, не жми: каждый отчёт возвращает ему терпение.", "gdy trzyma znak, nie klikaj: każdy raport oddaje mu cierpliwość."],
+    mech_order: ["Пересчёт", "Przeliczanie"],
+    mech_order_d: ["нажми коробки по номерам: большой урон и +3 с. Ошибка его лечит.", "klikaj pudła po kolei: duże obrażenia i +3 s. Pomyłka go leczy."],
+    mech_excel: ["Открытый Excel", "Otwarty Excel"],
+    mech_excel_d: ["пока ноутбук открыт, терпение растёт. Закрой его тремя нажатиями.", "póki laptop jest otwarty, cierpliwość rośnie. Zamknij go trzema kliknięciami."],
+    mech_rage: ["Злость", "Złość"],
+    mech_rage_d: ["на {p}% терпения краснеет, и приёмы идут чаще.", "przy {p}% cierpliwości czerwienieje i częściej używa sztuczek."],
+    boss_stop_btn: ["СТОП — не жми!", "STOP — nie klikaj!"],
+    boss_coffee_btn: ["Кофе-пауза — подожди", "Przerwa na kawę — poczekaj"],
+    boss_weak_btn: ["Он на телефоне! Бей · −{d} HP", "Rozmawia! Bij · −{d} HP"],
+    boss_weak_short: ["БЕЙ! УРОН ×3", "BIJ! OBRAŻENIA ×3"],
+    boss_heal_stop: ["СТОП! +{n} HP", "STOP! +{n} HP"],
+    plus3: ["+3 СЕК", "+3 S"],
+    minus2: ["−2 СЕК", "−2 S"],
+    order_aria: ["Коробка {n}", "Pudło {n}"],
+    excel_aria: ["Закрыть Excel", "Zamknij Excel"],
+    excel_closed: ["Excel закрыт!", "Excel zamknięty!"],
     rate: ["{v} zł / сек", "{v} zł / s"],
     rate_stopped: ["0 zł / сек · линия стоит", "0 zł / s · linia stoi"],
     combo_streak: ["{n} подряд", "{n} z rzędu"],
@@ -224,6 +246,13 @@
     gen_task: ["Лови задание!|Срочно!|Ещё одно!", "Łap zadanie!|Pilne!|Jeszcze jedno!"],
     gen_miss: ["Не успел!|Минус время!", "Za późno!|Minus czas!"],
     gen_shield: ["Перерыв на кофе!|Минутку, кофе.", "Przerwa na kawę!|Chwila, kawa."],
+    gen_weak: ["Алло? Да, слушаю…|Минутку, звонят сверху.", "Halo? Tak, słucham…|Chwila, dzwonią z góry."],
+    gen_stop: ["СТОП! Пересчёт!|Стоять! Проверяю.", "STOP! Przeliczamy!|Stać! Sprawdzam."],
+    gen_stopped: ["Я сказал СТОП!|Стоп, говорю!", "Powiedziałem STOP!|Stop, mówię!"],
+    gen_order: ["Пересчитай по порядку!|1, 2, 3 — и без ошибок.", "Przelicz po kolei!|1, 2, 3 — i bez błędów."],
+    gen_order_bad: ["Не тот номер!|Пересчитывай заново!", "Nie ten numer!|Licz od nowa!"],
+    gen_excel: ["Открою-ка таблицу…|Excel всё помнит.", "Otworzę tabelkę…|Excel wszystko pamięta."],
+    gen_rage: ["Ну всё!|Я сейчас сам начну сканировать!", "No to koniec!|Zaraz sam zacznę skanować!"],
     brief_1: ["Так, все в круг! Короткая планёрка.", "Dobra, wszyscy w koło! Krótka odprawa."],
     brief_2: ["Сегодня план — {plan} посылок. Сделаем — будет премия.", "Dziś plan: {plan} paczek. Zrobimy — będzie premia."],
     brief_3: ["Длинные штаны у всех? В шортах на линию не пускаю.", "Wszyscy w długich spodniach? W szortach na linię nie wpuszczam."],
@@ -337,6 +366,11 @@
     lb_note: ["Считается каждый злотый и каждая пачка, которые ты заработал с тех пор, как попал в рейтинг, — и в целой, и в недоделанной смене. Счёт обновляется сам раз в минуту. Играешь на нескольких устройствах — заведи аккаунт в настройках, тогда счёт общий. Нажми на строку — увидишь подробности.", "Liczy się każdy złoty i każda paczka zarobione od chwili, gdy trafiłeś do rankingu — w całej i w niedokończonej zmianie. Wynik aktualizuje się sam co minutę. Grasz na kilku urządzeniach — załóż konto w ustawieniach, wtedy wynik jest wspólny. Stuknij wiersz, żeby zobaczyć szczegóły."],
     lb_mine: ["Твой счёт: {m} · {p} пачек", "Twój wynik: {m} · {p} paczek"],
     acc_h: ["Аккаунт и облако", "Konto i chmura"],
+    hands_btn: ["Руки забились · {n} с", "Ręce zdrętwiały · {n} s"],
+    hands_hint: ["Разомни пальцы", "Rozruszaj palce"],
+    hands_tired: ["Руки забились! Слишком много кликов — 8 секунд передышки", "Ręce zdrętwiały! Za dużo kliknięć — 8 sekund przerwy"],
+    hands_wait: ["Руки ещё забиты: {n} с", "Ręce jeszcze zdrętwiałe: {n} s"],
+    hands_low: ["Руки устают — сбавь темп или передохни пару секунд", "Ręce się męczą — zwolnij albo odpocznij kilka sekund"],
     ac_title: ["Проверка Норбида", "Kontrola Norbida"],
     ac_text: ["Нажми на посылку со звёздочкой ★", "Stuknij paczkę z gwiazdką ★"],
     ac_ok: ["Norbid: «Ладно, работай дальше»", "Norbid: „Dobra, pracuj dalej”"],
@@ -618,18 +652,22 @@
     bosses: {
       norbid: {
         title: "Kierownik zmiany",
-        trait: "Naciska na tempo i się czepia. Po prostu raportuj szybciej, niż zdąży marudzić.",
+        trait: "Naciska na tempo i czepia się każdego pudła.",
         lines: {
           intro: ["Szybciej, {name}! Co to za tempo?", "Dobra, {name}. Zobaczmy twoje liczby."],
           idle: ["W twoim wieku robiłem 200 paczek na godzinę.", "Gdzie są paczki, {name}?", "Skaner się nie grzeje? Czyli mało pracujesz.", "Szybciej, szybciej!", "Kto tak skanuje?"],
           low: ["Hmm… no niech będzie.", "Dobra, dobra. Widzę."],
           lose: ["No dobra, {name}. Premia twoja.", "Hm. Nieźle jak na nocną zmianę."],
-          win: ["Premii nie będzie, {name}!", "Jutro pogadamy, {name}."]
+          win: ["Premii nie będzie, {name}!", "Jutro pogadamy, {name}."],
+          weak: ["Halo? Tak, panie dyrektorze…", "Chwileczkę, dyrektor dzwoni."],
+          stop: ["STOP! Przeliczamy!", "Stać! Co to za pudło?"],
+          order: ["Przelicz po kolei, {name}!", "Po kolei, {name}! 1, 2, 3."],
+          rage: ["No to koniec, {name}! Szybciej!", "Zaraz sam stanę przy skanerze!"]
         }
       },
       kacper: {
         title: "Kierownik regionalny",
-        trait: "Rzuca pilne zadania. Łap je kliknięciem: +2 s i podwójne obrażenia. Przegapisz — minus 3 sekundy.",
+        trait: "Wiecznie się spieszy i wszystko ma pilne.",
         lines: {
           intro: ["{name}, masz tu stos zadań!", "Mam dla ciebie coś pilnego, {name}."],
           idle: ["Raport na rano!", "Kto to zostawił?!", "To też pilne. I to.", "Czemu tabela jest pusta?"],
@@ -637,19 +675,26 @@
           lose: ["Ok, {name}… zaliczone.", "Dobra, udało się. Na razie."],
           win: ["Zadania same się nie zamkną!", "Jutro to samo."],
           task: ["Łap zadanie!", "{name}, pilne!", "Jeszcze jedno!"],
-          miss: ["Za późno!", "Minus czas!"]
+          miss: ["Za późno!", "Minus czas!"],
+          order: ["Po numerach, {name}! Najpierw pierwsze!", "1, 2, 3 — to proste!"],
+          stop: ["Stop-stop-stop! Kto to podpisał?", "STOP! To nie ten list przewozowy!"],
+          weak: ["O, pisze do mnie dyrektor…", "Sekundę, odpiszę na czacie."],
+          rage: ["Wszystko pilne! WSZYSTKO!", "Ty w ogóle czytasz zadania?!"]
         }
       },
       marcin: {
         title: "Dyrektor logistyki",
-        trait: "Robi przerwy na kawę: kiedy pije kawę, raporty się nie liczą. Poczekaj i bij potem.",
+        trait: "Żyje w Excelu i nie rozstaje się z kubkiem kawy.",
         lines: {
           intro: ["{name}, najpierw kawa. Potem liczby.", "Excel nie kłamie, {name}. Pokaż wynik."],
           idle: ["Excel nie kłamie!", "Pilnuję KPI.", "Gdzie tabela przestawna?", "Hmm…"],
           low: ["Kawa już nie pomaga…", "Niespodziewanie skutecznie."],
           lose: ["Dobra robota, {name}. Serio.", "Zapisuję w KPI: świetnie."],
           win: ["Jutro to samo.", "KPI niewykonane."],
-          shield: ["Przerwa na kawę!", "Chwileczkę, piję kawę.", "Nie przeszkadzaj, mam przerwę."]
+          shield: ["Przerwa na kawę!", "Chwileczkę, piję kawę.", "Nie przeszkadzaj, mam przerwę."],
+          excel: ["Otworzę tabelę przestawną…", "Excel wszystko pamięta, {name}."],
+          weak: ["Halo. Tak, KPI w normie…", "Chwila, dzwonią z Warszawy."],
+          rage: ["Gdzie moja kawa?!", "KPI się pali, {name}!"]
         }
       }
     },

@@ -2892,3 +2892,60 @@ html.lite .cm-inner, html.lite .crew-member.walking .cm-inner { animation-timing
 .ac-check.nudge { animation: nudgeX .3s; }
 @keyframes nudgeX { 25% { translate: -5px 0; } 75% { translate: 5px 0; } }
 body.ac-on #workBtn, body.ac-on #mbScan { opacity: .45; }
+
+/* 1.33: руки забиваются — полоска сил на кнопке сканера */
+#workBtn, #mbScan { position: relative; overflow: hidden; }
+.hands-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(29, 26, 24, .18); pointer-events: none; }
+.hands-bar > i { display: block; height: 100%; background: var(--ink, #1d1a18); transform-origin: left; transform: scaleX(var(--hands, 1)); }
+.hands-low .hands-bar > i { background: #c51e2d; }
+#workBtn.tired, .mobile-bar.tired #mbScan { background: #cfc7a6; color: #4a4438; box-shadow: 0 1px 0 var(--ink, #1d1a18); transform: translateY(3px); cursor: not-allowed; }
+.tired .hands-bar > i, #workBtn.tired .hands-bar > i { background: #6d6552; }
+#workBtn.nudge, #mbScan.nudge { animation: nudgeX .25s; }
+
+/* 1.34: начальство — телефон, злость, гарнитура */
+.b-phone, .b-rage { display: none; }
+.boss-actor.weak .b-phone, .boss-actor.rage .b-rage { display: inline; }
+.boss-actor.weak .b-body { animation: none; }
+.boss-actor.weak .boss-body svg { rotate: 4deg; transform-origin: 50% 100%; transition: rotate .2s; }
+.boss-trait p { font-size: 12px; color: #a0a8aa; line-height: 1.45; margin-top: 5px; }
+.boss-moves { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 3px; font-size: 12px; line-height: 1.35; color: #c7cdcf; }
+.boss-moves li { padding-left: 10px; position: relative; }
+.boss-moves li::before { content: ""; position: absolute; left: 0; top: .55em; width: 5px; height: 5px; background: var(--yellow); }
+.boss-moves li b { color: #f1f3f2; }
+.boss-moves li.rage::before { background: #e0533d; }
+@media (max-width: 600px) { .boss-trait p, .boss-moves { font-size: 12.5px; } }
+
+/* СТОП: знак над поднятой рукой */
+.boss-stop { position: absolute; left: -30%; top: 1%; width: 34px; z-index: 3; display: none; pointer-events: none; filter: drop-shadow(0 2px 3px #0008); }
+.boss-stop svg { display: block; width: 100%; height: auto; }
+.boss-actor.stop .boss-stop { display: block; animation: stopIn .18s ease-out; }
+.boss-actor.stop .b-arm-l { transform: rotate(165deg); }
+@keyframes stopIn { from { transform: scale(.4); } }
+.boss-actor.rage .boss-hud b { color: #ff9a86; }
+.boss-actor.rage .boss-body svg { animation: rageShake 2.2s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes rageShake { 0%, 84%, 100% { rotate: 0deg; } 88% { rotate: -2deg; } 92% { rotate: 2deg; } 96% { rotate: -1deg; } }
+html.lite .boss-actor.rage .boss-body svg { animation: none; }
+
+/* пересчёт: коробки с номерами */
+.order-box { position: absolute; z-index: 8; width: 46px; height: 40px; margin: -20px 0 0 -23px; padding: 0; border: 2px solid #1d1a18; border-radius: 3px; cursor: pointer; touch-action: manipulation;
+  background: linear-gradient(90deg, transparent 43%, #d8b07c 43% 57%, transparent 57%), #c4935c; box-shadow: 0 3px 0 #1d1a18; }
+.order-box b { display: grid; place-items: center; width: 26px; height: 22px; margin: 0 auto; background: #f4f2ea; border: 1.5px solid #1d1a18; font: 900 16px/1 var(--sans); color: #1d1a18; }
+.order-box:hover b { background: #fff7c7; }
+.order-box.done { opacity: .5; transform: translateY(2px); box-shadow: 0 1px 0 #1d1a18; }
+.order-box.done b { background: #4fd37a; }
+
+/* открытый Excel у начальника */
+.boss-excel { position: absolute; z-index: 8; width: 58px; margin: -20px 0 0 -29px; padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+.boss-excel svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 3px 2px #0007); }
+.boss-excel b { position: absolute; right: -6px; top: -8px; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px; background: #c51e2d; color: #fff; font: 800 12px/20px var(--sans); border: 1.5px solid #1d1a18; }
+.boss-excel.nudge { animation: nudgeX .25s; }
+
+/* кнопки сканера во время приёмов */
+#workBtn.boss-stop-on, #mbScan.boss-stop-on, #bossBtn.boss-stop-on { background: #c51e2d; color: #fff; }
+#workBtn.boss-weak-on, #mbScan.boss-weak-on { box-shadow: 0 0 0 3px #4fd37a, 0 4px 0 var(--ink, #1d1a18); }
+.rs-fight.stop .rf-bar span { background: #c51e2d; }
+.rs-fight.stop .rf-name::after { content: " · STOP"; color: #ff8a7a; }
+.rs-fight.weak .rf-name::after { content: " · ×3"; color: #7ee39a; }
+.boss-card { align-items: flex-start; }
+.boss-info .boss-moves li b { display: inline; font: 800 12px/1.35 var(--sans); font-stretch: normal; letter-spacing: 0; }
+@media (max-width: 600px) { .boss-info .boss-moves li b { font-size: 12.5px; } }
