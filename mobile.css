@@ -45,11 +45,3 @@ body:has(dialog[open]) { overflow: hidden; }
   .lang-switch button { min-height: 40px; min-width: 40px; }
 }
 @media (max-width: 380px) { .icon-btn { width: 38px; height: 38px; } .topbar { gap: 6px; } }
-
-/* ---- длинный текст читаем моноширинным шрифтом, пиксельный остаётся для заголовков, кнопок и цифр ---- */
-.modal-body, .event-box p, .upgrade-info small, .current-parcel span, .log-list, .record-row, .muted, .note,
-.boss-trait, .achievement-list, .shift-tasks, .brief-board, .k-menu small, .boss-bubble, .brief-bubble, .of-dlg {
-  --sans: ui-monospace, "SF Mono", Menlo, Consolas, "Courier New", monospace;
-  --cond: ui-monospace, "SF Mono", Menlo, Consolas, "Courier New", monospace;
-  font-family: var(--sans);
-}

@@ -36,6 +36,10 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
+## Font fix 1.37.1
+
+- Pixelify Sans replaced: its Cyrillic letters were hard to read. Everything now uses Inter (clear Cyrillic); Press Start 2P is kept only for short headings (panel and window titles). The pixel look stays in the frames, buttons and bars.
+
 ## Mobile pass 1.37.0
 
 - No more zoom on double tap or pinch (iPhone): `touch-action: manipulation`, locked viewport, gesture events blocked, inputs at 16px.

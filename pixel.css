@@ -19,8 +19,9 @@
   --px-text: #f3f1ea;
   --px-dim: #9aa0a8;
 
-  --sans: 'Pixelify Sans', 'Courier New', ui-monospace, monospace;
-  --cond: 'Pixelify Sans', 'Courier New', ui-monospace, monospace;
+  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --cond: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --px-display: 'Press Start 2P', 'Inter', system-ui, sans-serif;   /* только короткие заголовки */
 
   --slab: var(--px-slab);
   --slab2: var(--px-slab2);
@@ -33,14 +34,14 @@
 }
 
 /* ---------- база ---------- */
-html, body { -webkit-font-smoothing: none; font-smooth: never; }
+html, body { -webkit-font-smoothing: antialiased; }
 body {
   background:
     repeating-linear-gradient(0deg, #ffffff04 0 2px, transparent 2px 4px),
     var(--px-bg);
   font-family: var(--sans);
   font-size: 15px;
-  letter-spacing: .2px;
+  letter-spacing: 0;
 }
 button, input, textarea, select { font-family: var(--sans); }
 .noise { display: none; }
@@ -58,7 +59,7 @@ h1, h2, h3, h4 { font-family: var(--sans); font-weight: 700; letter-spacing: .5p
   border: 3px solid var(--px-ink);
   box-shadow: inset 2px 2px 0 var(--px-hi), inset -2px -2px 0 var(--px-lo), 0 3px 0 #000;
 }
-.panel-heading h2 { font-size: 22px; color: var(--px-text); text-shadow: 2px 2px 0 #000; }
+.panel-heading h2 { font-family: var(--px-display); font-size: 14px; line-height: 1.4; font-weight: 400; color: var(--px-text); text-shadow: 2px 2px 0 #000; }
 
 /* ---------- верхняя панель ---------- */
 .topbar {
@@ -74,7 +75,7 @@ h1, h2, h3, h4 { font-family: var(--sans); font-weight: 700; letter-spacing: .5p
   font-family: var(--sans); font-weight: 700; text-transform: lowercase; letter-spacing: 0;
   text-shadow: 2px 2px 0 var(--px-red-lo);
 }
-.tb-hud b { font-family: var(--sans); font-weight: 700; font-size: 23px; color: var(--px-text); text-shadow: 2px 2px 0 #000; }
+.tb-hud b { font-family: var(--sans); font-weight: 800; font-size: 22px; color: var(--px-text); text-shadow: 2px 2px 0 #000; }
 .tb-hud small { font-family: var(--sans); font-size: 14px; }
 #tbRate { color: var(--px-green); }
 .tb-clock { color: var(--px-yellow); }
@@ -296,7 +297,7 @@ h1, h2, h3, h4 { font-family: var(--sans); font-weight: 700; letter-spacing: .5p
   border: 3px solid var(--px-ink); border-top: 3px solid var(--px-ink);
   border-radius: 0;
   box-shadow: inset 2px 2px 0 var(--px-hi), inset -2px -2px 0 var(--px-lo);
-  font-family: var(--sans); font-weight: 500; font-size: 11px; letter-spacing: -.3px;
+  font-family: var(--sans); font-weight: 700; font-size: 10.5px; letter-spacing: 0;
 }
 .tabbar button span { font-size: 22px; }
 .tabbar button.active {
@@ -317,7 +318,7 @@ h1, h2, h3, h4 { font-family: var(--sans); font-weight: 700; letter-spacing: .5p
   box-shadow: inset 2px 2px 0 var(--px-hi), inset -2px -2px 0 var(--px-lo), 0 6px 0 #000, 0 0 0 9999px #000a;
 }
 .modal::backdrop { background: #000a; backdrop-filter: none; }
-.modal-head h3 { font-family: var(--sans); text-shadow: 2px 2px 0 #000; }
+.modal-head h3 { font-family: var(--px-display); font-size: 15px; line-height: 1.4; font-weight: 400; text-shadow: 2px 2px 0 #000; }
 .modal-icon { border-radius: 0; border: 3px solid var(--px-ink); }
 .modal-body { font-family: var(--sans); font-size: 15px; }
 .modal-body textarea, .modal-body .name-input, input[type="text"], input[type="password"] {
