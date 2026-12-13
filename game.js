@@ -12,7 +12,7 @@
   const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
   const SAVE_KEY = "dpd-warehouse-tycoon-v1";
   const SAVE_VERSION = 4;
-  const BUILD = "1.39.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+  const BUILD = "1.39.4";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
   const CODE_PREFIX = "DPDWT2:";
   const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
   const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
@@ -3562,6 +3562,8 @@
         const x = 100 + toX(r);
         if (k.px !== null && Math.abs(x - k.px) > 0.02) k.face = x < k.px ? Math.PI : 0;
         k.px = x;
+        // чужой вузек рядом с твоим в зале становится полупрозрачным, чтобы не было каши из двух машин
+        el.classList.toggle("near-mine", Math.abs(x - g.x) < 15 && Math.abs(TK.laneY - g.y) < 14);
         return { el, x, y: TK.laneY, k };
       });
     }
@@ -3677,6 +3679,7 @@
       }
       if (g.job) g.job.clean = false;
       state.bumps++;
+      if (window.DPDVibe) window.DPDVibe.buzz(80);
       state.cleanRun = 0;
       sfx("block");
       bossHeal(4);
@@ -6613,6 +6616,7 @@
         ${state.sound ? "" : `<p class="set-note">${t("set_sound_off")}</p>`}
         <label class="set-check"><input type="checkbox" id="ambToggle" ${state.ambience ? "checked" : ""}><span>${t("set_amb")}</span></label>
         <div class="row set-vol"><span>${t("set_vol")}</span><input type="range" id="volRange" min="0" max="100" step="5" value="${Math.round(vol() * 100)}"><b id="volVal">${Math.round(vol() * 100)}%</b></div>
+        ${window.DPDVibe ? `<label class="set-check"><input type="checkbox" id="vibeToggle" ${window.DPDVibe.on() ? "checked" : ""}><span>${t("set_vibe")}</span></label>` : ""}
         <p>${t("set_text")}</p>
         <h4>${t("set_lang")}</h4>
         <div class="row lang-switch big" role="group"><button type="button" data-lang="ru" class="${window.I18N && I18N.lang === "ru" ? "active" : ""}">Русский</button><button type="button" data-lang="pl" class="${window.I18N && I18N.lang === "pl" ? "active" : ""}">Polski</button></div>
@@ -6643,6 +6647,8 @@
           save(false);
           if (state.ambience) asfx("radio");
         });
+        const vt = body.querySelector("#vibeToggle");
+        if (vt) vt.addEventListener("change", () => window.DPDVibe.set(vt.checked));
         const vr = body.querySelector("#volRange");
         vr.addEventListener("input", () => {
           setVolume(vr.value / 100);
@@ -7044,6 +7050,8 @@
   }
 
   if (state.introDone && !state.rolesSeen && !brk && openRoles().length > 1) setTimeout(() => { if (!briefing && !brk && !outro && !introActive) showRolePick("new"); }, 1200);
+  // каждый новый заход — новая смена, значит участок можно выбрать заново (если открыто больше одного)
+  if (state.introDone && state.rolesSeen && !state.tutNew && !KEEP_SHIFT) setTimeout(() => { if (!brk && !briefing && !outro && !introActive) showRolePick("visit"); }, 900);
   if (!state.introDone) runIntro();
   else if (offline) {
     log(t("log_offline", { m: money(offline.earned) }), "DONE");

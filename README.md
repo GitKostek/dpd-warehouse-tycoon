@@ -36,6 +36,24 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
+## Fridge 1.39.4
+
+- Energy cans no longer stick out from under the fridge; the sitting colleague has a floor shadow.
+
+## Vibration switch and pallet trucks 1.39.3
+
+- Settings: a switch for vibration (shown on phones that support it).
+- A short vibration when your pallet truck bumps into someone.
+- Another truck passing through yours in the hall turns see-through.
+
+## Station on every visit 1.39.2
+
+- When you come back to the site, the station picker opens again (once at least two stations are unlocked). The big button keeps your current station.
+
+## Tap feedback 1.39.1
+
+- Android phones give a short vibration on the scan button, purchases and zone arrows.
+
 ## Phone fixes 1.39.0
 
 - Top bar on phones: money and the clock are no longer cut off; the level chip moved into the second line.

@@ -372,6 +372,7 @@
     // ---- звук ----
     set_sound: ["Звук", "Dźwięk"],
     set_sound_off: ["Звук сейчас выключен: включи его кнопкой с динамиком вверху.", "Dźwięk jest wyłączony: włącz go przyciskiem z głośnikiem na górze."],
+    set_vibe: ["Вибрация при нажатиях и ударах", "Wibracje przy dotknięciach i uderzeniach"],
     set_amb: ["Фон склада: лента, погрузчики, рация, кухня, улица", "Tło magazynu: taśma, wózki, radio, kuchnia, ulica"],
     set_vol: ["Громкость", "Głośność"],
     // ---- мобильная версия ----

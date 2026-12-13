@@ -68,3 +68,22 @@
   if (window.I18N && window.I18N.onChange) window.I18N.onChange(update);
   update();
 })();
+
+/* ---- 1.39.1: короткий отклик вибрацией (Android; iPhone в браузере вибрацию не поддерживает) ---- */
+(() => {
+  "use strict";
+  if (!navigator.vibrate || !window.matchMedia("(pointer: coarse)").matches) return;
+  // выключатель в настройках, запоминается на этом устройстве
+  const on = () => { try { return localStorage.getItem("dpd-vibro") !== "0"; } catch (e) { return true; } };
+  const buzz = ms => { if (on()) navigator.vibrate(ms); };
+  window.DPDVibe = {
+    buzz, on,
+    set: v => { try { localStorage.setItem("dpd-vibro", v ? "1" : "0"); } catch (e) { /* ignore */ } buzz(25); }
+  };
+  // в фазе перехвата — пока кнопка ещё не перерисовалась после покупки
+  document.addEventListener("click", e => {
+    if (!e.isTrusted || !e.target.closest) return;
+    const b = e.target.closest("#workBtn, .mobile-bar button, .buy-btn, .za-btn");
+    if (b && !b.disabled) buzz(b.classList.contains("buy-btn") ? 25 : 10);
+  }, true);
+})();

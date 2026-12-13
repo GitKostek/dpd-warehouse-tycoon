@@ -114,3 +114,14 @@ body:has(dialog[open]) { overflow: hidden; }
     top: 13px; left: 50%; transform: translateX(-50%); align-items: center; width: max-content; max-width: calc(100% - 208px);
   }
 }
+
+/* 1.39.3: чужой вузек, проезжающий сквозь твой, просвечивает */
+.forklift:not(.mine) { transition: opacity .15s; }
+body.role-play .forklift.near-mine:not(.mine) { opacity: .3; }
+
+/* 1.39.4: банки не вылезают из-под холодильника; под сидящим коллегой тень */
+.fridge { height: auto; min-height: 50px; }
+.fridge-glass { flex: 1 0 auto; gap: 1px 2px; }
+.fridge-glass i { height: 4px; }
+@media (min-width: 801px) { .fridge { min-height: 62px; } }
+.sitter::after { content: ""; position: absolute; left: -8%; right: -8%; bottom: -3px; z-index: -1; height: 8px; border-radius: 50%; background: #1b1f2155; }
