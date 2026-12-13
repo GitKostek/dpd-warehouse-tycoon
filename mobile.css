@@ -25,8 +25,10 @@ body:has(dialog[open]) { overflow: hidden; }
 .modal-x:active { transform: translateY(2px); }
 
 /* ---- карта вузека: переключатель масштаба ---- */
+.tk-under { display: flex; align-items: center; gap: 8px; max-width: 560px; margin: 6px auto 0; }
+.tk-mini { display: block; flex: 1; min-width: 0; height: 34px; }
 .tk-zoom {
-  position: absolute; left: 8px; top: 8px; z-index: 4; min-height: 36px; padding: 4px 10px;
+  flex: none; min-width: 88px; min-height: 44px; padding: 4px 10px;
   font: 700 13px var(--sans, sans-serif); color: var(--px-text, #fff); background: var(--px-slab, #23262b);
   border: 3px solid var(--px-ink, #0b0c0e); border-radius: 0; cursor: pointer;
   box-shadow: inset 2px 2px 0 var(--px-hi, #3b4048), inset -2px -2px 0 var(--px-lo, #121417), 0 2px 0 #000;
@@ -67,6 +69,48 @@ body:has(dialog[open]) { overflow: hidden; }
   .warehouse-scene.outro-on .zone-arrows, .warehouse-scene.on-break .zone-arrows, .warehouse-scene.office-on .zone-arrows { display: none; }
   .warehouse-scene.briefing .zone-arrows { opacity: .35; pointer-events: none; }
   /* сидящий рыжий и тележка снова видны на телефоне */
-  .sitter { display: block; width: 40px; right: calc(2% + 4px); bottom: calc(46% - 14px); }
+  .sitter { display: block; width: 40px; right: calc(4% + 30px); bottom: calc(46% - 14px); }   /* левее холодильника, а не поверх него */
   .hall-trolley { display: block; }
+}
+
+/* ======================================================================
+ * 1.39.0 — ничего не наезжает друг на друга
+ * ==================================================================== */
+
+/* отгрузка: полные клетки стоят перед воротами, а не спрятаны за ними (все экраны) */
+.zv-out .pcages { z-index: 3; }
+.zv-out .zv-crew { z-index: 4; }
+
+/* в Press Start 2P пробел шириной в целую букву — поджимаем, чтобы заголовки не разъезжались */
+.panel-heading h2, .modal-head h3 { word-spacing: -.45em; }
+
+@media (max-width: 800px) {
+  /* шапка: деньги и часы не режутся, уровень переехал во вторую строку */
+  .tb-hud b { font-size: min(23px, 5.9vw); overflow: hidden; text-overflow: ellipsis; }
+  .tb-hud small { font-size: 12px; gap: 6px; align-items: center; }
+  .tb-hud .tb-lvl { padding: 0 3px; font: 800 10.5px/14px var(--sans); border-width: 2px; }
+
+  /* плашки под стрелками зон; выбор участка — без стрелок; подсказки в углах дублировали стрелки */
+  .scene-chips { top: 66px; }
+  .warehouse-scene.picking .zone-arrows { display: none; }
+  .zv-next, .lw-sign { display: none; }
+
+  /* всплывашка на участке — сверху, а не растянутая на весь экран */
+  body.role-play .toast { top: calc(66px + env(safe-area-inset-top)); bottom: auto; }
+
+  /* вкладки: «Начальство» помещается целиком, подпись не двоится */
+  .tabbar { gap: 3px; padding-left: 4px; padding-right: 4px; }
+  .tabbar button { padding-left: 0; padding-right: 0; font-size: min(10.5px, 2.75vw); letter-spacing: -.1px; }
+  .tabbar button.active { text-shadow: 1px 1px 0 var(--px-red-lo); }
+}
+@media (max-width: 600px) {
+  .zv-floor .fl-code { bottom: 20%; }        /* коды мест не режутся жёлтой линией */
+  .lw-office { height: 58%; }                /* «BIURO ZMIANY» читается над клетками */
+}
+@media (max-width: 360px) { .brand { display: none; } }
+/* плашка «ждёт отчёт» — между стрелками зон, на пустой стене (в узких телефонах остаётся под стрелкой) */
+@media (min-width: 341px) and (max-width: 800px) {
+  .warehouse-scene:not(.briefing):not(.on-break):not(.outro-on):not(.office-on) .scene-chips {
+    top: 13px; left: 50%; transform: translateX(-50%); align-items: center; width: max-content; max-width: calc(100% - 208px);
+  }
 }

@@ -277,7 +277,7 @@ h1, h2, h3, h4 { font-family: var(--sans); font-weight: 700; letter-spacing: .5p
 .money-card::before { display: none; }
 .money-card { padding-bottom: 12px !important; }
 .up-arrow { color: var(--px-green); }
-.level-tag { border-radius: 0 !important; background: var(--px-yellow); color: var(--px-ink) !important; font-family: var(--sans) !important; }
+.level-tag { border-radius: 0 !important; background: var(--px-yellow); color: var(--px-ink) !important; font-family: var(--sans) !important; text-shadow: none; }
 .record-row, .shift-stats > div { border-radius: 0; font-family: var(--sans); }
 .shift-stats > div { background: var(--px-slab2); border: 3px solid var(--px-ink); }
 .shift-stats b { font-family: var(--sans); }

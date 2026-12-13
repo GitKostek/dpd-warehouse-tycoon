@@ -12,7 +12,7 @@
   const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
   const SAVE_KEY = "dpd-warehouse-tycoon-v1";
   const SAVE_VERSION = 4;
-  const BUILD = "1.38.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+  const BUILD = "1.39.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
   const CODE_PREFIX = "DPDWT2:";
   const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
   const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
@@ -3484,14 +3484,15 @@
       <div class="tk-wrap">
         <div class="tk-job"><span class="tk-step"></span><b class="tk-text"></b><span class="tk-time"></span>
           <button type="button" class="tk-horn" title="${t("tr_horn")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h3l7-5v14l-7-5H4z" fill="currentColor"/><path d="M17 9.5q2 2.5 0 5M19.4 7.5q3.6 4.5 0 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>${t("tr_horn")}</span></button></div>
-        <div class="tk-box"><canvas class="tk-map"></canvas><span class="rg-msg"></span><button type="button" class="tk-zoom"></button></div>
+        <div class="tk-box"><canvas class="tk-map"></canvas><span class="rg-msg"></span></div>
+        <div class="tk-under"><canvas class="tk-mini" aria-hidden="true"></canvas><button type="button" class="tk-zoom"></button></div>
         <div class="tk-pad">
           <div class="tk-joy"><svg class="tk-arrows" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 7l7 8H43zM50 93l7-8H43zM7 50l8-7v14zM93 50l-8-7v14z"/></svg><i class="tk-knob"></i></div>
           <div class="tk-pad-mid"><b class="tk-fork">${t("tr_fork_empty")}</b><small>${t("tr_pad_hint")}</small></div>
           <button type="button" class="tk-bighorn" aria-label="${t("tr_horn")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h3l7-5v14l-7-5H4z" fill="currentColor"/><path d="M17 9.5q2 2.5 0 5M19.4 7.5q3.6 4.5 0 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>${t("tr_horn")}</span></button>
         </div>
       </div>`;
-    const cv = root.querySelector(".tk-map"), ctx = cv.getContext("2d"), msg = root.querySelector(".rg-msg"), hornBtn = root.querySelector(".tk-horn");
+    const cv = root.querySelector(".tk-map"), ctx = cv.getContext("2d"), mini = root.querySelector(".tk-mini"), mctx = mini.getContext("2d"), msg = root.querySelector(".rg-msg"), hornBtn = root.querySelector(".tk-horn");
     const pad = root.querySelector(".tk-pad"), pj = root.querySelector(".tk-joy"), pk = root.querySelector(".tk-knob"), bigHorn = root.querySelector(".tk-bighorn"), forkEl = root.querySelector(".tk-fork");
     const g = {
       x: 130, y: 48, a: 0, vx: 0, vy: 0, stun: 0, load: null, lift: 0, job: null, joy: null, cam: 80,
@@ -3499,7 +3500,7 @@
       people: [], forks: [], marks: new WeakMap()
     };
     // Масштаб карты: ближе / шире / весь склад. На телефоне по умолчанию «шире».
-    const ZOOMS = [100, 160, 300];
+    const ZOOMS = window.matchMedia("(max-width: 600px)").matches ? [90, 130, 300] : [100, 160, 300];
     const ZNAMES = window.I18N && window.I18N.lang === "pl" ? ["Blisko", "Szerzej", "Cała hala"] : ["Ближе", "Шире", "Весь склад"];
     const zoomBtn = root.querySelector(".tk-zoom");
     let zi = 0;
@@ -3992,19 +3993,28 @@
           ctx.restore();
         }
       }
-      // мини-карта всего склада: три зоны, ты и цель
-      ctx.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
-      const mw = Math.min(150, g.cw * 0.42), mh = 13, mx = 6, my = g.ch - mh - 10;
-      ctx.globalAlpha = 0.9;
-      ctx.fillStyle = "#1d2022"; ctx.fillRect(mx - 1, my - 1, mw + 2, mh + 2);
-      ["#5a5f5c", "#6c716d", "#5a5f5c"].forEach((col, i) => { ctx.fillStyle = col; ctx.fillRect(mx + i * mw / 3, my, mw / 3 - (i < 2 ? 1 : 0), mh); });
-      ctx.fillStyle = "#ffffff22"; ctx.fillRect(mx + g.cam / TK.W * mw, my, TK.VIEW / TK.W * mw, mh);
-      ctx.fillStyle = "#f1f1ea"; ctx.font = "700 7px Archivo, Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ["unload", "line", "out"].forEach((z, i) => ctx.fillText(t("zone_" + z), mx + (i + 0.5) * mw / 3, my + mh / 2 + 0.5));
-      const dot = (wx, col, r) => { ctx.fillStyle = col; ctx.strokeStyle = "#161715"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(mx + wx / TK.W * mw, my - 2.5, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); };
-      if (j) { const tg = j.phase === "pick" ? j.from : j.to; dot(tg.x, j.phase === "pick" ? "#f3d23b" : "#3fd06b", 2.6); }
-      dot(g.x, "#ffffff", 2.4);
-      ctx.globalAlpha = 1;
+      drawMini(j);
+    }
+    // Мини-карта всего склада: три зоны, окно камеры, ты и цель. Отдельной полоской под схемой, чтобы не закрывать дорогу.
+    function drawMini(j) {
+      const w = mini.clientWidth, h = mini.clientHeight;
+      if (!w || !h) return;
+      const pw = Math.round(w * g.dpr), ph = Math.round(h * g.dpr);
+      if (mini.width !== pw || mini.height !== ph) { mini.width = pw; mini.height = ph; }
+      const x = mctx;
+      x.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
+      x.clearRect(0, 0, w, h);
+      const mx = 4, mw = w - mx * 2, my = 11, mh = h - my - 1;
+      x.fillStyle = "#1d2022"; x.fillRect(mx - 2, my - 1, mw + 4, mh + 2);
+      ["#4d524f", "#646965", "#4d524f"].forEach((col, i) => { x.fillStyle = col; x.fillRect(mx + i * mw / 3, my, mw / 3 - (i < 2 ? 1 : 0), mh); });
+      x.strokeStyle = "#f1f1eacc"; x.lineWidth = 1; x.fillStyle = "#ffffff1c";
+      const vx = mx + g.cam / TK.W * mw, vw = Math.min(1, TK.VIEW / TK.W) * mw;
+      x.fillRect(vx, my, vw, mh); x.strokeRect(vx + 0.5, my + 0.5, vw - 1, mh - 1);
+      x.fillStyle = "#f1f1ea"; x.font = "700 10px Inter, Arial, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+      ["unload", "line", "out"].forEach((z, i) => x.fillText(t("zone_" + z), mx + (i + 0.5) * mw / 3, my + mh / 2 + 0.5));
+      const dot = (wx, col, r) => { x.fillStyle = col; x.strokeStyle = "#161715"; x.lineWidth = 1.5; x.beginPath(); x.arc(mx + clamp(wx / TK.W, 0, 1) * mw, 6, r, 0, Math.PI * 2); x.fill(); x.stroke(); };
+      if (j) { const tg = j.phase === "pick" ? j.from : j.to; dot(tg.x, j.phase === "pick" ? "#f3d23b" : "#3fd06b", 4.5); }
+      dot(g.x, "#ffffff", 3.6);
     }
     const toMap = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * TK.VIEW, y: (e.clientY - r.top) / r.height * TK.H }; };
     const padOn = () => pad.offsetParent !== null;

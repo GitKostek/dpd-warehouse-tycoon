@@ -36,6 +36,20 @@ Whenever you update the files in GitHub, Vercel automatically redeploys the site
 
 To update the site, replace `index.html`, `styles.css`, `game.js` and the `assets` folder in the repository with the new versions and commit.
 
+## Phone fixes 1.39.0
+
+- Top bar on phones: money and the clock are no longer cut off; the level chip moved into the second line.
+- Outbound: full cages now stand in front of the dock doors (they were hidden behind them, on computers too).
+- Stations: the pop-up message no longer stretches over the whole screen.
+- Zone arrows: hidden while choosing a station; the «ждёт отчёт» chip no longer sits under them; the duplicate corner hints are gone.
+- Pallet truck: the minimap and the zoom button moved under the map, so they no longer cover it; the map is taller on phones.
+- Small things: «Начальство» fits in the bottom tab, doubled text on tabs and the rank badge is gone, pixel headings are tighter, floor codes are not cut, the sitting colleague is beside the fridge instead of on it, «BIURO ZMIANY» is readable.
+
+## Dev tools 1.38.1
+
+- `DEV_NOTES.md`: how the files fit together, rules, where things live in `game.js`.
+- `tools/`: `bump_version.py` (one command for the version), `map.py` (section map of game.js), `check.sh` (syntax check), `smoke.py` (phone smoke test with screenshots).
+
 ## Zone arrows 1.38.0
 
 - On phones the zone tabs are replaced by two big arrow buttons with labels in the top corners of the scene: «◀ Выгрузка» / «Отгрузка ▶» (and «Линия» from the sides). The count of waiting parcels shows on the Outbound arrow.
