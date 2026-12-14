@@ -50,6 +50,8 @@ function updateUpgrades() {
     const html = `${money(plan.cost)}${plan.n > 1 ? `<small>×${plan.n}</small>` : ""}`;
     if (r.lastHtml !== html) { r.btn.innerHTML = html; r.lastHtml = html; }
     r.btn.disabled = !plan.afford;
+    const pct = plan.afford ? 100 : Math.min(99, Math.floor(state.money / plan.cost * 100));   // 1.68: сколько уже накоплено
+    if (r.pct !== pct) { r.pct = pct; r.btn.style.setProperty("--fill", pct + "%"); }
     r.btn.setAttribute("aria-label", t("buy_btn_aria", { n: u.name + (plan.n > 1 ? ` ×${plan.n}` : ""), m: money(plan.cost) }));
     r.row.classList.toggle("affordable", plan.afford);
     const lvlText = t("upg_level", { l: state.upgrades[i], e: u.effect });
@@ -894,6 +896,7 @@ updateNavFromScroll();
 setInterval(loop, 250);
 
 if (window.DPDAudio) window.DPDAudio.wanted = () => introActive || state.sound;
+{ const bl = $("buildLabel"); if (bl) bl.textContent = "v" + BUILD; }   // 1.68: номер версии в шапке берём из BUILD
 function runIntro() {
   if (introActive) return;
   if (!window.DPDIntro) { state.introDone = true; save(false); return; }
