@@ -173,6 +173,7 @@
     of_going: ["Идёшь в бюро смены…", "Idziesz do biura zmiany…"],
     of_chip_call: ["ВЫЗЫВАЕТ В БЮРО", "WZYWA DO BIURA"],
     of_answer_btn: ["Сначала ответь!", "Najpierw odpowiedz!"],
+    scene_task: ["Задача:", "Zadanie:"],
     of_report: ["Отчитаться", "Raport"],
     ofs_qc: ["КОНТРОЛЬ КАЧЕСТВА", "KONTROLA JAKOŚCI"],
     dl_why: ["Что скажешь?", "Co powiesz?"],
@@ -649,7 +650,7 @@
     intro_welcome: ["Удачной смены, {n}!", "Udanej zmiany, {n}!"]
   };
 
-  // Польские версии игровых данных (по id). Русские лежат прямо в game.js.
+  // Польские версии игровых данных (по id). Русские лежат прямо в game/01-core.js (раздел Game data).
   const DATA_PL = {
     parcels: {
       standard: { name: "Paczka standardowa", info: "Zeskanuj i wyślij dalej" },

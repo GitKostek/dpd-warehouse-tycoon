@@ -12,9 +12,12 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     pg = b.new_page(viewport={"width": 390, "height": 780}, device_scale_factor=2, has_touch=True, is_mobile=True)
     pg.on("pageerror", lambda e: errors.append(str(e)))
+    # файл из game/ не загрузился (опечатка в index.html, забыли залить) — тоже ошибка
+    pg.on("requestfailed", lambda r: "/game/" in r.url and errors.append("не загрузился " + r.url))
     pg.goto((root/"index.html").as_uri())
     if fonts.exists(): pg.add_style_tag(content=fonts.read_text())
     pg.wait_for_timeout(1200)
+    assert pg.evaluate("typeof BUILD") == "string", "game/ не запустилась (нет BUILD)"
     pg.screenshot(path=str(out/"floor.png"))
     for tab in ["upg", "boss", "goals", "log", "floor"]:
         pg.click(f'[data-tab-btn="{tab}"]'); pg.wait_for_timeout(250)
@@ -23,7 +26,7 @@ with sync_playwright() as p:
     assert pg.evaluate("document.getElementById('modal').open"), "окно настроек не открылось"
     pg.click(".modal-x"); pg.wait_for_timeout(200)
     assert not pg.evaluate("document.getElementById('modal').open"), "окно не закрылось крестиком"
-    for sel, zone in [(".za-btn.l", "unload"), (".za-btn.r", "line"), (".za-btn.r", "out")]:
+    for sel, zone in [('#zoneTabs [data-zone="unload"]', "unload"), ('#zoneTabs [data-zone="line"]', "line"), ('#zoneTabs [data-zone="out"]', "out")]:
         pg.click(sel); pg.wait_for_timeout(300)
         assert pg.evaluate("document.getElementById('scene').dataset.zone") == zone, f"зона не {zone}"
     b.close()

@@ -351,3 +351,750 @@ footer { font-family: var(--sans); }
 @media (prefers-reduced-motion: reduce) {
   .work-btn:active, .icon-btn:active { transform: none; }
 }
+
+/* ---------- 1.40: шапка по дизайну — логотип, деньги, уровень, кубки ---------- */
+.topbar .brand { display: flex; align-items: center; gap: 6px; }
+.tb-cube { width: 34px; height: 34px; flex: none; image-rendering: pixelated; }
+.topbar .brand .brand-mark { background: none; border: 0; box-shadow: none; padding: 0; font: 800 24px/1 var(--sans); color: var(--px-text); text-shadow: 2px 2px 0 #000; width: auto; height: auto; }
+.tb-hud, .tb-level { display: flex; flex-direction: row; align-items: center; align-self: center; gap: 8px; padding: 4px 10px; background: var(--px-slab); border: 3px solid var(--px-ink); box-shadow: inset 2px 2px 0 var(--px-hi), inset -2px -2px 0 var(--px-lo); min-width: 0; }
+.tb-cash { width: 30px; height: 23px; flex: none; }
+.tb-mon { display: grid; min-width: 0; line-height: 1.1; }
+.tb-mon small { display: flex; gap: 8px; }
+.tb-level { flex-direction: column; align-items: stretch; gap: 4px; padding: 5px 9px; }
+.tb-level .tb-lvl { background: none; border: 0; box-shadow: none; padding: 0; font: 800 15px/1 var(--sans); color: var(--px-text); text-align: center; white-space: nowrap; }
+.tb-level .tb-xp { position: static; display: block; height: 7px; width: 100%; min-width: 52px; background: var(--px-ink); border: 1px solid #000; }
+.tb-level .tb-xp span { display: block; height: 100%; }
+#lbBtn { width: auto; min-width: 44px; padding: 0 8px; gap: 5px; display: inline-flex; align-items: center; justify-content: center; }
+.tb-trophy { font: 800 15px var(--sans); color: var(--px-text); }
+#lbBtn svg, #lbBtn .ic { color: var(--px-yellow); }
+@media (max-width: 800px) {
+  .topbar { gap: 5px; padding-inline: 6px; }
+  .topbar .brand > span:last-child { display: none; }
+  .tb-cube { width: 28px; height: 28px; }
+  .topbar .brand .brand-mark { font-size: 19px; }
+  .tb-hud { flex: 1 1 auto; padding: 3px 6px; gap: 6px; }
+  .tb-cash { width: 22px; height: 17px; }
+  .tb-hud .tb-clock { display: none; }
+  .tb-hud .tb-mon b { font-size: min(17px, 4.4vw); }
+  .tb-hud .tb-mon small { font-size: 11px; }
+  .tb-level { padding: 3px 6px; }
+  .tb-level .tb-lvl { font-size: 11.5px; }
+  .tb-level .tb-xp { min-width: 40px; height: 6px; }
+  #lbBtn { min-width: 40px; padding: 0 5px; }
+  .tb-trophy { font-size: 12px; }
+  .topbar #saveBtn { display: none; }
+}
+
+/* ---------- 1.40: задача поверх склада и логотип на стене ---------- */
+.scene-task { position: absolute; left: 8px; top: 8px; z-index: 9; display: flex; align-items: center; gap: 9px; max-width: min(62%, 330px); padding: 7px 10px 7px 7px;
+  background: #121417e6; color: var(--px-text); border: 3px solid var(--px-ink); box-shadow: inset 2px 2px 0 var(--px-hi), inset -2px -2px 0 var(--px-lo), 0 3px 0 #000; pointer-events: none; }
+.scene-task > i { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--px-red); color: #fff; font: 900 16px/1 var(--sans); font-style: normal; border: 2px solid #000; }
+.scene-task div { display: grid; min-width: 0; line-height: 1.2; }
+.scene-task small { font: 700 12px var(--sans); color: var(--px-text); }
+.scene-task b { font: 500 12px/1.25 var(--sans); color: #d7d9d4; }
+.scene-task em { flex: none; margin-left: 4px; font: 800 15px var(--sans); font-style: normal; color: var(--px-text); white-space: nowrap; }
+.warehouse-scene.office-on .scene-task, .warehouse-scene.picking .scene-task { display: none; }
+.wall-brand { background: none; box-shadow: none; padding: 0; gap: 6px; }
+.wb-cube { width: 34px; height: 34px; image-rendering: pixelated; }
+.wall-brand b { font: 900 30px/1 var(--sans); letter-spacing: -0.5px; color: #1d1a18; text-transform: lowercase; text-shadow: none; }
+@media (max-width: 800px) {
+  /* стрелки зон — по бокам на середине, место сверху занимает задача */
+  .warehouse-scene .za-btn, .za-btn.l, .za-btn.r { top: auto; bottom: 6px; min-width: 0; min-height: 44px; padding: 3px 8px; font-size: 10.5px; }
+  .warehouse-scene .wall-brand { display: none; }
+  .scene-task { left: 6px; top: 6px; max-width: 74%; padding: 5px 8px 5px 5px; gap: 7px; }
+  .scene-task > i { width: 22px; height: 22px; font-size: 14px; }
+  .scene-task small, .scene-task b { font-size: 11px; }
+  .scene-task em { font-size: 13px; }
+}
+
+/* ---------- 1.42: пиксельные люди и стены ---------- */
+.px-man .px-legs-b { display: none; }
+.walking .px-man .px-legs-a { animation: pxStepA .36s steps(1, end) infinite; }
+.walking .px-man .px-legs-b { display: inline; animation: pxStepB .36s steps(1, end) infinite; }
+@keyframes pxStepA { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes pxStepB { 0% { opacity: 0; } 50% { opacity: 1; } }
+/* стена из бетонных блоков, пол плиткой — как на макете */
+.scene-wall { filter: none; background-color: #b9bcb5;
+  background-image: linear-gradient(#0000 11px, #8d918a 11px 13px), linear-gradient(90deg, #0000 26px, #8d918a 26px 28px), linear-gradient(#0000 85%, #9a9e97 85%);
+  background-size: 100% 13px, 28px 26px, 100% 100%; }
+.scene-floor { filter: none; background-color: #9da19a;
+  background-image: linear-gradient(#0000 38px, #868a83 38px 40px), linear-gradient(90deg, #0000 58px, #868a83 58px 60px);
+  background-size: 100% 40px, 60px 40px; }
+.scene-floor .floor-grid { opacity: .25; }
+
+/* ---------- 1.43: зал как на макете — короткая стена, большой пол, клетки у стены, лента посередине ---------- */
+#scene .scene-wall { height: calc(40% - 30px); }
+#scene .scene-floor { height: 60%; }
+#scene .lw-office { top: 14%; }
+#scene .pillar { bottom: 60%; }
+#scene .cage { bottom: 58%; }
+#scene .sitter, #scene .shelf, #scene .fridge { bottom: 58%; }
+#scene .conveyor { bottom: 25%; }
+#scene .scanner-gate { bottom: calc(25% + 36px); }
+#scene .pallet { bottom: 25%; }
+#scene .scene-floor {
+  background-image: linear-gradient(#0000 3%, #e6b81f 3% 4.4%, #0000 4.4% 86%, #e6b81f 86% 87.6%, #0000 87.6%),
+    linear-gradient(#0000 38px, #868a83 38px 40px), linear-gradient(90deg, #0000 58px, #868a83 58px 60px);
+  background-size: 100% 100%, 100% 40px, 60px 40px; }
+#scene .cage { width: 76px; height: 78px; margin-left: -38px; }
+@media (max-width: 800px) { #scene .cage { width: 62px; height: 66px; margin-left: -31px; } }
+@media (min-width: 801px) { .scene-task { top: 46px; } }
+
+/* ---------- 1.44: склад один в один с макетом ---------- */
+/* старые украшения стены и пола прячем — их заменяют пиксельные детали .pxh */
+#scene .shelf, #scene .sitter, #scene .lw-office, #scene .lw-windows, #scene .safety-sign, #scene .hall-bits,
+#scene .room-side, #scene .scene-lamps, #scene .wall-brand, #scene #fridge, #scene #sorter, #scene .lw-sign { display: none !important; }
+#scene .scene-wall { top: 0; height: 40%; background-color: #b6b9b2; }
+#scene .pxh { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.pxh-ceil { position: absolute; left: 0; right: 0; top: 0; height: 9%; background: #3b4048; border-bottom: 3px solid #0b0c0e; }
+.pxh-ceil::before { content: ""; position: absolute; left: 0; right: 0; bottom: 6px; height: 7px; background: #8d939a; border-block: 2px solid #0b0c0e; }
+.pxh-lamp { position: absolute; top: 100%; width: 9%; height: 7px; background: #e9e6d6; border: 3px solid #0b0c0e; margin-left: -4.5%; }
+.pxh-lamp::after { content: ""; position: absolute; left: -40%; right: -40%; top: 100%; height: 60px; background: #fff7d10f; clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%); }
+.pxh-lamp.a { left: 52%; } .pxh-lamp.b { left: 78%; }
+/* левая стена в перспективе с логотипом */
+.pxh-side { position: absolute; left: 0; top: 9%; width: 15%; height: 62%; background-color: #a9aca4;
+  background-image: linear-gradient(#0000 11px, #8a8e87 11px 13px), linear-gradient(90deg, #0000 22px, #8a8e87 22px 24px);
+  background-size: 100% 13px, 24px 26px; clip-path: polygon(0 0, 100% 0, 100% 58%, 0 100%); border-right: 3px solid #0b0c0e; }
+.pxh-side::after { content: ""; position: absolute; left: 0; right: 0; top: 52%; height: 9%; background: #c42f2a; transform: skewY(22deg); transform-origin: 100% 0; }
+.pxh-logo { position: absolute; left: 6%; top: 18%; width: 88%; transform: skewY(22deg); transform-origin: 100% 0; }
+/* красные трубы */
+.pxh-pipe { position: absolute; top: 9%; bottom: 60%; width: 2.2%; min-width: 7px; background: #c42f2a; border-inline: 2px solid #0b0c0e; box-shadow: inset 2px 0 #ff5468, inset -2px 0 #8e0a1d; }
+.pxh-pipe::before, .pxh-pipe::after { content: ""; position: absolute; left: -3px; right: -3px; height: 6px; background: #8e0a1d; border: 2px solid #0b0c0e; }
+.pxh-pipe::before { top: 20%; } .pxh-pipe::after { top: 70%; }
+.pxh-pipe.p1 { left: 24%; } .pxh-pipe.p2 { left: 88%; width: 3%; } .pxh-pipe.p3 { left: 64.5%; width: 1.4%; min-width: 5px; }
+.pxh-energy { position: absolute; right: 1.5%; bottom: 57%; height: 27%; width: auto; aspect-ratio: 30 / 64; }
+.pxh-sort { position: absolute; left: 59%; bottom: calc(25% + 22px); height: 26%; width: auto; aspect-ratio: 64 / 60; z-index: 4; }
+#scene .pxh-sort { position: absolute; }
+.pxh-input { position: absolute; left: 2.5%; bottom: calc(25% + 22px); height: 12%; width: auto; aspect-ratio: 40 / 36; }
+.pxh-pallets { position: absolute; right: 1%; bottom: 9%; height: 34%; width: auto; aspect-ratio: 40 / 70; }
+/* SORT и красный ящик стоят на ленте, поверх посылок */
+#scene .pxh-sort, #scene .pxh-input { z-index: 4; }
+#scene .pxh { z-index: auto; }
+#scene .pxh > .pxh-ceil, #scene .pxh > .pxh-side, #scene .pxh > .pxh-pipe, #scene .pxh > .pxh-energy { z-index: 1; }
+#scene .pxh > .pxh-pallets { z-index: 3; }
+/* клетки: красная решётка, белая табличка сверху */
+#scene .cage { background: repeating-linear-gradient(90deg, #0000 0 6px, #c42f2a 6px 8px), repeating-linear-gradient(#0000 0 9px, #c42f2a 9px 11px), #2b2e3299;
+  border: 3px solid #0b0c0e; border-top-width: 3px; box-shadow: inset 0 0 0 2px #c42f2a, 0 3px 0 #0006; border-radius: 0; }
+#scene .cage b { top: -22px; padding: 2px 7px; background: #f3f1ea; color: #0b0c0e; border: 3px solid #0b0c0e; border-radius: 0; font: 800 10px var(--sans); letter-spacing: .3px;
+  box-shadow: inset 0 -2px 0 #b9bdb6; }
+#scene .cage i { box-shadow: inset 0 3px 0 #dcb07c; background: #c4935c; border-color: #0b0c0e; }
+/* лента сверху: светлые ролики, красная рама, красные ноги */
+#scene .belt { height: 22px; border-radius: 0; border: 3px solid #0b0c0e; border-bottom: 8px solid #c42f2a; box-shadow: 0 3px 0 #0b0c0e;
+  background: repeating-linear-gradient(90deg, #d5d9dc 0 6px, #7b8186 6px 8px); }
+#scene .belt-legs i { width: 7px; background: #c42f2a; border: 2px solid #0b0c0e; border-top: 0; box-shadow: inset 2px 0 #e24a4f; }
+/* арка сканера: жёлто-чёрные стойки, табличка SCAN, тёмный экран с суммой */
+#scene .scanner-gate { bottom: calc(25% + 4px); height: 96px; width: 78px; margin-left: -6px; border: 8px solid #0b0c0e; border-bottom: 0;
+  border-image: repeating-linear-gradient(45deg, #f7c01d 0 7px, #0b0c0e 7px 14px) 8; }
+#scene .scanner-gate span { top: -26px; padding: 3px 9px; background: #f7c01d; color: #0b0c0e; border: 3px solid #0b0c0e; font: 900 12px var(--sans); letter-spacing: .5px; }
+#scene .scanner-gate .gate-screen { display: block; top: 6px; min-width: 52px; padding: 3px 6px; background: #121417; border: 3px solid #3b4048; color: #4fd36a; font: 800 12px var(--sans); }
+#scene .scanner-gate .gate-screen::before { content: "✓ "; }
+/* посылки: картон с крышкой и красным кубиком */
+#scene .box { background: #c4935c; border: 2px solid #0b0c0e; border-radius: 0; box-shadow: inset 0 4px 0 #dcb07c; }
+#scene .box::before { left: 44%; width: 12%; background: #e3c08f; opacity: 1; }
+#scene .box::after { right: auto; left: 18%; bottom: 4px; width: 7px; height: 7px; background: #d9122f; box-shadow: 0 0 0 1px #0b0c0e; }
+@media (max-width: 800px) {
+  #scene .scanner-gate { height: 84px; width: 64px; }
+  #scene .scanner-gate span { font-size: 10px; padding: 2px 6px; top: -22px; }
+  #scene .scanner-gate .gate-screen { font-size: 10px; min-width: 40px; padding: 2px 4px; }
+  .pxh-side { width: 13%; }
+}
+.pxh-logo { top: 30%; }
+@media (min-width: 801px) { .scene-task { top: auto; bottom: 8px; max-width: 300px; } }
+.forklift .fk-wheel { animation: none; }
+@media (max-width: 800px) {
+  .topbar .icon-btn { width: 38px; height: 38px; }
+  #lbBtn { min-width: 38px; padding: 0 4px; }
+  .tb-cube { width: 24px; height: 24px; }
+  .topbar .brand .brand-mark { font-size: 17px; }
+  .tb-hud .tb-mon b { font-size: min(15px, 3.9vw); }
+  .tb-hud .tb-mon small { font-size: 10px; }
+  .tb-cash { width: 18px; height: 14px; }
+}
+
+/* ---------- 1.45: мелочи по макету ---------- */
+#soundBtn { color: var(--px-yellow); }
+#scene .you-tag, #scene .crew .chat { display: none; }
+.zone-arrows { display: none !important; }
+#zoneTabs.zone-tabs.zt-under { display: flex !important; position: static; transform: none; margin: 6px 0 0; padding: 0 8px; gap: 6px; justify-content: stretch; }
+#zoneTabs.zt-under button { flex: 1 1 0; min-height: 44px; padding: 4px 6px; flex-direction: column; justify-content: center; }
+#zoneTabs.zt-under button b { font-size: 13px; }
+#zoneTabs.zt-under button small { font-size: 10px; }
+@media (max-width: 800px) {
+  .pxh-side { width: 18%; }
+  .pxh-logo { top: 34%; left: 4%; width: 94%; }
+}
+#zoneTabs.zone-tabs.zt-under { width: auto; max-width: none; left: auto; right: auto; overflow: visible; }
+#zoneTabs.zt-under button { min-width: 0; width: auto; }
+@media (max-width: 400px) { .topbar .brand .brand-mark { display: none; } }
+#zoneTabs.zone-tabs.zt-under { translate: none; }
+/* 1.45: объём сверху — задняя рейка ленты, крыши у клеток */
+.pxh-sort { aspect-ratio: 70 / 68; height: 29%; }
+.pxh-input { aspect-ratio: 46 / 42; height: 13%; }
+#scene .belt { height: 26px; border-top: 5px solid #8e0a1d; box-shadow: 0 3px 0 #0b0c0e, inset 0 3px 0 #f2f4f5; }
+#scene .cage { overflow: visible; }
+#scene .cage::before { content: ""; position: absolute; left: -3px; right: -3px; top: -11px; height: 8px; z-index: -1;
+  background: repeating-linear-gradient(90deg, #c42f2a 0 2px, #0000 2px 8px), #1a1c2066; border: 2px solid #0b0c0e; border-bottom: 0;
+  transform: skewX(-35deg); transform-origin: 0 100%; }
+#scene .box { box-shadow: inset 0 4px 0 #dcb07c, 2px 2px 0 #0004; }
+/* 1.45: панель под складом — как на макете: рамка, жёлтая плашка задания, комбо справа */
+@media (max-width: 800px) {
+  .work-controls { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 8px; background: var(--px-slab2);
+    border: 3px solid var(--px-ink); box-shadow: inset 2px 2px 0 var(--px-hi), inset -2px -2px 0 var(--px-lo), 0 3px 0 #000; }
+  .work-controls > * { grid-column: 1 / -1; }
+  .work-controls > .current-parcel { grid-column: 1; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; gap: 9px; align-items: center; min-height: 0; }
+  .work-controls > .combo { grid-column: 2; align-self: center; margin: 0; padding: 4px 9px; min-width: 0; min-height: 0; }
+  .current-parcel .parcel-icon { width: 36px; height: 36px; }
+  .current-parcel small { display: inline-block; width: max-content; padding: 2px 8px; margin-bottom: 3px; background: var(--px-yellow); color: #0b0c0e; border: 2px solid #0b0c0e; font: 800 11.5px var(--sans); letter-spacing: 0; text-transform: none; }
+  .current-parcel b { font-size: 15px; }
+  .current-parcel span { font-size: 11.5px; }
+  .combo small { font-size: 10px; } .combo b { font-size: 18px; }
+}
+
+/* ---------- 1.46: настоящий вид сверху ---------- */
+/* пол — плоскость, наклонённая от зрителя: плитка уменьшается вдаль */
+#scene .scene-floor { left: -40%; right: -40%; height: 92%; transform-origin: 50% 100%; transform: perspective(420px) rotateX(52deg);
+  background-image: linear-gradient(#0000 2%, #e6b81f 2% 3.2%, #0000 3.2% 80%, #e6b81f 80% 81.4%, #0000 81.4%),
+    linear-gradient(#0000 44px, #7f837c 44px 47px), linear-gradient(90deg, #0000 64px, #7f837c 64px 67px);
+  background-size: 100% 100%, 100% 47px, 67px 47px; }
+#scene .scene-floor .floor-grid { display: none; }
+/* лента: широкая верхняя поверхность с роликами, задняя рейка и красный передний борт */
+#scene .belt { height: 38px; border-top: 6px solid #8e0a1d; border-bottom: 11px solid #c42f2a;
+  background: repeating-linear-gradient(97deg, #dfe3e6 0 7px, #8a9095 7px 9px); box-shadow: 0 3px 0 #0b0c0e, inset 0 3px 0 #f6f7f8, inset 0 -3px 0 #a7adb2; }
+#scene #boxLane { margin-bottom: -26px; z-index: 2; }
+/* клетки — коробки: решётчатая крыша и боковая грань */
+#scene .cage::before { content: ""; position: absolute; left: -3px; right: -3px; top: auto; bottom: 100%; width: auto; height: 12px; z-index: 0; margin-bottom: 3px;
+  background: repeating-linear-gradient(90deg, #c42f2a 0 2px, #0000 2px 8px), #1a1c2080; border: 2px solid #0b0c0e; border-bottom: 0;
+  transform: skewX(-40deg); transform-origin: 0 100%; pointer-events: none; }
+#scene .cage::after { content: ""; position: absolute; left: 100%; top: -3px; bottom: -3px; width: 11px; height: auto; margin-left: 3px;
+  background: repeating-linear-gradient(#0000 0 9px, #8e0a1d 9px 11px), repeating-linear-gradient(90deg, #8e0a1d 0 2px, #0000 2px 5px), #12141799;
+  border: 2px solid #0b0c0e; border-left: 0; transform: skewY(-48deg); transform-origin: 0 0; box-shadow: none; }
+#scene .cage b { top: -40px; }
+/* арка сканера — с верхней гранью */
+#scene .scanner-gate::before { content: ""; position: absolute; left: -10px; right: -10px; bottom: 100%; height: 12px;
+  background: repeating-linear-gradient(45deg, #f7c01d 0 7px, #0b0c0e 7px 14px); border: 2px solid #0b0c0e; transform: skewX(-40deg); transform-origin: 0 100%; }
+#scene .scanner-gate span { top: -44px; }
+@media (max-width: 800px) { #scene .cage { bottom: 53%; } }
+#scene .cage { bottom: 52%; }
+.scene-task b { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 800px) { #scene .cage { bottom: 50%; } .scene-task { padding: 4px 8px 4px 5px; } .scene-task small { display: none; } }
+
+/* ---------- 1.47: выгрузка, отгрузка, бюро и кухня — в том же стиле ---------- */
+#scene .zv-wall { top: 0; height: 40%; border-bottom: 4px solid #0b0c0e; background-color: #b6b9b2;
+  background-image: linear-gradient(#3b4048 0 24px, #0b0c0e 24px 27px, #0000 27px), linear-gradient(#0000 11px, #8d918a 11px 13px), linear-gradient(90deg, #0000 26px, #8d918a 26px 28px);
+  background-size: 100% 100%, 100% 13px, 28px 26px; }
+#scene .zv-floor { left: -40%; right: -40%; height: 150%; transform-origin: 50% 100%; transform: perspective(420px) rotateX(52deg); background-color: #9da19a;
+  background-image: linear-gradient(#0000 2%, #e6b81f 2% 3.2%, #0000 3.2% 80%, #e6b81f 80% 81.4%, #0000 81.4%),
+    linear-gradient(#0000 44px, #7f837c 44px 47px), linear-gradient(90deg, #0000 64px, #7f837c 64px 67px);
+  background-size: 100% 100%, 100% 47px, 67px 47px; }
+#scene .zv-floor .floor-grid { display: none; }
+#scene .zv-incline { height: 24%; }
+#scene .zv-wall .dock { height: 70%; background: #121417; border: 4px solid #0b0c0e; border-bottom: 0;
+  box-shadow: inset 7px 0 0 #3b4048, inset -7px 0 0 #3b4048, inset 0 6px 0 #2b2e32; }
+#scene .zv-wall .dock::before { content: ""; position: absolute; left: -9px; width: 6px; bottom: 0; height: 45%; background: repeating-linear-gradient(45deg, #f7c01d 0 5px, #0b0c0e 5px 10px); border: 1px solid #0b0c0e; }
+#scene .zv-wall .dock span { color: #f3f1ea; background: #0b0c0e; padding: 2px 7px 3px; border: 2px solid #3b4048; font: 900 15px/1 var(--sans); }
+#scene .zv-flane, #scene .zv-feeder .belt { }
+#scene .zv-feeder { filter: none; }
+#scene .zv-pallet { background: #8a6a42; border: 2px solid #0b0c0e; height: 9px; }
+#scene .zv-pallet i.big { background: #c4935c; border: 2px solid #0b0c0e; box-shadow: inset 0 6px 0 #dcb07c, inset -5px 0 0 #a87745; }
+#scene .zv-pallet i.big::after { left: 7px; top: 12px; width: 9px; height: 9px; background: #d9122f; border: 0; box-shadow: 0 0 0 1px #0b0c0e; }
+/* бюро и кухня: стена из блоков, пол плиткой */
+.of-room { background-color: #b6b9b2; background-image: linear-gradient(#0000 11px, #8d918a 11px 13px), linear-gradient(90deg, #0000 26px, #8d918a 26px 28px); background-size: 100% 13px, 28px 26px; }
+.of-room::before { background: repeating-linear-gradient(90deg, #9da19a 0 64px, #7f837c 64px 67px); border-top: 4px solid #0b0c0e; }
+.k-room { background-color: #c3c6bf; background-image: linear-gradient(#0000 11px, #9fa39c 11px 13px), linear-gradient(90deg, #0000 26px, #9fa39c 26px 28px); background-size: 100% 13px, 28px 26px; }
+.k-floor { background: repeating-linear-gradient(90deg, #9da19a 0 46px, #7f837c 46px 49px); border-top: 4px solid #0b0c0e; }
+.k-floor .floor-grid { display: none; }
+/* плашки над сценой (босс ждёт, вернуться с перерыва) — под карточкой задачи, не наезжают */
+@media (max-width: 800px) {
+  .warehouse-scene:not(.briefing):not(.on-break):not(.outro-on):not(.office-on) .scene-chips { top: 46px; left: 6px; transform: none; align-items: flex-start; max-width: 70%; }
+}
+.warehouse-scene.on-break .scene-task, .warehouse-scene.briefing .scene-task, .warehouse-scene.outro-on .scene-task { display: none; }
+
+/* ---------- 1.48: линия «один в один» с макетом ---------- */
+@media (max-width: 800px) { #scene.warehouse-scene { height: 256px; } }
+/* фон (стена из блоков, потолок, лампы, трубы, боковая стена с dpd, пол плиткой, жёлтая разметка) — один рисунок */
+#scene .pxh-bg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 0; display: block; pointer-events: none; }
+#scene .scene-wall { top: 0 !important; height: 43% !important; background: none !important; border: 0 !important; box-shadow: none !important; }
+#scene .scene-wall::before, #scene .scene-wall::after { display: none !important; }
+#scene .scene-floor, #scene .pxh-ceil, #scene .pxh-side, #scene .pxh-pipe { display: none !important; }
+#scene .dawn { z-index: 1; }
+/* автомат, сортер, приёмник, палеты */
+#scene .pxh-energy { right: 1.6%; bottom: 48%; height: 23.6%; width: auto; aspect-ratio: 30 / 64; z-index: 1; }
+#scene .pxh-sort { left: 61%; bottom: calc(19.6% + 14px); height: 24%; width: auto; aspect-ratio: 70 / 68; z-index: 4; }
+#scene .pxh-input { left: 10.6%; bottom: calc(19.6% + 12px); height: 10.5%; width: auto; aspect-ratio: 46 / 42; z-index: 4; }
+#scene .pxh-pallets { right: .8%; bottom: 3.8%; height: 18%; width: auto; aspect-ratio: 48 / 44; z-index: 3; }
+#scene .pallet { right: .6%; bottom: 23%; transform: scale(.66); transform-origin: bottom right; }
+#scene .robot { bottom: 22%; }
+/* лента: узкая, с роликами, красный борт, как на макете */
+#scene .conveyor { left: 17.4%; right: 15.6%; bottom: 19.6%; }
+#scene .conveyor::after { display: none; }
+#scene .belt { height: 10px; border: 0; border-top: 2px solid #0b0c0e; border-bottom: 8px solid #c42f2a; border-radius: 0;
+  box-shadow: 0 2px 0 #0b0c0e, inset 0 -1px 0 #6f767b;
+  background: repeating-linear-gradient(90deg, #eceef0 0 3.4px, #c4c9cd 3.4px 4.67px, #6f767b 4.67px 5.667px); background-size: auto; }
+#scene #boxLane { height: 40px; margin-bottom: -6px; z-index: 2; }
+#scene .belt-legs { margin-top: 2px; height: 14px; padding: 0 2%; }
+#scene .belt-legs::before, #scene .belt-legs::after { display: none; }
+#scene .belt-legs i { width: 5px; background: #c42f2a; border: 1.5px solid #0b0c0e; border-top: 0; box-shadow: none; }
+#scene .belt-legs i::after { left: -3px; right: -3px; bottom: -2px; height: 3px; background: #0b0c0e; border: 0; }
+#scene .belt-curve { left: -19.4%; width: 19.8%; }
+/* коробки поменьше, на стандартной — красный кубик и «dpd» */
+#scene .box { width: 28px; height: 22px; }
+#scene .box-heavy { width: 34px; height: 26px; } #scene .box-fragile { width: 24px; height: 26px; }
+#scene .box-express { width: 27px; height: 20px; } #scene .box-lost { width: 26px; height: 24px; }
+#scene .box-standard::after { content: "dpd"; left: 3px; bottom: 3px; width: auto; height: 6px; padding-left: 7px; background: linear-gradient(#d9122f, #d9122f) 0 0 / 5px 5px no-repeat; box-shadow: none;
+  font: 900 6.5px/6px var(--sans); color: #3b2a1a; letter-spacing: -.2px; }
+@media (max-width: 800px) {
+  #scene .box { width: 24px; height: 19px; }
+  #scene .box-heavy { width: 29px; height: 22px; } #scene .box-fragile { width: 20px; height: 22px; }
+  #scene .box-express { width: 23px; height: 17px; } #scene .box-lost { width: 22px; height: 20px; }
+}
+/* арка SCAN: жёлто-чёрные стойки, табличка сверху, экран с суммой */
+#scene .scanner-gate { left: 17.8%; width: 14.5%; margin-left: 0; height: 27%; bottom: calc(19.6% + 16px); border: 0 !important; border-radius: 0; background: none; box-shadow: none; filter: none; }
+#scene .scanner-gate::before, #scene .scanner-gate::after { content: ""; display: block; position: absolute; top: 10px; bottom: 0; left: 0; right: auto; width: 7px; height: auto; margin: 0; transform: none; z-index: 2;
+  background: repeating-linear-gradient(-45deg, #f7c01d 0 4px, #0b0c0e 4px 8px); border: 2px solid #0b0c0e; box-shadow: none; }
+#scene .scanner-gate::after { left: auto; right: 0; }
+#scene .scanner-gate span { top: 0; left: -3px; right: -3px; transform: none; width: auto; text-align: center; padding: 1px 0; background: #f7c01d; border: 2px solid #0b0c0e; font: 900 10px/12px var(--sans); letter-spacing: .5px; color: #0b0c0e; z-index: 3; }
+#scene .scanner-gate .gate-screen { top: 19px; left: 50%; transform: translateX(-50%); min-width: 70%; width: auto; padding: 2px 3px; text-align: center; white-space: nowrap; font: 800 9px/1 var(--sans); background: #121417; border: 2px solid #3b4048; color: #4fd36a; z-index: 3; }
+/* клетки: красная сетка спереди, табличка города сверху, тонкая крышка */
+#cages > .cage { width: 12.3%; height: 23%; margin-left: -6.15%; bottom: 57% !important; }
+#scene .cage { padding: 2px 3px; border: 3px solid #0b0c0e !important; border-radius: 0; background: #00000024 !important; box-shadow: none !important; filter: none; overflow: visible; }
+#scene .cage::before { content: ""; display: block; position: absolute; inset: 0; width: auto; height: auto; margin: 0; transform: none; z-index: 2; border: 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, #0000 0 5px, #c42f2a 5px 7px), repeating-linear-gradient(#0000 0 6px, #c42f2a 6px 8px) !important; box-shadow: inset 0 0 0 2px #c42f2a; }
+#scene .cage::after { content: ""; display: block; position: absolute; left: -3px; right: -3px; top: auto; bottom: 100%; width: auto; height: 4px; margin: 0 0 3px; transform: skewX(-45deg); transform-origin: 0 100%;
+  background: #e24a4f; border: 2px solid #0b0c0e; border-bottom: 0; box-shadow: none !important; outline: 0; }
+#scene .cage b { top: 2px; left: -1px; right: -1px; transform: none; padding: 1px 0; text-align: center; background: #f3f1ea; color: #0b0c0e; border: 2px solid #0b0c0e; border-radius: 0; font: 900 8px/10px var(--sans); letter-spacing: 0; z-index: 3; box-shadow: none; }
+#scene .cage b::before { display: none; }
+/* ты и бригадир — того же размера, что остальные */
+#scene .crew-member.player { left: 35%; bottom: 43%; scale: .92; }
+#scene .crew-member.foreman { left: 25%; bottom: 52%; scale: .8; }
+@media (max-width: 800px) { #scene .crew-member.player { scale: .84; } #scene .crew-member.foreman { scale: .74; } }
+/* вузеки внизу — компактные, всегда с ящиком */
+#scene .forklifts { bottom: 3%; --fkw: 90px; }
+#scene .forklift:not(.mine) .fk-load { animation: none; opacity: 1; }
+@media (max-width: 800px) { #scene .forklifts { --fkw: 66px; } #scene .forklift { width: var(--fkw); } }
+/* карточка задачи — две строки, как на макете */
+#scene .scene-task { align-items: flex-start; gap: 6px; padding: 5px 7px 5px 5px; }
+#scene .scene-task small { display: block; font: 800 9.5px/1.15 var(--sans); color: #fff; }
+#scene .scene-task b { -webkit-line-clamp: 2; white-space: normal; font: 600 9.5px/1.2 var(--sans); color: #e6e7e3; }
+#scene .scene-task em { align-self: flex-end; font: 900 12px/1 var(--sans); }
+#scene .scene-task > i { width: 20px; height: 20px; font-size: 13px; }
+@media (max-width: 800px) { #scene .scene-task { width: 44%; min-width: 160px; max-width: 220px; } }
+/* надпись dpd на ящике не зеркалится, когда вузек едет обратно */
+.forklift .fk-txt { transform-box: fill-box; transform-origin: center; }
+.forklift:not(.mine) .fk-txt { animation: forkFlip 18s steps(1) infinite; }
+.forklift.second:not(.mine) .fk-txt { animation-duration: 23s; animation-delay: -11s; }
+.forklift.mine.left .fk-txt { transform: scaleX(-1); }
+.warehouse-scene.boss-mode .forklift .fk-txt { animation-play-state: paused; }
+/* плашка «ждёт отчёт» — под карточкой задачи */
+@media (max-width: 800px) {
+  #scene.warehouse-scene:not(.briefing):not(.on-break):not(.outro-on):not(.office-on) .scene-chips { top: 54px; left: 6px; transform: none; align-items: flex-start; width: auto; max-width: 70%; }
+}
+#scene .cage b { left: -6px; right: -6px; font-size: 7px; letter-spacing: -.2px; }
+@media (max-width: 800px) {
+  #scene.warehouse-scene:not(.briefing):not(.on-break):not(.outro-on):not(.office-on) .scene-chips { top: 6px; left: auto; right: 6px; align-items: flex-end; max-width: 46%; }
+  #scene .scene-chips .boss-ready { font-size: 9px; letter-spacing: .3px; padding: 3px 7px 3px 3px; }
+  #scene .scene-chips .boss-ready .mini-face { width: 18px; height: 18px; }
+}
+#scene .scene-code, #scene .scene-label { display: none !important; }
+@media (min-width: 801px) {
+  #scene.warehouse-scene:not(.briefing):not(.on-break):not(.outro-on):not(.office-on) .scene-chips { top: 44px; left: auto; right: 10px; align-items: flex-end; }
+}
+/* в зонах доки крупные — люди там чуть крупнее */
+#scene .zv-crew .crew-member { width: 46px; margin-left: -23px; }
+@media (max-width: 800px) { #scene .zv-crew .crew-member { width: 40px; margin-left: -20px; } }
+/* выбор роли и планёрка не помещаются в низкую сцену — на это время сцена выше */
+@media (max-width: 800px) { #scene.warehouse-scene.picking, #scene.warehouse-scene.briefing { height: 340px; } }
+/* в русском заголовки рисуются запасным шрифтом — сжатые пробелы там съедали слова («Ситуациянаскладе») */
+html[lang="ru"] body .panel-heading h2, html[lang="ru"] body .modal-head h3 { word-spacing: normal; }
+
+/* ---------- 1.49: панель вузека (и других ролей) как на макете ---------- */
+body.role-on .role-stage { background: #1b1d20; border: 3px solid #0b0c0e; border-radius: 0; box-shadow: inset 2px 2px 0 #2b2e32, 0 3px 0 #000; }
+.role-stage .rs-head { min-height: 40px; padding: 6px 10px; background: #26292d; color: #f3f1ea; border-bottom: 3px solid #0b0c0e; box-shadow: inset 0 2px 0 #3b4048; }
+.role-stage .rs-ic { color: #f3f1ea; }
+.role-stage .rs-name { font: 800 16px var(--sans); color: #f3f1ea; }
+.role-stage .rs-lvl { color: #aeb2b5; }
+.role-stage .rs-xp { width: 64px; height: 9px; background: #121417; border: 2px solid #0b0c0e; border-radius: 0; box-shadow: inset 0 0 0 1px #3b4048; }
+.role-stage .rs-xp span { background: #f7c01d; }
+.role-stage .rs-info { font: 800 15px var(--sans); color: #f3f1ea; }
+.role-stage .rs-q { width: 28px; height: 28px; background: #121417; color: #f3f1ea; border: 2px solid #aeb2b5; box-shadow: 0 2px 0 #000; }
+.role-stage .rs-q:hover { background: #3b4048; }
+.rg-truck .tk-wrap { padding: 8px; }
+.rg-truck .tk-job { margin-bottom: 8px; padding: 6px 8px; background: #121417; border: 2px solid #0b0c0e; box-shadow: inset 0 0 0 1px #2b2e32; }
+.rg-truck .tk-step { padding: 3px 9px; background: #f7c01d; color: #0b0c0e; border: 2px solid #0b0c0e; border-radius: 0; font: 900 12.5px var(--sans); box-shadow: inset 0 2px 0 #ffe27a; }
+.rg-truck .tk-text { font: 800 14px var(--sans); color: #f3f1ea; }
+.rg-truck .tk-time { font: 800 15px var(--sans); color: #f3f1ea; }
+.rg-truck .tk-box { border: 3px solid #0b0c0e; box-shadow: inset 0 0 0 2px #3b4048, 0 3px 0 #000; }
+.rg-truck .tk-map { border: 0; border-radius: 0; background: #a9aca7; }
+.rg-truck .tk-zoom { background: #f7c01d; color: #0b0c0e; font-weight: 900; box-shadow: inset 2px 2px 0 #ffe27a, inset -2px -2px 0 #b38c12, 0 2px 0 #000; }
+.rg-truck .tk-pad { background: #121417; border: 3px solid #0b0c0e; border-radius: 0; box-shadow: inset 0 0 0 2px #2b2e32; }
+@media (max-width: 800px) { .rg-truck .tk-wrap { padding: 6px; } .role-stage .rs-xp { width: 44px; } }
+@media (max-width: 800px) {
+  /* в роли вузека сцена сама едет за тобой, зоны видны на полоске под схемой — большие кнопки зон не нужны */
+  body.role-on:has(.role-stage.rg-truck) #zoneTabs.zone-tabs.zt-under { display: none !important; }
+  .rg-truck .tk-text { font-size: 12.5px; }
+  .rg-truck .tk-job { gap: 7px; padding: 5px 7px; }
+  .rg-truck .tk-pad { margin-top: 6px; padding: 6px 10px; gap: 10px; }
+  .rg-truck .tk-joy { width: 96px; height: 96px; }
+  .rg-truck .tk-knob { width: 42px; height: 42px; margin: -21px 0 0 -21px; }
+  .rg-truck .tk-bighorn { width: 64px; height: 64px; }
+  .rg-truck .tk-pad-mid small { font-size: 10.5px; }
+}
+@media (max-width: 800px) { .rg-truck .tk-job, .rg-truck .tk-box, .rg-truck .tk-under, .rg-truck .tk-pad { max-width: none; } }
+
+/* ---------- 1.50: линия — картинки, вырезанные из макета ---------- */
+/* фон: сам макет без людей, вузеков и коробок; сцена той же пропорции, что макет */
+#scene.warehouse-scene { height: auto; aspect-ratio: 1086 / 684; background: #a9aca7 url(sprites/line-bg.webp) 0 0 / 100% 100% no-repeat; }
+@media (max-width: 800px) {
+  #scene.warehouse-scene { height: auto; }
+  #scene.warehouse-scene.picking, #scene.warehouse-scene.briefing { height: 340px; aspect-ratio: auto; }
+}
+#scene .pxh-bg, #scene .pxh-pallets, #scene .pallet, #scene .belt-curve, #scene #cages { visibility: hidden !important; }
+#scene .pxh-energy { opacity: 0; left: 91%; right: auto; top: 24.6%; bottom: auto; width: 8.5%; height: 24.3%; aspect-ratio: auto; }
+/* накладки поверх коробок: SORT, арка SCAN, красный приёмник у спуска */
+#scene .pxh-sort { left: 60.04%; top: 45.61%; bottom: auto; width: 15.1%; height: 27.78%; aspect-ratio: auto; z-index: 4; }
+#scene .pxh-input { left: 10.41%; top: 59.06%; bottom: auto; width: 7.46%; height: 14.04%; aspect-ratio: auto; z-index: 4; }
+#scene .scanner-gate { left: 17.59%; top: 43.57%; bottom: auto; width: 15.75%; height: 25.44%; margin: 0; border: 0 !important; border-radius: 0;
+  background: url(sprites/scan.png) 0 0 / 100% 100% no-repeat !important; box-shadow: none !important; filter: none; z-index: 4; }
+#scene .scanner-gate::before, #scene .scanner-gate::after, #scene .scanner-gate > span { display: none !important; }
+#scene .scanner-gate .gate-screen { left: 23.39%; top: 32.18%; width: 47.95%; height: 15.52%; transform: none; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none;
+  display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; font: 800 12px/1 var(--sans); color: #e8f5ea; }
+@media (max-width: 800px) { #scene .scanner-gate .gate-screen { font-size: 8.5px; } }
+/* лента нарисована в фоне — коробки едут прямо по ней */
+#scene .conveyor { left: 18%; right: 15.7%; bottom: 29.5%; }
+#scene .belt { height: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+#scene .belt-legs { display: none !important; }
+#scene #boxLane { margin-bottom: 0; }
+#scene .box { width: 8.4%; height: auto; aspect-ratio: 28 / 22; }
+#scene .box-standard { width: 8.47%; aspect-ratio: 61 / 56; background: url(sprites/box.png) 0 0 / 100% 100% no-repeat !important; border: 0 !important; border-radius: 0; box-shadow: none !important; }
+#scene .box-standard::before, #scene .box-standard::after { display: none !important; }
+#scene .box-heavy { width: 10.2%; aspect-ratio: 34 / 26; } #scene .box-fragile { width: 7.2%; aspect-ratio: 24 / 26; }
+#scene .box-express { width: 8.1%; aspect-ratio: 27 / 20; } #scene .box-lost { width: 7.8%; aspect-ratio: 26 / 24; }
+/* люди с макета */
+#scene .crew-member:has(> .cm-inner > .hm) { width: 5.89% !important; margin-left: -2.95% !important; }
+#scene .crew-member .hm { display: block; width: 100%; height: auto; transform-origin: 50% 100%; -webkit-user-drag: none; }
+.crew-member:not(.face-left) .hm.p2 { scale: -1 1; }
+.crew-member .hm-box { display: none; position: absolute; left: 20%; top: 36%; width: 60%; aspect-ratio: 61 / 56; background: url(sprites/box.png) 0 0 / 100% 100% no-repeat; }
+.crew-member.carrying .hm-box { display: block; }
+#scene .crew-member.player { left: 35%; bottom: 41%; scale: 1; }
+#scene .crew-member.foreman { left: 44%; bottom: 53%; scale: 1; }
+/* вузеки с макета; надпись на ящике — отдельно, чтобы не зеркалилась */
+#scene .forklifts { bottom: 2.6%; height: auto; --fkw: 15.84%; }
+html.lite #scene .forklifts { --fkw: 15.84cqw; }
+#scene .forklift { width: var(--fkw); }
+.forklift .fk-inner { position: relative; }
+.forklift .fk-spr { display: block; width: 100%; height: auto; -webkit-user-drag: none; }
+.forklift .fk-lbl { position: absolute; left: 44.77%; top: 55.56%; width: 30.81%; height: 20.63%; }
+.forklift:not(.mine) .fk-lbl { animation: forkFlip 18s steps(1) infinite; }
+.forklift.second:not(.mine) .fk-lbl { animation-duration: 23s; animation-delay: -11s; }
+.forklift.mine.left .fk-lbl { transform: scaleX(-1); }
+.warehouse-scene.boss-mode .forklift .fk-lbl { animation-play-state: paused; }
+/* карточка задачи лежит ровно там, где на макете */
+#scene .scene-task { left: 1.3% !important; top: 2.3% !important; bottom: auto !important; width: 42% !important; min-width: 0 !important; max-width: none !important; height: 15.1%; box-sizing: border-box; }
+#scene.warehouse-scene::before, #scene.warehouse-scene::after { display: none !important; }
+#scene .scanner-gate .gate-screen { font-size: 10.5px; letter-spacing: -.2px; }
+@media (max-width: 800px) { #scene .scanner-gate .gate-screen { font-size: 8.5px; } }
+/* в зонах доки крупные — люди там крупнее; на кухне идущий ты — как сидящие */
+#scene .zv-crew .crew-member:has(> .cm-inner > .hm) { width: 8.2% !important; margin-left: -4.1% !important; }
+#scene .crew-member.k-walker:has(> .cm-inner > .hm) { width: 7.6% !important; margin-left: -3.8% !important; }
+#scene .scanner-gate .gate-screen { overflow: visible; }
+@media (max-width: 800px) { #scene .scanner-gate .gate-screen { font-size: 7.5px; letter-spacing: -.3px; } }
+
+/* ---------- 1.51: клетки с макета заполняются коробками; человечки шагают ---------- */
+#scene #cages { visibility: visible !important; }
+#cages > .cage { margin: 0 !important; padding: 0 !important; bottom: auto !important; top: 17.25% !important; width: 12.71% !important; height: 26.61% !important; border: 0 !important; border-radius: 0;
+  box-shadow: none !important; filter: none; overflow: visible; background: none !important; --fill: 0; }
+#cages > .cage:nth-child(1) { left: 28.18% !important; } #cages > .cage:nth-child(2) { left: 46.59% !important; } #cages > .cage:nth-child(3) { left: 68.42% !important; width: 12.8% !important; }
+#cages > .cage::before { content: ""; display: block; position: absolute; inset: 0; width: auto; height: auto; margin: 0; border: 0; box-shadow: none; transform: none; z-index: 0;
+  background: var(--cage-img) 0 0 / 100% 100% no-repeat !important;
+  clip-path: inset(calc((0.835 - var(--fill) * 0.308) * 100%) 0 0 0); transition: clip-path .35s steps(3); }
+#cages > .cage:nth-child(1)::before { --cage-img: url(sprites/cage1.png); }
+#cages > .cage:nth-child(2)::before { --cage-img: url(sprites/cage2.png); }
+#cages > .cage:nth-child(3)::before { --cage-img: url(sprites/cage3.png); }
+#cages > .cage::after, #cages > .cage > b { display: none !important; }
+#cages > .cage > i { display: none; }
+#cages > .cage > i.wrong { display: block; position: absolute; left: 36%; top: 60%; width: 26%; height: 16%; margin: 0; z-index: 2; }
+/* шаги: три кадра в ряд — стоит, левая нога, правая нога */
+#scene .crew-member .hm { display: block; width: 100%; height: auto; aspect-ratio: 64 / 140; background-repeat: no-repeat; background-size: 300% 100%; background-position: 0 0; }
+.crew-member.walking .hm { animation: hmWalk .45s steps(1) infinite; }
+@keyframes hmWalk { 0% { background-position: 50% 0; } 50% { background-position: 100% 0; } }
+/* выгрузка и отгрузка: цвета стены и пола как на макете, пол без перспективы (как в зале) */
+#scene .zv-wall { background-color: #a19b9a;
+  background-image: linear-gradient(#59575f 0 22px, #0b0c0e 22px 25px, #0000 25px),
+    linear-gradient(0deg, #2a2934 0 3px, #494c54 3px 26%, #703a43 26% 32%, #0000 32%),
+    linear-gradient(#0000 13px, #8a8485 13px 15px), linear-gradient(90deg, #0000 38px, #8a8485 38px 40px);
+  background-size: 100% 100%, 100% 100%, 100% 15px, 40px 30px; }
+#scene .zv-floor { left: 0; right: 0; height: 60%; transform: none; background-color: #989393;
+  background-image: linear-gradient(#0000 3%, #e3b51e 3% 5%, #0000 5% 86%, #e3b51e 86% 88%, #0000 88%),
+    linear-gradient(#0000 46px, #8a8585 46px 48px), linear-gradient(90deg, #0000 70px, #8a8585 70px 72px);
+  background-size: 100% 100%, 100% 48px, 72px 48px; }
+/* клетки у ворот в отгрузке — те же клетки с макета */
+#pcages > .cage { width: 12.7% !important; height: auto !important; aspect-ratio: 138 / 182; margin-left: -6.35% !important; padding: 0 !important; border: 0 !important; border-radius: 0;
+  box-shadow: none !important; filter: none; overflow: visible; background: var(--cage-e) 0 0 / 100% 100% no-repeat !important; --fill: 0; }
+#pcages > .cage::before { content: ""; display: block; position: absolute; inset: 0; width: auto; height: auto; margin: 0; border: 0; box-shadow: none; transform: none; z-index: 0;
+  background: var(--cage-f) 0 0 / 100% 100% no-repeat !important; clip-path: inset(calc((0.835 - var(--fill) * 0.308) * 100%) 0 0 0); }
+#pcages > .cage::after, #pcages > .cage > b, #pcages > .cage > i { display: none !important; }
+#pcages > .cage:nth-child(1) { --cage-e: url(sprites/cage1e.png); --cage-f: url(sprites/cage1.png); }
+#pcages > .cage:nth-child(2) { --cage-e: url(sprites/cage2e.png); --cage-f: url(sprites/cage2.png); }
+#pcages > .cage:nth-child(3) { --cage-e: url(sprites/cage3e.png); --cage-f: url(sprites/cage3.png); }
+#pcages > .cage > em { z-index: 3; }
+
+/* ---------- 1.52: выгрузка и отгрузка из кусков макета ---------- */
+#scene .zv-wall { height: 39%; background: #9c9695 url(sprites/wall.webp) 0 0 / auto 100% repeat-x !important; border-bottom: 0; }
+#scene .zv-floor { top: 39%; bottom: 0; height: auto; background-color: #989393;
+  background-image: linear-gradient(#0000 2%, #e3b51e 2% 3.4%, #0000 3.4% 86%, #e3b51e 86% 87.6%, #0000 87.6%), url(sprites/floor.webp);
+  background-size: 100% 100%, 35% auto; background-repeat: no-repeat, repeat; }
+/* лента выгрузки — та же лента, что на линии */
+#scene .zv-roller { height: calc(var(--sw, 390px) * 0.0525); border: 0 !important; border-radius: 0; box-shadow: none !important;
+  background: url(sprites/belt.png) 0 0 / auto 100% repeat-x !important; }
+#scene .zv-roller::before, #scene .zv-roller::after, #scene .zv-feeder::after { display: none !important; }
+#scene .zv-flane { margin-bottom: calc(var(--sw, 390px) * -0.026); }
+#scene .zv-legs { margin-top: calc(var(--sw, 390px) * -0.004); height: calc(var(--sw, 390px) * 0.043); padding: 0 3%; }
+#scene .zv-legs i { width: calc(var(--sw, 390px) * 0.0166); background: url(sprites/leg.png) 0 0 / 100% 100% no-repeat; border: 0; box-shadow: none; }
+#scene .zv-legs i::after { display: none; }
+/* спуски из прицепов — ролики поперёк */
+#scene .zv-incline { background: url(sprites/incline.png) 0 0 / 100% auto repeat-y !important; border: 0 !important; border-radius: 0; box-shadow: none !important; filter: none; }
+#scene .zv-incline::before, #scene .zv-incline::after { display: none !important; }
+/* палеты на полу — палеты с коробками dpd с макета */
+#scene .zv-pallet { width: calc(var(--sw, 390px) * 0.102); height: auto; aspect-ratio: 111 / 107; margin-left: calc(var(--sw, 390px) * -0.051);
+  background: url(sprites/pallet-b.png) 0 0 / 100% 100% no-repeat !important; border: 0 !important; box-shadow: none !important; }
+#scene .zv-pallet.p2 { width: calc(var(--sw, 390px) * 0.08); aspect-ratio: 87 / 128; margin-left: calc(var(--sw, 390px) * -0.04); background-image: url(sprites/pallet-a.png) !important; }
+#scene .zv-pallet > i, #scene .zv-pallet::before, #scene .zv-pallet::after { display: none !important; }
+#scene .zone-view .box { background: url(sprites/box.png) 0 0 / 100% 100% no-repeat !important; border: 0 !important; border-radius: 0; box-shadow: none !important; aspect-ratio: 61 / 56; height: auto; }
+#scene .zone-view .box::before, #scene .zone-view .box::after { display: none !important; }
+/* бюро: стена и пол склада с макета, ты — тот же человечек, что в зале */
+.of-room { background: #9c9695 url(sprites/wall.webp) 0 0 / auto 100% repeat-x; }
+.of-room::before { background: url(sprites/floor.webp) 0 0 / auto 200% repeat; border-top: 3px solid #2a2934; }
+.of-player { width: 58px; }
+.of-player .hm { display: block; width: 100%; aspect-ratio: 64 / 140; background-repeat: no-repeat; background-size: 300% 100%; background-position: 0 0; transform-origin: 50% 100%; }
+.of-player .hm-box { display: none; }
+@media (max-width: 800px) { .of-player { width: 42px; } }
+/* кухня: пол как на складе */
+.k-floor { background: url(sprites/floor.webp) 0 0 / auto 220% repeat; border-top: 3px solid #2a2934; }
+.of-player { width: 70px; }
+@media (max-width: 800px) { .of-player { width: 52px; } }
+
+/* ---- 1.54: кухня — те же человечки с макета, что в зале (hallMan). Сидящие обрезаны по пояс, низ закрывает стол ---- */
+#scene .k-person.k-hm { width: 7.6%; margin-left: -3.8%; bottom: 31%; }
+#scene .k-person.k-hm.standing { bottom: 17%; }
+.k-person.k-hm .hm { display: block; width: 100%; aspect-ratio: 64 / 140; background-repeat: no-repeat; background-size: 300% 100%; background-position: 0 0; transform-origin: 50% 100%; }
+.k-person.k-hm .hm-box { display: none; }
+.k-person.k-sit .k-cut { overflow: hidden; aspect-ratio: 64 / 92; }
+.k-person.k-sit:not(.face-left) .hm.p2, .k-person.k-sit:not(.face-left) .hm.p5 { scale: -1 1; }
+/* глоток: банка у рта (лицо у p2/p5 слева, у отзеркаленных — справа) */
+.k-person .k-can { display: none; position: absolute; left: 14%; top: 31%; width: 13%; height: 13%; background: #3a7bd5; border: 1px solid #1b1c1a; box-shadow: inset 0 2px 0 #cfe0f7; }
+.k-person.k-sit:not(.face-left) .k-can { left: auto; right: 14%; }
+.k-person.drinking .k-can { display: block; }
+
+/* ---- 1.64: живая лента. Лента в фоне собрана из belt.png (tools/fix_line.py), тем же куском с того же места,
+   поэтому полоса поверх совпадает с фоном до пикселя. Полоса шире окна на один ролик (15 px фона) и едет на этот шаг.
+   Окно: от красного приёмника (x 202) до упора в конце (x 904), y 452–509 в пикселях фона 1086×684.
+   Под SCAN, SORT и приёмником её закрывают накладки. Спуск слева — без анимации (его ролики в фоне с перспективой). ---- */
+#scene { --roll-dur: max(0.18s, calc(var(--belt-dur, 1.2s) * 0.3)); }   /* быстрее — ролики начинают мелькать */
+#scene .belt-live { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+#scene .belt-live > i { position: absolute; overflow: hidden; }
+#scene .belt-live .bl-a { left: 18.600%; width: 64.641%; top: 66.082%; height: 8.333%; }
+#scene .belt-live .bl-a > b { position: absolute; left: 0; top: 0; width: calc(100% * 717 / 702); height: 100%;
+  background: url(sprites/belt.png) 0 0 / calc(100% * 90 / 717) 100% repeat-x; animation: beltRoll var(--roll-dur) linear infinite; will-change: transform; }
+@keyframes beltRoll { from { transform: translateX(calc(-100% * 15 / 717)); } to { transform: none; } }
+/* выгрузка: сборная лента едет к линии, ролики спусков — вниз, к ленте */
+#scene .zv-roller { animation: zvRoll var(--roll-dur) linear infinite !important; }
+#scene .zv-incline { animation: zvIncline var(--roll-dur) linear infinite !important; }
+@keyframes zvRoll { from { background-position: calc(var(--sw, 390px) * -0.013816) 0; } to { background-position: 0 0; } }
+@keyframes zvIncline { from { background-position: 0 calc(var(--sw, 390px) * -0.018421); } to { background-position: 0 0; } }
+/* поломка — лента стоит; «уменьшить движение» — без анимации */
+.warehouse-scene.stopped .belt-live i, .warehouse-scene.stopped .belt-live b, .warehouse-scene.stopped .zv-roller, .warehouse-scene.stopped .zv-incline { animation-play-state: paused !important; }
+/* экономная графика (на телефонах по умолчанию): ролики едут рывками — 5 кадров на шаг ролика, как ноги и колёса */
+html.lite #scene .belt-live .bl-a > b, html.lite #scene .zv-roller, html.lite #scene .zv-incline { animation-timing-function: steps(5, jump-end) !important; }
+@media (prefers-reduced-motion: reduce) { #scene .belt-live i, #scene .belt-live b, #scene .zv-roller, #scene .zv-incline { animation: none !important; } }
+
+/* ---- 1.55: вузеки — человек отдельным слоем поверх тележки (перекрашен, телосложение — масштаб от ног) ---- */
+.forklift .fk-man { position: absolute; left: 0; top: 0; width: 100%; height: auto; transform-origin: 23.26% 77%; -webkit-user-drag: none; pointer-events: none; }
+
+/* ---------- 1.56: ворота и прицепы в выгрузке и отгрузке — пиксельные картинки в стиле макета ----------
+   Рисует tools/make_docks.py: dock-frame (рама), dock-door (секционные ворота), dock-win (окошки), trailer / trailer-empty (прицеп),
+   van (бус курьера). Плотность как у макета: ворота 140×184 px фона; ширина ворот считается от высоты, чтобы картинка не растягивалась. */
+#scene .zv-wall .dock { width: auto !important; aspect-ratio: 140 / 184; left: var(--x) !important; translate: -50% 0;
+  border: 0; border-radius: 0; box-shadow: none; background: url(sprites/dock-frame.png) 0 0 / 100% 100% no-repeat; }
+#scene .zv-wall .dock::before { content: none; }
+/* очередь курьеров «+N» над воротами */
+#scene .zv-wall .dock.has-queue::before { content: attr(data-q); left: 12%; top: auto; bottom: 54%; width: auto; height: auto; z-index: 5; padding: 1px 3px;
+  background: #e8ad1b; border: 1px solid #131218; border-radius: 0; color: #131218; font: 800 9px/1.2 var(--sans); }
+#scene .zv-wall .dock-shutter { left: 8.571%; right: 8.571%; top: 7.609%; height: 88.04%; border: 0; box-shadow: none;
+  background: url(sprites/dock-door.png) 50% 100% / 100% auto no-repeat; }
+#scene .zv-wall .dock.open .dock-shutter { height: 40%; }
+#scene .zv-wall .dock::after { left: 18.571%; right: 18.571%; top: 29%; height: 6.522%; border-radius: 0; background: url(sprites/dock-win.png) 0 0 / 100% 100% no-repeat; }
+#scene .zv-wall .dock span { top: 12%; padding: 0; background: none; border: 0; color: #1d1a18; font: 400 calc(var(--sw, 390px) * 0.03)/1 var(--px-display); letter-spacing: 0; }
+#scene .zv-wall .dock-van { left: 12.857%; right: 12.857%; bottom: 4.348%; height: 76.09%; border: 0; background: url(sprites/van.png) 0 0 / 100% 100% no-repeat; }
+#scene .zv-wall .dock-van.trailer { left: 10%; right: 10%; height: 89.13%; background: url(sprites/trailer.png) 0 0 / 100% 100% no-repeat; }
+#scene .zv-wall .tdock.empty .dock-van.trailer { background-image: url(sprites/trailer-empty.png); }
+#scene .zv-wall .dock-van::before, #scene .zv-wall .dock-van::after { display: none; }
+#scene .zv-wall .dock-van .plate { bottom: 1px; padding: 0 2px; background: #e4e4e0; border: 1px solid #131218; border-left: 3px solid #2f55a4; border-radius: 0; color: #131218; }
+/* столбики, лампы и коды ворот — с обводкой, без свечения */
+#scene .zv-wall .dock-post { border: 1px solid #131218; border-radius: 0; background: repeating-linear-gradient(180deg, #e8ad1b 0 4px, #131218 4px 7px); box-shadow: inset -1px 0 0 #00000059; }
+#scene .zv-wall .dock-light { border-radius: 0; background: #b8323a; box-shadow: 0 0 0 1px #131218; }
+#scene .zv-wall .dock-light.on { background: #3fbf6a; box-shadow: 0 0 0 1px #131218; }
+#scene .zv-wall .tdock.mine .dock-light.on { background: var(--hivis); box-shadow: 0 0 0 1px #131218; }
+#scene .zv-wall .dock-code { padding: 0 2px; background: #e4e4e0; border: 1px solid #131218; border-radius: 0; color: #131218; }
+/* игра «Выгрузка»: те же ворота и прицеп вблизи — стальная рама, секционная полоса ворот, светлая рама прицепа, тени без размытия */
+.ul-dock { border-radius: 0; background: #9c9695 url(sprites/wall.webp) 0 100% / auto 260% repeat-x; box-shadow: 0 0 0 2px #131218; }
+.ul-dock::before { background: #5b6068; border: 2px solid #131218; border-bottom: 0; border-radius: 0; box-shadow: inset 2px 2px 0 #7d828b, inset -2px 0 0 #3a3d45; }
+.ul-door { border: 2px solid #131218; border-bottom: 5px solid #1d1c24; border-radius: 0; box-shadow: none;
+  background: repeating-linear-gradient(180deg, #5d6064 0 1px, #e9ebe7 1px 2px, #d2d5d0 2px 10px, #b3b7b2 10px 12px); }
+.ul-door b { font: 400 18px/1 var(--px-display); color: #1d1a18; }
+.ul-door::before, .ul-door::after { background: #2e3438; border: 2px solid #131218; border-radius: 0; box-shadow: inset 2px 2px 0 #4b565c; }
+.ul-dock .dock-post { border: 1px solid #131218; border-radius: 0; background: repeating-linear-gradient(180deg, #e8ad1b 0 5px, #131218 5px 9px); box-shadow: inset -1px 0 0 #00000059; }
+.ul-trailer, .ul-dock .ul-trailer { border: 8px solid #c9ccc6; border-bottom: 14px solid #4d5158; border-radius: 0;
+  background: repeating-linear-gradient(90deg, #1f2027 0 24px, #2a2b33 24px 26px);
+  box-shadow: 0 0 0 2px #131218, inset 0 0 0 2px #131218, inset 0 8px 0 #00000059; }
+@media (max-width: 600px) { .ul-door b { font-size: 15px; } }
+
+/* ---------- 1.57: кухня в стиле макета ----------
+   Стена — та же, что на складе (wall.webp), пол уже складской. Мебель и автоматы — плоские цвета макета, тёмная обводка #131218,
+   свет и тень ступенькой (inset без размытия), без скруглений, градиентов и свечения. Размеры и места не менялись: за них держатся
+   «подойти к автомату» (#kVend), лоток для банки (#kTray), стрелки часов и ёлка с подарком. */
+.k-room { background: #9c9695 url(sprites/wall.webp) 0 33.33% / auto 73% repeat-x; }
+.k-ceil { background: #3a3d45; border-bottom: 3px solid #131218; box-shadow: inset 0 2px 0 #5b6068; }
+.k-ceil i { background: #fff7d1; border: 2px solid #131218; box-shadow: inset 0 3px 0 #3b4048, inset 0 -2px 0 #e6dcaa; }
+.k-garland i { width: 5px; height: 7px; margin-left: -2.5px; border: 1px solid #131218; border-radius: 0; }
+/* таблички */
+.k-sign, .k-vhead { background: #e4e4e0; border: 2px solid #131218; border-radius: 0; box-shadow: inset 0 2px 0 #f4f4f0, inset 0 -2px 0 #b9b9b4; color: #131218; }
+.k-vhead { border-bottom: 2px solid #131218; }
+.k-vhead b { color: #131218; }
+/* автоматы: напитки — красный, как ENERGY на макете; снеки — тёмный; кофе — сталь. Бок — тёмная ступенька. */
+.k-vend, .k-snack, .k-cafe { border: 2px solid #131218; border-radius: 0; }
+.k-vend { background: #c42f2a; box-shadow: inset 3px 3px 0 #e04a3f, inset -3px 0 0 #8e1f1c, 2px -2px 0 #131218, 4px -4px 0 #6e1815, 5px -5px 0 #131218; }
+.k-snack { background: #2b2d34; box-shadow: inset 3px 3px 0 #3c3f47, inset -3px 0 0 #1d1e24, 2px -2px 0 #131218, 4px -4px 0 #1d1e24, 5px -5px 0 #131218; }
+.k-cafe { background: #4d5158; box-shadow: inset 3px 3px 0 #6d7178, inset -3px 0 0 #35383f, 2px -2px 0 #131218, 4px -4px 0 #35383f, 5px -5px 0 #131218; }
+.kv-glass, .k-snack .kv-glass { background: repeating-linear-gradient(180deg, #1d2a30 0 calc(33.33% - 2px), #5b6068 calc(33.33% - 2px) 33.33%); border: 2px solid #131218; border-radius: 0;
+  box-shadow: inset 2px 0 0 #2f434c; }
+.kv-glass i, .k-snack .kv-glass i, .kv-drop, .kv-drop.bun { border: 1px solid #131218; border-radius: 0; }
+.kv-keys i, .k-snack .kv-keys i { border: 1px solid #131218; border-radius: 0; }
+.kv-tray { background: #0b0c0e; border: 2px solid #131218; box-shadow: inset 0 2px 0 #000; }
+.kc-cup { background: #e4e4e0; border: 2px solid #131218; border-radius: 0; box-shadow: inset 0 2px 0 #f4f4f0; }
+.kc-cup::before { border-radius: 0; } .kc-cup::after { border-radius: 0; }
+.kc-keys { border: 1px solid #131218; }
+.kc-slot { background: #0b0c0e; border: 2px solid #131218; }
+.kc-slot::after { border-radius: 0; }
+.k-bin { background: #7d828b; border: 2px solid #131218; border-radius: 0; box-shadow: inset 2px 0 0 #9aa0a8, inset -2px 0 0 #5b6068, 2px 2px 0 #00000033; }
+.k-bin::before { background: #5b6068; border: 1px solid #131218; border-radius: 0; }
+/* стена: часы, доска, телевизор, двери */
+.k-clock { border: 2px solid #131218; border-radius: 0; background: #f4f4f0; box-shadow: inset 2px 2px 0 #ffffff, inset -2px -2px 0 #c9c9c4; }
+.k-clock::after { border-radius: 0; background: #131218; }
+.k-hand { background: #131218; }
+.k-board { background: #e9e8e2; border: 3px solid #7d828b; outline: 2px solid #131218; box-shadow: inset 0 2px 0 #f6f6f2; }
+.k-board i { rotate: 0deg !important; border: 1px solid #131218; box-shadow: none; }
+.k-tv { background: #131218; border: 2px solid #3a3d45; outline: 2px solid #131218; }
+.k-tv i { background: #262b2f; box-shadow: inset 2px 2px 0 #384148; }
+.k-tv::after { width: 4px; height: 4px; background: #d8293a; border: 1px solid #131218; }
+.k-door { background: #c9a77a; border: 3px solid #3a3d45; border-bottom: 0; outline: 2px solid #131218; box-shadow: inset 3px 3px 0 #dcbf94, inset -3px 0 0 #a8865a; }
+.k-door i { border-radius: 0; border: 2px solid #131218; background: #2e3438; box-shadow: inset 2px 2px 0 #4b565c; }
+.k-door::after { background: #3a3d45; border: 1px solid #131218; }
+/* стол и стулья */
+.k-table { background: #b07d48; border: 2px solid #131218; border-top: 7px solid #d6a467; box-shadow: inset 0 2px 0 #c4935c, inset 0 -3px 0 #8a5f33, 0 4px 0 #00000033; }
+.k-table::before, .k-table::after { background: #5b6068; border: 1px solid #131218; }
+.k-table .mug, .k-table .box, .k-bottle { border: 1.5px solid #131218; border-radius: 0; }
+.k-wreath { border-color: #131218; }
+.k-wreath i { border-color: #131218; }
+.k-wreath i::after { border-radius: 0; }
+.k-chairs.back i, .k-chairs.front i::before, .k-chairs.front i::after { background: #c42f2a; border: 2px solid #131218; border-radius: 0; box-shadow: inset 2px 2px 0 #e04a3f, inset -2px 0 0 #8e1f1c; }
+.k-chairs.front i { border-left-color: #131218; border-right-color: #131218; }
+/* ёлка и Санта: те же рисунки, но без сглаживания краёв — как пиксели; тени на полу — ровные */
+.k-tree svg, .k-santa svg { shape-rendering: crispEdges; }
+.k-tree::after, .k-santa::after { border-radius: 0; height: 4px; bottom: -3px; background: #00000033; }
+
+/* ---------- 1.58: бюро в стиле макета ----------
+   Стена и пол — с 1.52. Окно, табличка, доска KPI, часы, мониторы камер: обводка #131218, свет и тень ступенькой, без скруглений.
+   Стол и вещи на нём — те же SVG, перекрашены в цвета макета и без сглаживания краёв. Цветок — sprites/plant.png (tools/make_docks.py). */
+.of-room::after { height: 5px; background: #703a43; border-top: 1px solid #2a2934; }
+.of-window { border: 4px solid #5b6068; box-shadow: 0 0 0 2px #131218, inset 0 0 0 2px #131218; }
+.of-blinds { background: repeating-linear-gradient(180deg, #d2d5d0 0 5px, #9a9e99 5px 6px, transparent 6px 9px); }
+.of-sign { background: #2b2d34; border: 2px solid #131218; box-shadow: inset 0 2px 0 #3c3f47; color: #e4e4e0; }
+.of-board { background: #e9e8e2; border: 3px solid #7d828b; box-shadow: 0 0 0 2px #131218, inset 0 2px 0 #f6f6f2; }
+.of-board svg, .of-desk svg { shape-rendering: crispEdges; }
+.of-clock { border: 2px solid #131218; border-radius: 0; background: #f4f4f0; box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #c9c9c4; }
+.of-clock i, .of-clock::after { background: #131218; }
+.of-cams { background: #2b2d34; border: 2px solid #131218; box-shadow: inset 2px 2px 0 #3c3f47; }
+.of-cams i { outline: 1px solid #131218; }
+.of-cams i::after { border-radius: 0; }
+.of-plant { width: 24px; height: 40px; background: url(sprites/plant.png) 0 0 / 100% 100% no-repeat; }
+.of-plant::after { display: none; }
+/* стол: дерево как стол на кухне, обводка макета */
+.of-desk > svg:first-child g, .of-desk-top g { stroke: #131218; }
+.of-desk > svg:first-child path:nth-child(1) { fill: #d6a467; }
+.of-desk > svg:first-child path:nth-child(2) { fill: #b07d48; }
+.of-desk > svg:first-child path:nth-child(3) { fill: #8a5f33; }
+.of-desk > svg:first-child path:nth-child(4) { stroke: #8a5f33; }
+.of-desk::after { content: ""; position: absolute; left: 3%; right: 3%; bottom: -4px; height: 5px; z-index: -1; background: #00000040; }
+
+/* ---------- 1.59: на телефоне ничего не налезает ----------
+   кухня: плашка перерыва — наверх по центру (на полосу потолка), кнопка «Вернуться раньше» остаётся слева;
+   бюро: плашка с таймером начальника — в правый верхний угол, имя и полоска терпения над начальником видны;
+   джойстик: пока его не держишь — полупрозрачный, сквозь него видно автомат и лоток с банкой. */
+@media (max-width: 600px) {
+  #scene.on-break .k-status { top: 4px; left: auto; right: 8px; transform: none; }   /* 1.62: справа, слева — кнопка «Вернуться раньше» */
+  #scene.office-on .scene-chips { top: 40px; left: auto; right: 6px; align-items: flex-end; max-width: 46%; }
+  .k-joy { left: 8px; bottom: 6px; width: 76px; height: 76px; }
+  .k-joy i { width: 34px; height: 34px; margin: -17px 0 0 -17px; }
+}
+.k-joy { opacity: .55; transition: opacity .15s; }
+.k-joy.held { opacity: 1; }
+
+/* ---------- 1.61: «После смены» в стиле макета ---------- */
+/* люди — с макета (hallMan, в своей одежде); ростом с дверь; идут лицом туда, куда идут */
+#scene .o-crew .crew-member:has(> .cm-inner > .hm) { width: 5.2% !important; margin-left: -2.6% !important; }
+.o-crew .crew-member:not(.face-left) .hm.p5 { scale: -1 1; }
+/* небо — полосами, как в пиксель-арте; к утру светлеет так же */
+.o-sky { background: linear-gradient(180deg, #121a28 0 22%, #162031 22% 44%, #1c283b 44% 66%, #243246 66%); }
+.o-sky::after { background: linear-gradient(180deg, #56677e 0 22%, #6b7787 22% 44%, #8a8b91 44% 66%, #b0aaa2 66%); }
+.o-snow i { border-radius: 0; }
+/* стена склада: профлист в цветах стен макета, тёмный карниз и цоколь */
+.o-building { background: repeating-linear-gradient(90deg, #8f8987 0 11px, #7a7472 11px 13px, #a19b9a 13px 14px); border-top: 4px solid #2b2d34;
+  box-shadow: inset 0 3px 0 #5b6068, inset 0 -7px 0 #6e6866, inset 0 -9px 0 #2b2d34; }
+.o-sign { background: #e4e4e0; border: 2px solid #131218; border-radius: 0; box-shadow: inset 0 2px 0 #f4f4f0, inset 0 -2px 0 #b9b9b4; }
+.o-sign b { color: #131218; }
+.o-wins i { border: 2px solid #131218; box-shadow: inset 2px 2px 0 #f6ecc0; }
+.outro.morning .o-wins i { box-shadow: inset 2px 2px 0 #a9b4b9; }
+.o-door { border: 3px solid #3a3d45; border-bottom: 0; outline: 2px solid #131218; box-shadow: inset 3px 3px 0 #f4e7b6; }
+.o-door::after { border: 1px solid #131218; }
+.o-lamp { background: #3a3d45; box-shadow: 0 0 0 1px #131218; }
+.o-lamp i { background: #3a3d45; box-shadow: 0 0 0 1px #131218; }
+.o-lamp i::after { border: 1px solid #131218; }
+/* дорога — асфальт с крошкой, разметка ровными штрихами; тротуар — плитка из пола склада */
+.o-road { background: #2f3336 url(sprites/asphalt.png) 0 0 / 32px 32px repeat; border-top: 4px solid #8d9193; box-shadow: inset 0 2px 0 #b9bab4, inset 0 4px 0 #131218; }
+.o-road::after { opacity: 1; background: repeating-linear-gradient(90deg, #cfccbf 0 26px, transparent 26px 52px); }
+.o-walk { background: repeating-linear-gradient(90deg, transparent 0 54px, #6e7069 54px 56px), url(sprites/floor.webp) 0 0 / auto 220% repeat;
+  border-top: 5px solid #c6c8c2; box-shadow: inset 0 2px 0 #131218, inset 0 6px 0 #00000026; }
+/* бус: тот же рисунок, но без сглаживания краёв и с обводкой макета; тень — ровная */
+.o-bus .ob-art, .ob-driver svg { shape-rendering: crispEdges; }
+.o-bus .ob-art > g { stroke: #131218; stroke-width: 1.8; }
+.o-bus::after { border-radius: 0; height: 6%; background: #0b0d0e55; }
+.ob-cab, .ob-win { border-radius: 0; }
+.ob-door { background: #e4e4e0; border: 2px solid #131218; box-shadow: inset 2px 2px 0 #f6f6f2, inset -2px 0 0 #bfc1bb; }
+.ob-dwin { box-shadow: inset 2px 2px 0 #3c4a52; }
+.ob-head { border-color: #131218; }
+/* ночью стена темнее, к утру светлеет вместе с небом */
+.o-building { filter: brightness(.78); transition: filter 6s linear; }
+.outro.morning .o-building { filter: brightness(1); }
+/* телефон: часы и «Пропустить» — на небо, не на вывеску и дверь */
+@media (max-width: 600px) {
+  #scene .o-clock { top: 6px; }
+  #scene.outro-on .scene-chips { top: 6px; }
+}
+/* ---------- 1.62: телефон, кухня — «Вернуться раньше» в левом верхнем углу, над табличкой AUTOMATY, а не на ней ---------- */
+@media (max-width: 600px) {
+  #scene.on-break .scene-chips { top: 4px; left: 8px; }
+}
+
+/* ---------- 1.65: выгрузка и отгрузка без поломок ----------
+   Спуски из прицепов: картинка incline.png уже с прямыми бортами — старая обрезка трапецией делала из бортов «юбки»; убрана.
+   Спуск кончается на середине сборной ленты, а не торчит под ней. Сборная лента слева — с красным упором, а не обрывом.
+   Средний поддон на выгрузке стоял под лентой — переехал на свободный пол. Чёрный поддон на отгрузке лежит на полу целиком,
+   а не стоит наискось за краем экрана. */
+#scene .zv-incline { clip-path: none !important; top: 35.3%; bottom: auto !important; height: 17% !important; }
+#scene .zv-feeder::before { content: ""; position: absolute; z-index: 3; left: calc(var(--sw, 390px) * -0.008); top: 34%; width: calc(var(--sw, 390px) * 0.01); height: 38%;
+  background: #c8302b; box-shadow: inset 2px 0 #e04a3c, inset -2px 0 #8e1f1d, 0 0 0 2px #131218; pointer-events: none; }
+#scene .zv-unload .zv-pallet.p2 { left: 47%; bottom: 21%; }
+#scene .zv-blackpallet { left: 84%; bottom: 31%; width: calc(var(--sw, 390px) * 0.1); height: calc(var(--sw, 390px) * 0.022); transform: none; border: 2px solid #131218; border-radius: 0;
+  background: repeating-linear-gradient(90deg, #2a2d30 0 calc(var(--sw, 390px) * 0.012), #121316 calc(var(--sw, 390px) * 0.012) calc(var(--sw, 390px) * 0.02)); box-shadow: 0 -3px 0 #3a3e42; }
+
+/* ---------- 1.66: новые люди (рисует ppSheet в game/01-core.js): лист 66×47, кадр 22×47, увеличение без сглаживания ---------- */
+.hm { aspect-ratio: 22 / 47 !important; image-rendering: pixelated; }
