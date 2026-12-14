@@ -1162,11 +1162,14 @@ html.lite #scene .belt-live .bl-a > b, html.lite #scene .zv-roller, html.lite #s
 /* ---------- 1.71: люди на «скелете» (rgFrame в game/01-core.js): лист 19 поз × 3 вида, кадр 22×47 ----------
    Столбец --hc: 0–1 стоит/дышит, 2–5 шаг, 6–7 наклон, 8 с коробкой, 9–12 шаг с коробкой, 13 ставит, 14 радость, 15 пьёт, 16–17 чинит, 18 сканирует.
    Строка --hr: 0 — ¾ спереди, 1 — боком, 2 — спиной. Рисунок смотрит влево; вправо — зеркало. */
+/* JS (rgCheckCss) сверяет --rig-sheet со своим листом: старый CSS к новому листу не прилипнет и наоборот — только .hm.rg */
+:root { --rig-sheet: 2; }
 @property --hc { syntax: "<integer>"; inherits: false; initial-value: 0; }
-.hm, #scene .crew-member .hm, .of-player .hm, .k-person.k-hm .hm { background-size: 1900% 300%; background-repeat: no-repeat;
-  background-position: calc(var(--hc) * 100% / 18) calc(var(--hr, var(--hr0, 0)) * 50%);
-  animation: hmIdle 3.4s steps(1) infinite; animation-delay: var(--ad, 0s); }
-.hm.back { --hr0: 2; }
+.hm.rg, #scene .crew-member .hm.rg, .of-player .hm.rg, .k-person.k-hm .hm.rg { background-size: 1900% 300%; background-repeat: no-repeat;
+  background-position: calc(var(--hc) * 100% / 18) calc(var(--hr, var(--hr0, 0)) * 50%); }
+/* анимация по умолчанию — на самом слабом селекторе: иначе #scene… перебивает состояния (шаг, коробка, наклон) */
+.hm.rg { animation: hmIdle 3.4s steps(1) infinite; animation-delay: var(--ad, 0s); }
+.hm.rg.back { --hr0: 2; }
 .hm-box { display: none !important; }
 @keyframes hmIdle { 0% { --hc: 0; } 55% { --hc: 1; } }
 @keyframes hmWalk4 { 0% { --hc: 2; } 25% { --hc: 3; } 50% { --hc: 4; } 75% { --hc: 5; } }
@@ -1175,25 +1178,25 @@ html.lite #scene .belt-live .bl-a > b, html.lite #scene .zv-roller, html.lite #s
 @keyframes hmPlace { 0% { --hc: 8; } 22% { --hc: 13; } 78% { --hc: 6; } 100% { --hc: 0; } }
 @keyframes hmRepair { 0% { --hc: 16; } 50% { --hc: 17; } }
 @keyframes hmTurn { from { scale: .3 1; } to { scale: 1 1; } }
-.crew-member.carrying .hm { animation: none; --hc: 8; }
-.crew-member.drinking .hm, .k-person.drinking .hm { animation: none; --hc: 15; }
-.crew-member.cheer .hm { animation: none; --hc: 14; }
-.crew-member.scan .hm { animation: none; --hc: 18; }
-.crew-member.repair .hm { animation: hmRepair .5s steps(1) infinite; }
-.crew-member.bend .hm { animation: hmBend .45s steps(1) both; }
-.crew-member.bend.carrying .hm { animation: hmPlace .45s steps(1) both; }
-.crew-member.walking .hm { animation: hmWalk4 .62s steps(1) infinite; animation-delay: 0s; }
-.crew-member.walking.carrying .hm { animation: hmCarry4 .68s steps(1) infinite; }
+.crew-member.carrying .hm.rg { animation: none; --hc: 8; }
+.crew-member.drinking .hm.rg, .k-person.drinking .hm.rg { animation: none; --hc: 15; }
+.crew-member.cheer .hm.rg { animation: none; --hc: 14; }
+.crew-member.scan .hm.rg { animation: none; --hc: 18; }
+.crew-member.repair .hm.rg { animation: hmRepair .5s steps(1) infinite; }
+.crew-member.bend .hm.rg { animation: hmBend .45s steps(1) both; }
+.crew-member.bend.carrying .hm.rg { animation: hmPlace .45s steps(1) both; }
+.crew-member.walking .hm.rg { animation: hmWalk4 .62s steps(1) infinite; animation-delay: 0s; }
+.crew-member.walking.carrying .hm.rg { animation: hmCarry4 .68s steps(1) infinite; }
 /* куда смотрит: идёт вбок — профиль, вглубь — спиной, к нам — лицом; дошёл до клетки или холодильника — стоит спиной */
 .crew-member.away { --hr: 2; }
 .crew-member.walking { --hr: 1; }
 .crew-member.walking[data-v="b"] { --hr: 2; }
 .crew-member.walking[data-v="f"] { --hr: 0; }
-.crew-member.walking:not(.face-left) .hm, .crew-member.bot:not(.face-left) .hm { scale: -1 1; }
+.crew-member.walking:not(.face-left) .hm.rg, .crew-member.bot:not(.face-left) .hm.rg { scale: -1 1; }
 /* тело больше не качается целиком — движение в кадрах; разворот — короткое сжатие по ширине */
-.crew-member .cm-inner:has(> .hm), .crew-member.walking .cm-inner:has(> .hm), .crew-member.bend .cm-inner:has(> .hm), .crew-member.repair .cm-inner:has(> .hm) { animation: none; }
-.crew-member.turn .cm-inner:has(> .hm) { animation: hmTurn .18s ease-out; }
-.crew-member.cheer .cm-inner:has(> .hm) { animation: cheer .45s ease-out 3; }
+.crew-member .cm-inner:has(> .hm.rg), .crew-member.walking .cm-inner:has(> .hm.rg), .crew-member.bend .cm-inner:has(> .hm.rg), .crew-member.repair .cm-inner:has(> .hm.rg) { animation: none; }
+.crew-member.turn .cm-inner:has(> .hm.rg) { animation: hmTurn .18s ease-out; }
+.crew-member.cheer .cm-inner:has(> .hm.rg) { animation: cheer .45s ease-out 3; }
 
 /* ---------- 1.71: все посылки — пиксельные картинки из tools/make_boxes.py (раньше только обычная, остальные были плоскими CSS-коробками) ---------- */
 #scene .box-heavy, #scene .box-fragile, #scene .box-express, #scene .box-lost { background: 0 0 / 100% 100% no-repeat !important; border: 0 !important; border-radius: 0; box-shadow: none !important; image-rendering: pixelated; }

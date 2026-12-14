@@ -14,7 +14,7 @@ const $ = id => document.getElementById(id);
 const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
 const SAVE_KEY = "dpd-warehouse-tycoon-v1";
 const SAVE_VERSION = 4;
-const BUILD = "1.69.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+const BUILD = "1.71.1";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
 const CODE_PREFIX = "DPDWT2:";
 const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
 const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
@@ -218,8 +218,7 @@ const hx = c => { c = String(c || "").replace("#", ""); if (c.length === 3) c = 
 // волосы H/h/g, кожа S/s/z, кофта C/c/x, рукава R/r/q, штаны P/p/o, обувь B/b — свет/основной/тень; глаз e, рот m).
 // Лист 66×47: три кадра по 22 точки (стоит, шаг, шаг), браузер увеличивает его без сглаживания. Не нужен сервер:
 // всё рисуется в коде. Образцы и то же самое на Python — tools/people_art.py и tools/people_render.py.
-const PP = { HEAD: ["....KKKKKK.....","...KhHHHhhK....","..KhHHhhhhgK...",".KHhSShhhhggK..",".KSSSShhhsggK..",".KSeSSshhzsgK..","KzSSSSssggggK..",".KSSmSzsgggK...","..KzzssKKKK....","...KKzsK......."], HEAD_BACK: ["....KKKKKK.....","...KhHHHhhK....","..KhHHhhhhgK...","..KhhHhhhhggK..",".KhhhhhhhhggK..",".KshhhhhhhgsK..",".KzhhhhhhhggK..","..KghhhhhggK...","..KKzssssKK....","...KKzsKK......"], BODY: ["..KKqrrrKK....",".KrRRRqcrRRK..","KrRRrrcCcrRrK.","KrRrrcCCcqrrK.","KqrrqCLwccqrK.","KxqqKCwwcKqqK.","KszKxCCCccKzK.","KszKxCCccxKzK.","KszKxCccccKzK.","KszKxcccccKzK.","KssKxcccccKsK.","KzzzKxxxxxKzK.",".KKKKooooooKK.","...KpPPppoK..."], BODY_BACK: ["..KKqrrrKK....",".KrRRRccrRRK..","KrRRrcCCcrRrK.","KrRrcCCCcqrrK.","KqrqcCwLccqrK.","KxqKcCwwcKqqK.","KszKxCCCccKzK.","KszKxCCccxKzK.","KszKxCccccKzK.","KszKxcccccKzK.","KssKxcccccKsK.","KzzzKxxxxxKzK.",".KKKKooooooKK.","...KpPPppoK..."],
-  LEGS: { s: ["...KpPPKppK...","...KpPPKppK...","...KpPoKpoK...","...KpPoKpoK...","...KpPoKpoK...","...KpPoKpoK...","...KpPoKpoK...","...KpPoKpoK...","...KpPoKpoK...","...KpPoKpoK...","...KpPoKpoK...","...KpPoKpoK...","...KpPoKpoK...","...KpPoKpoK...","...KpPoKooK...","...KKKKKKKK...","..KbBbbKKBbK..","..KKKKKKKKKK.."], a: ["...KpPPKppK...","...KpPPKppK...","...KpPoKpoK...","..KpPoKKKPoK..","..KpPoK.KPoK..","..KpPoK.KPoK..",".KpPoK...KPoK.",".KpPoK...KPoK.",".KpPoK...KPoK.",".KpPoK...KPoK.",".KpPoK...KPoK.","KpPoK....KpoK.","KpPoK....KpoK.","KpPoK....KpoK.","KpPoK....KpoK.","KKKKK....KKKK.","KbBbbK...KbBK.","KKKKKK...KKKK."], b: ["...KpPPKppK...","...KpPPKppK...","...KpPoKpoK...","...KpPoKpoK...","...KpPoKpoK...","....KpPoKoK...","....KpPoKoK...","....KpPoKoK...","....KpPoKoK...","....KpPoKoK...","....KpPoKoK...","....KpPoKoK...","....KpPoKoK...","....KpPoKoK...","....KpPoKoK...","....KKKKKKK...","...KbBbbbbK...","...KKKKKKKK..."] } };
+// 1.71: старые точечные рисунки PP заменены «скелетом» ниже (rgFrame); от 1.66 остался выбор одежды ppOpts.
 const PP_ORANGE = "#f07a1f", PP_FW = 22, PP_FH = 47;
 const ppSh = (c, k) => c.map(v => Math.max(0, Math.min(255, Math.round(v * k))));
 const ppHash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
@@ -240,74 +239,211 @@ function ppOpts(L, pose) {
   o.scanner = pose === "p1" && !casual;
   return o;
 }
-function ppHead(o, back) {
-  const g = (back ? PP.HEAD_BACK : PP.HEAD).map(r => r.split(""));
-  const put = (x, y, ch) => { if (g[y] && x >= 0 && x < g[y].length) g[y][x] = ch; };
-  const st = o.style;
-  if (st === "bald") for (let y = 1; y < 6; y++) g[y].forEach((ch, x) => { if ("hHg".includes(ch) && !(y >= 4 && x >= 9)) g[y][x] = ch === "H" ? "S" : "s"; });
-  if (st === "long" || st === "neck" || st === "mid") for (const y of [7, 8, 9]) for (let x = 8; x < 12; x++) if ("Kzs.".includes(g[y][x])) g[y][x] = x < 11 ? "g" : "K";
-  if (st === "buzz") { g[0] = "...............".split(""); g[1] = "....KKKKKK.....".split(""); }
-  if (st === "curly" || st === "bun") { g[0] = "...KKKKKKK.....".split(""); g[1] = "..KhHHHhhhK....".split(""); g[2] = ".KhHHhhhhhgK...".split(""); }
-  if (st === "hood") {
-    const m = { H: "C", h: "c", g: "x" };
-    g.forEach((r, y) => r.forEach((ch, x) => { if (m[ch]) g[y][x] = m[ch]; }));
-    if (!back) put(2, 4, "C");
-    g[8] = (back ? "..KxxxxxxxK...." : "..KzzssKxxK....").split("");
-  } else if (st === "beanie") {
-    for (let y = 0; y < 4; y++) g[y].forEach((ch, x) => { if ("hHg".includes(ch) || (y < 3 && "sSz".includes(ch))) g[y][x] = y < 3 ? ({ H: "N", h: "n", g: "O", S: "N", s: "n", z: "O" })[ch] : "N"; });
-  }
-  if (o.top === "hoodie" && st !== "hood") g[9] = (back ? "...KcxxxcK....." : "...KKzsKcxK....").split("");
-  if (o.beard && !back) for (const y of [6, 7]) for (let x = 2; x < 7; x++) if ("sSzm".includes(g[y][x]) && !(y === 6 && x < 4)) g[y][x] = "g";
-  if (o.muffs && !back) { for (const y of [4, 5, 6]) for (const x of [8, 9, 10]) put(x, y, "E"); put(9, 4, "F"); for (const y of [1, 2, 3]) put(9, y, "E"); }
-  if (o.muffs && back) { for (const y of [4, 5, 6]) for (const x of [2, 3, 10, 11]) put(x, y, "E"); for (let x = 4; x < 10; x++) put(x, 1, "E"); }
-  return g.map(r => r.join(""));
+// ---- 1.71: люди на «скелете». Кадр по-прежнему 22×47 точек (та же плотность, что у фона), но человек собирается
+// из костей: таз, корпус, голова, руки и ноги с суставами. Три вида — ¾ спереди, боком, со спины (строки листа),
+// 19 поз (столбцы): стоит ×2 (дыхание), шаг ×4, наклон ×2, несёт коробку, шаг с коробкой ×4, ставит, радость,
+// пьёт, чинит ×2, сканирует. Рисуется один раз на внешность и кешируется (hmURL), в игре — только смена кадров в CSS.
+const RG = { W: 22, H: 47, PSI: [30, 90, 150] };
+const RG_POSES = (() => {
+  const base = { pitch: 0, br: 0, lh: 0, lk: 0, rh: 0, rk: 0, la: 4, le: 8, ra: -3, re: 8, sp: 0, box: 0, hold: "" };
+  const walk = [
+    { lh: 24, lk: 6, rh: -20, rk: 16, la: -20, le: 10, ra: 22, re: 14 },
+    { lh: 4, lk: 2, rh: 6, rk: 46, la: 2, le: 8, ra: 2, re: 8 },
+    { rh: 24, rk: 6, lh: -20, lk: 16, ra: -20, re: 10, la: 22, le: 14 },
+    { rh: 4, rk: 2, lh: 6, lk: 46, la: 2, le: 8, ra: 2, re: 8 }];
+  const carry = { la: 24, le: 62, ra: 24, re: 62, box: 1, pitch: -4 };
+  const list = [
+    {}, { br: 1, la: 6, ra: -1 },                                                     // 0–1 стоит, дышит
+    ...walk,                                                                          // 2–5 шаг
+    { lh: 38, lk: 58, rh: 30, rk: 50, pitch: 24, la: 30, le: 14, ra: 24, re: 18 },    // 6 тянется вниз
+    { lh: 72, lk: 112, rh: 64, rk: 104, pitch: 32, la: 20, le: 12, ra: 14, re: 14 },  // 7 присел у ленты
+    { ...carry },                                                                     // 8 стоит с коробкой
+    ...walk.map(w => ({ ...w, ...carry, pitch: -3 })),                                // 9–12 идёт с коробкой
+    { ...carry, lh: 70, lk: 108, rh: 62, rk: 100, pitch: 26, la: 50, le: 40, ra: 50, re: 40 },   // 13 ставит
+    { la: 150, le: 14, ra: 150, re: 14, sp: 26 },                                     // 14 радость
+    { la: 38, le: 118, hold: "can" },                                                 // 15 пьёт
+    { lh: 26, lk: 40, rh: 18, rk: 32, pitch: 22, la: 58, le: 30, ra: 48, re: 24, hold: "tool" },  // 16 чинит
+    { lh: 26, lk: 40, rh: 18, rk: 32, pitch: 22, la: 40, le: 46, ra: 70, re: 6, hold: "tool" },   // 17
+    { la: 66, le: 12, hold: "scan" }];                                                // 18 сканирует
+  return list.map(p => ({ ...base, ...p }));
+})();
+const RG_N = RG_POSES.length;
+// головы 8×8: h волосы (H свет, g тень), S/s/z кожа, e глаз, m рот, a ухо
+const RG_HEAD = {
+  30: ["..hhhh..", ".hHHhhh.", "hHhhhhhh", "hSSSsshh", "SeSesahh", "SSSszahh", ".mSsszh.", "..zsz..."],
+  90: ["..hhhh..", ".hHHhhh.", ".hhhhhhh", ".SSshhhh", ".eSszahh", "SSsszahh", ".mSszhh.", "..zsz..."],
+  150: ["..hhhh..", ".hHHhhh.", "hHhhhhhh", "hhhhhhhh", "ahhhhhha", "zhhhhhhz", ".hhhhhh.", "..zssz.."]
+};
+function rgHead(psi, o) {
+  const g = RG_HEAD[psi].map(r => r.split("")), st = o.style, back = psi === 150;
+  const each = f => g.forEach((r, y) => r.forEach((ch, x) => { const n = f(ch, x, y); if (n) r[x] = n; }));
+  const top = [["........"], ...g];   // запасная строка сверху для пучка и шапки
+  if (st === "bald") each((ch, x, y) => "hHg".includes(ch) && (y < 3 || x < 5 || back && y < 4) ? (y < 2 ? "S" : "s") : 0);
+  if (st === "buzz") each((ch, x, y) => "hH".includes(ch) ? (y === 0 ? "." : "g") : 0);
+  if (st === "long" || st === "neck" || st === "mid") { g[6][back ? 1 : 5] = "h"; g[6][6] = "h"; g[7][back ? 1 : 5] = "h"; g[7][6] = "g"; if (back) g[7] = ".hhhhhh.".split(""); }
+  if (st === "curly") each((ch, x, y) => ch === "h" && (x + y) % 2 ? "H" : 0);
+  if (st === "beanie") each((ch, x, y) => y < 3 && ch !== "." ? (y === 2 ? "O" : x < 3 ? "N" : "n") : 0);
+  if (st === "hood") each((ch, x, y) => "hHg".includes(ch) ? ({ h: "c", H: "C", g: "x" })[ch] : (y > 2 && y < 7 && (back ? false : x === 6) ? "x" : 0));
+  if (o.beard && !back) each((ch, x, y) => y >= 5 && "sSzm".includes(ch) && x < 5 ? "g" : 0);
+  if (o.muffs) each((ch, x, y) => ch === "a" ? "E" : (y === 0 && ch !== "." && (back || x === 5) ? "E" : 0));
+  const rows = g.map(r => r.join(""));
+  if (st === "bun") rows.unshift(back ? "...hh..." : ".....hh.");
+  else rows.unshift(top[0][0]);
+  return rows;
 }
-function ppBody(o, back) {
-  const g = (back ? PP.BODY_BACK : PP.BODY).map(r => r.split(""));
-  const put = (x, y, ch) => { if (g[y] && x >= 0 && x < g[y].length) g[y][x] = ch; };
-  const arm = (y, f) => g[y].forEach((ch, x) => { if (x < 4 || x > 10) f(ch, x); });
-  const L1 = o.top === "jacket" ? { s: "c", S: "C", z: "x" } : { s: "r", S: "R", z: "q" };
-  for (let y = 6; y < 10; y++) arm(y, (ch, x) => { if (L1[ch]) g[y][x] = L1[ch]; });                       // длинный рукав
-  if (o.top !== "jacket") g.forEach((r, y) => r.forEach((ch, x) => { if (ch === "w" || ch === "L") g[y][x] = "c"; }));
-  if (o.top === "hoodie" && !back) for (let x = 5; x < 10; x++) put(x, 9, "x");                              // карман
-  if (o.top === "puffer") for (let y = 1; y < 10; y += 2) arm(y, (ch, x) => { if (ch === "r" || ch === "R") g[y][x] = "q"; });
-  if (o.top === "jacket") g.forEach((r, y) => r.forEach((ch, x) => {                                          // красный верх, чёрный низ
-    if (y < 5 && "Ccx".includes(ch)) g[y][x] = { C: "R", c: "r", x: "q" }[ch];
-    if (ch === "L") g[y][x] = y < 5 ? "r" : "c";
-    if (y >= 5 && ch === "w") g[y][x] = "c";
-  }));
-  if (o.vest) {
-    const span = y => y === 0 ? [4, 7] : y < 4 ? [2, 10] : [4, 9], m = { C: "V", R: "V", c: "v", r: "v", w: "v", L: "v", x: "u", q: "u" };
-    for (let y = 0; y < 12; y++) { const [a, b] = span(y); for (let x = a; x <= b; x++) if (m[g[y][x]]) g[y][x] = m[g[y][x]]; }
-    for (const y of [7, 10]) for (let x = 4; x < 10; x++) if ("Vvu".includes(g[y][x])) g[y][x] = "Y";
-  }
-  if (o.gloves) for (const y of [10, 11]) arm(y, (ch, x) => { if ("sSz".includes(ch)) g[y][x] = ch === "z" ? "J" : "G"; });
-  if (o.scanner && !back) { put(0, 9, "K"); put(1, 9, "K"); put(0, 10, "D"); put(0, 11, "K"); put(1, 10, "Q"); }
-  return g.map(r => r.join(""));
-}
-function ppPalette(o) {
-  const p = { K: [19, 18, 24], e: [26, 20, 22], Y: [185, 188, 184], G: [201, 203, 196], J: [154, 157, 150], Q: [229, 43, 60], D: [37, 41, 44] };
-  const tri = (k, lo, mid, hi, up = 1.22) => { const c = hx(k) || [60, 60, 60]; p[lo] = ppSh(c, 0.72); p[mid] = c; p[hi] = ppSh(c, up); };
-  tri(o.hair, "g", "h", "H", 1.45); tri(o.skin, "z", "s", "S"); tri(o.shirt, "x", "c", "C"); tri(o.sleeve, "q", "r", "R"); tri(o.pants, "o", "p", "P");
-  p.m = ppSh(hx(o.skin) || [214, 163, 124], 0.62); p.w = [233, 232, 226]; p.L = [216, 41, 58];
-  const vc = hx(o.vest || PP_ORANGE); p.V = ppSh(vc, 1.12); p.v = vc; p.u = ppSh(vc, 0.8);
-  const mc = hx(o.muffs || "#2a2a30"); p.E = mc; p.F = ppSh(mc, 1.6);
-  const bc = hx("#1d1e22"); p.n = bc; p.N = ppSh(bc, 1.35); p.O = ppSh(bc, 0.75);
-  const sc = hx(o.shoe); p.b = sc; p.B = ppSh(sc, 1.8);
-  return p;
-}
-function ppSheet(pose, L) {
-  const back = !!HM_BACK[pose], o = ppOpts(L, pose), pal = ppPalette(o);
-  const head = ppHead(o, back), body = ppBody(o, back);
-  const c = document.createElement("canvas"); c.width = PP_FW * 3; c.height = PP_FH;
-  const x = c.getContext("2d"), d = x.createImageData(c.width, c.height), px = d.data;
-  ["s", "a", "b"].forEach((leg, f) => {
-    const legs = o.stripe ? PP.LEGS[leg].map(r => r.replace(/P/g, "Y")) : PP.LEGS[leg];
-    const rows = head.concat(body, legs), w = Math.max(...rows.map(r => r.length));
-    const ox = f * PP_FW + ((PP_FW - w) >> 1), oy = PP_FH - rows.length;
-    rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) { const col = pal[r[i]]; if (!col) continue;
-      const k = ((oy + j) * c.width + ox + i) * 4; px[k] = col[0]; px[k + 1] = col[1]; px[k + 2] = col[2]; px[k + 3] = 255; } });
+const rgLerp = (pts, t) => { for (let i = 1; i < pts.length; i++) if (t <= pts[i][0]) { const [a, va] = pts[i - 1], [b, vb] = pts[i]; return va + (vb - va) * (t - a) / (b - a); } return pts[pts.length - 1][1]; };
+const RG_TW = [[-0.1, 3], [0.1, 3.2], [0.35, 3.1], [0.7, 3.6], [0.86, 3.9], [0.95, 3.4], [1.02, 2]], RG_TD = [[-0.1, 2.4], [0.5, 2.6], [0.8, 2.9], [1.02, 1.8]];
+function rgFrame(psi, P, o, pal, out, ox, oy, stride) {
+  const W = RG.W, H = RG.H, R = Math.PI / 180, cs = Math.cos(psi * R), sn = Math.sin(psi * R), CX = 11;
+  const dir = (a, sp, side) => [side * Math.sin(sp * R), Math.sin(a * R) * Math.cos(sp * R), Math.cos(a * R) * Math.cos(sp * R)];
+  const add = (p, d, k) => [p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k];
+  // кости в координатах тела: [вправо, вперёд, вниз], ноль — таз
+  const pitch = P.pitch * R, L = 13.2;
+  const spine = t => [0, t * L * Math.sin(pitch), -t * L * Math.cos(pitch) - (t > 0.55 ? P.br * (t - 0.55) / 0.45 : 0)];
+  const legs = [-1, 1].map(side => {
+    const a = (side < 0 ? P.lh : P.rh), k = (side < 0 ? P.lk : P.rk), spl = side * 0.8 * Math.sin(Math.min(k, 90) * R);
+    const hip = [side * 1.9, 0, 0.6], knee = add(hip, [spl, Math.sin(a * R), Math.cos(a * R)], 9.2), ank = add(knee, [-spl * 0.4, Math.sin((a - k) * R), Math.cos((a - k) * R)], 8.6);
+    return { side, hip, knee, ank, toe: add(ank, [0, 1, 0], 2.6) };
   });
+  const shift = 44.2 - Math.max(...legs.map(l => l.ank[2] + 0.7));     // ноги стоят на полу: тело само опускается и поднимается
+  const arms = [-1, 1].map(side => {
+    const a = side < 0 ? P.la : P.ra, e = side < 0 ? P.le : P.re, s = spine(0.9);
+    const sh = [side * 4.4, s[1], s[2] + 0.6], el = add(sh, dir(a, P.sp, side), 7), hand = add(el, dir(a + e, P.sp * 0.5, side), 6.1);
+    return { side, sh, el, hand };
+  });
+  const pj = p => [CX - p[0] * cs - p[1] * sn, p[2] + shift], dp = p => -p[0] * sn + p[1] * cs;
+  // кусок рисунка: маска + цвета; потом свет слева-сверху, тень справа-снизу и тёмная обводка вокруг
+  const frame = new Uint8ClampedArray(W * H * 4);
+  const part = () => ({ m: new Uint8Array(W * H), c: new Array(W * H), f: new Uint8Array(W * H) });
+  const put = (pt, x, y, col, flat) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W || y >= H) return; const i = y * W + x; pt.m[i] = 1; pt.c[i] = col; pt.f[i] = flat ? 1 : 0; };
+  const cap = (pt, a, b, r, col) => {
+    const x0 = Math.floor(Math.min(a[0], b[0]) - r), x1 = Math.ceil(Math.max(a[0], b[0]) + r), y0 = Math.floor(Math.min(a[1], b[1]) - r), y1 = Math.ceil(Math.max(a[1], b[1]) + r);
+    const dx = b[0] - a[0], dy = b[1] - a[1], ll = dx * dx + dy * dy || 1e-6;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const px = x + 0.5, py = y + 0.5, t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / ll));
+      if (Math.hypot(px - a[0] - dx * t, py - a[1] - dy * t) <= r) put(pt, x, y, col);
+    }
+  };
+  const blit = pt => {
+    const inM = (x, y) => x >= 0 && y >= 0 && x < W && y < H && pt.m[y * W + x];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (pt.m[i]) {
+        let c = pt.c[i];
+        if (!pt.f[i]) { const lit = !inM(x - 1, y) || !inM(x, y - 1), dk = !inM(x + 1, y) || !inM(x, y + 1); if (lit && !dk) c = ppSh(c, 1.2); else if (dk && !lit) c = ppSh(c, 0.76); }
+        frame.set([c[0], c[1], c[2], 255], i * 4);
+      } else if (inM(x - 1, y) || inM(x + 1, y) || inM(x, y - 1) || inM(x, y + 1)) frame.set([19, 18, 24, 255], i * 4);
+    }
+  };
+  // тень на полу
+  const fx = (pj(legs[0].ank)[0] + pj(legs[1].ank)[0]) / 2;
+  for (let x = Math.round(fx - 6); x <= Math.round(fx + 5); x++) for (const y of [45, 46]) if (x >= 0 && x < W && (y === 46 || Math.abs(x + 0.5 - fx) < 4.5)) frame.set([12, 10, 16, 70], (y * W + x) * 4);
+  const parts = [];
+  // ноги
+  legs.forEach(l => {
+    const far = dp(l.hip) < 0 && Math.abs(sn) > 0.5, pt = part(), k = far ? 0.8 : 1;
+    const pc = ppSh(pal.pants, k), A = pj(l.hip), Kn = pj(l.knee), An = pj(l.ank);
+    cap(pt, A, Kn, 1.8, pc); cap(pt, Kn, An, 1.6, pc);
+    cap(pt, [Kn[0] - 0.2, Kn[1] - 0.6], [Kn[0], Kn[1] + 0.8], 0.7, ppSh(pal.pants, k * 0.85));       // складка на колене
+    if (o.stripe && !far) { const off = Math.abs(sn) > 0.5 ? 0 : l.side * -cs * 1.1; cap(pt, [A[0] + off, A[1] + 1], [An[0] + off, An[1] - 1], 0.35, pal.refl); }
+    const b1 = pj(add(l.ank, [0, 0, 1], 0.7)), b2 = pj(add(l.toe, [0, 0, 1], 0.7));
+    cap(pt, b1, b2, 1.3, ppSh(pal.boot, k)); cap(pt, [b1[0], b1[1] + 1.1], [b2[0], b2[1] + 1.1], 0.4, ppSh(pal.boot, 1.9));   // подошва
+    parts.push({ d: -100 + dp(l.knee), pt });
+  });
+  // корпус: обходим позвоночник снизу вверх и закрашиваем ширину видимых граней
+  const torso = part(), tv = o.vest, jacket = o.top === "jacket", puffer = o.top === "puffer";
+  const tcol = (t, face, loc, y) => {
+    const side = face === "S" ? 0.84 : 1;
+    if (t < 0.06) return ppSh(pal.pants, side);
+    let c = pal.shirt, flat = false;
+    if (jacket) c = t > 0.48 ? pal.sleeve : pal.shirt;
+    if (puffer && y % 3 === 0) c = ppSh(c, 0.82);
+    if (!tv && face === "F" && o.top === "hoodie") {
+      if (t > 0.14 && t < 0.36 && Math.abs(loc) < 2.2) c = ppSh(c, t < 0.17 ? 0.7 : 0.88);
+      if (t > 0.66 && t < 0.88 && Math.abs(Math.abs(loc) - 0.9) < 0.45) c = ppSh(c, 1.5);
+    }
+    if (jacket && face === "F" && Math.abs(loc) < 0.45 && t < 0.9) c = [150, 152, 150];
+    const vest = tv && (face === "F" ? t < 0.86 && !(t > 0.6 && Math.abs(loc) < (t - 0.6) * 7) : face === "B" ? t < 0.9 : t < 0.8);
+    if (vest) {
+      c = pal.vest;
+      if (Math.abs(t - 0.27) < 0.04 || Math.abs(t - 0.5) < 0.04) c = pal.refl;
+      else if (face === "F" && Math.abs(loc) < 0.5) { c = ppSh(pal.vest, 0.78); flat = true; }
+    }
+    if (o.top !== "jacket" && face === "B" && t > 0.74 && Math.abs(loc) < 2.3) c = ppSh(pal.shirt, 0.9);    // капюшон на спине
+    if (face === "F" && t > 0.92) c = ppSh(pal.shirt, 0.8);                                                   // ворот
+    return [ppSh(c, side), flat];
+  };
+  const tpx = new Float32Array(W * H).fill(-1);
+  for (let t = -0.1; t <= 1.02; t += 0.02) {
+    const p = spine(t), [sx, sy] = pj(p), w = rgLerp(RG_TW, t), d = rgLerp(RG_TD, t), y = Math.floor(sy);
+    const fA = sx - w * cs - d * sn, fB = sx + w * cs - d * sn;          // перед: r = ±w, f = +d
+    const bA = sx - w * cs + d * sn, bB = sx + w * cs + d * sn;          // спина: f = −d
+    const lo = Math.min(fA, fB, bA, bB), hi = Math.max(fA, fB, bA, bB);
+    for (let x = Math.floor(lo); x <= Math.ceil(hi); x++) {
+      const px = x + 0.5; if (px < lo || px > hi) continue;
+      let face = "S", loc = 0;
+      if (cs > 0.2 && px >= Math.min(fA, fB) && px <= Math.max(fA, fB)) { face = "F"; loc = (sx - d * sn - px) / cs; }
+      else if (cs < -0.2 && px >= Math.min(bA, bB) && px <= Math.max(bA, bB)) { face = "B"; loc = (sx + d * sn - px) / cs; }
+      if (y < 0 || y >= H || x < 0 || x >= W) continue;
+      tpx[y * W + x] = t;
+      const [c, flat] = tcol(t, face, loc, y);
+      put(torso, x, y, c, flat);
+    }
+  }
+  parts.push({ d: 0, pt: torso });
+  // голова
+  const head = part(), nk = pj(spine(1.0)), hr = rgHead(psi, o), hx0 = Math.round(nk[0]) - (psi === 150 ? 4 : psi === 90 ? 5 : 4), hy0 = Math.round(nk[1]) - hr.length + 1;
+  const hpal = { h: pal.hair, H: ppSh(pal.hair, 1.45), g: ppSh(pal.hair, 0.72), S: ppSh(pal.skin, 1.12), s: pal.skin, z: ppSh(pal.skin, 0.82), a: ppSh(pal.skin, 0.8),
+    e: [26, 20, 22], m: ppSh(pal.skin, 0.66), E: pal.muff, N: ppSh(pal.beanie, 1.35), n: pal.beanie, O: ppSh(pal.beanie, 0.75), C: ppSh(pal.shirt, 1.2), c: pal.shirt, x: ppSh(pal.shirt, 0.75) };
+  put(head, Math.round(nk[0]) - 1, Math.round(nk[1]) + 1, ppSh(pal.skin, 0.78), true); put(head, Math.round(nk[0]), Math.round(nk[1]) + 1, ppSh(pal.skin, 0.78), true);
+  hr.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (hpal[r[i]]) put(head, hx0 + i, hy0 + j, hpal[r[i]], true); });
+  parts.push({ d: 0.1, pt: head });
+  // коробка в руках
+  if (P.box) {
+    const bx = part(), f0 = 2.8 + Math.max(0, Math.sin(pitch)) * 6, f1 = f0 + 6.2, hw = 4.7, by = spine(0.62)[2] + shift - 3.6, bh = 7;
+    const xs = [[-hw, f0], [hw, f0], [-hw, f1], [hw, f1]].map(([r, f]) => CX - r * cs - f * sn), lo = Math.min(...xs), hi = Math.max(...xs);
+    const near = cs > 0.2 ? Math.min(xs[2], xs[3]) : Math.max(xs[0], xs[1]);                         // ребро между гранями
+    const corner = sn > 0.2 ? Math.max(xs[2], xs[3]) : Math.min(xs[2], xs[3]);
+    for (let y = Math.floor(by); y < by + bh; y++) for (let x = Math.floor(lo); x <= Math.ceil(hi); x++) {
+      const px = x + 0.5; if (px < lo || px > hi) continue;
+      const top = y < by + 1.5, sideFace = Math.abs(sn) > 0.3 && (sn > 0 ? px > corner : px < corner);
+      let c = top ? ppSh(pal.box, 1.18) : sideFace ? ppSh(pal.box, 0.82) : pal.box;
+      if (top && Math.abs(px - (lo + hi) / 2) < 0.8) c = [214, 186, 140];                             // скотч
+      if (!top && !sideFace && y >= by + 3 && y < by + 5 && Math.abs(px - (lo + (sn > 0.3 ? corner : hi)) / 2) < 1.2) c = [232, 230, 222];   // наклейка
+      put(bx, x, y, c, true);
+    }
+    void near;
+    parts.push({ d: dp([0, (f0 + f1) / 2, 0]) + 0.2, pt: bx });
+  }
+  // руки
+  const sleeve = pal.sleeve;
+  arms.forEach(a => {
+    const far = dp(a.sh) < -1, k = far ? 0.8 : 1, pt = part(), S = pj(a.sh), E = pj(a.el), Hn = pj(a.hand);
+    cap(pt, S, E, 1.45, ppSh(sleeve, k)); cap(pt, E, Hn, 1.3, ppSh(sleeve, k));
+    if (puffer) cap(pt, [E[0], E[1] - 0.5], [E[0], E[1] + 0.5], 1.2, ppSh(sleeve, k * 0.8));
+    const hc = ppSh(o.gloves ? pal.glove : pal.skin, k), tip = add(a.hand, dir((a.side < 0 ? P.la + P.le : P.ra + P.re), P.sp * 0.5, a.side), 1.4);
+    cap(pt, Hn, pj(tip), 1.15, hc);
+    const T = pj(tip);
+    if (a.side < 0 && P.hold === "can") { for (let j = -2; j <= 1; j++) { put(pt, T[0] - 1, T[1] + j, [58, 123, 213], true); put(pt, T[0], T[1] + j, [42, 92, 170], true); } put(pt, T[0] - 1, T[1] - 2, [207, 224, 247], true); }
+    if (a.side < 0 && (P.hold === "scan" || (o.scanner && !P.box && !P.hold))) { put(pt, T[0] - 1, T[1], [37, 41, 44], true); put(pt, T[0] - 2, T[1], [37, 41, 44], true); put(pt, T[0] - 1, T[1] + 1, [37, 41, 44], true); put(pt, T[0] - 2, T[1] - 1, [229, 43, 60], true); }
+    if (a.side > 0 && P.hold === "tool") { put(pt, T[0] - 1, T[1] - 1, [160, 166, 170], true); put(pt, T[0] - 2, T[1] - 2, [200, 205, 208], true); put(pt, T[0] - 2, T[1] - 3, [160, 166, 170], true); }
+    parts.push({ d: dp(a.sh) + (a.side < 0 && P.hold ? 3 : 0) + (P.box ? dp([0, 6, 0]) : 0) + (far ? -0.5 : 0.5) + 0.05 * (a.side < 0 ? 1 : 0), pt });
+  });
+  parts.sort((a, b) => a.d - b.d).forEach(p => blit(p.pt));
+  for (let y = 0; y < H; y++) out.set(frame.subarray(y * W * 4, (y + 1) * W * 4), ((oy + y) * stride + ox) * 4);
+}
+function rgPalette(o) {
+  const c = (k, d) => hx(k) || d;
+  return { hair: c(o.hair, [58, 42, 32]), skin: c(o.skin, [214, 163, 124]), shirt: c(o.shirt, [59, 61, 66]), sleeve: c(o.sleeve, [59, 61, 66]), pants: c(o.pants, [30, 32, 35]),
+    vest: o.vest ? c(o.vest, [240, 122, 31]) : null, refl: [198, 201, 196], boot: [29, 30, 34], glove: [168, 171, 164], muff: c(o.muffs || "#2a2a30", [42, 42, 48]),
+    beanie: [36, 38, 44], box: [170, 126, 88] };
+}
+// лист: столбцы — позы, строки — вид ¾ спереди, боком (смотрит влево), со спины
+function ppSheet(pose, L) {
+  const o = ppOpts(L, pose), pal = rgPalette(o), W = RG.W * RG_N, H = RG.H * 3;
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d"), d = x.createImageData(W, H);
+  RG.PSI.forEach((psi, row) => RG_POSES.forEach((P, col) => rgFrame(psi, P, o, pal, d.data, col * RG.W, row * RG.H, W)));
   x.putImageData(d, 0, 0);
   return c.toDataURL();
 }
@@ -329,6 +465,19 @@ function hmPose(L) {
   let h = 0; const s = `${L.hair}${L.top}${L.skin}${L.h}${L.w}`; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
   return HM_POSES[h % HM_POSES.length];
 }
+// 1.71: лист людей и pixel.css должны быть одной версии. Если браузер взял pixel.css из старого кеша (старая index.html
+// с прежним ?v=, сервер отдаёт файлы без учёта ?v=), --rig-sheet не совпадёт — подгружаем свежий pixel.css этой сборки.
+const RG_SHEET = "2";
+function rgCheckCss() {
+  if (rgCheckCss.done) return;
+  rgCheckCss.done = true;
+  if (getComputedStyle(document.documentElement).getPropertyValue("--rig-sheet").trim() === RG_SHEET) return;
+  const old = document.querySelector('link[rel="stylesheet"][href*="pixel.css"]');
+  const ln = document.createElement("link");
+  ln.rel = "stylesheet"; ln.href = `pixel.css?v=${BUILD}&r=${Date.now()}`;
+  ln.onload = () => { if (old) old.remove(); };
+  if (old) old.after(ln); else document.head.appendChild(ln);
+}
 function hallMan(look = {}) {
   const L = { hair: look.hair, skin: look.skin || "#d6a37c", top: look.top || "", style: look.style || "", pants: look.pants || "" };
   if (look.casual) L.casual = 1;                       // после смены — своя одежда без жилета
@@ -339,7 +488,9 @@ function hallMan(look = {}) {
   const pose = look.pose || hmPose(look);
   const sx = clamp((look.w || 38) / 38, 0.9, 1.12), sy = clamp(look.h || 1, 0.9, 1.1);
   // три кадра в ряд: стоит, левая нога, правая нога (идёт — кадры меняются)
-  return `<i class="hm ${pose}${HM_BACK[pose] ? " back" : ""}" data-p="${pose}" data-k='${JSON.stringify(L)}' style="background-image:url('${hmURL(pose, L)}');transform:scale(${sx.toFixed(3)},${sy.toFixed(3)})"></i><i class="hm-box"></i>`;
+  rgCheckCss();
+  // 1.71: .rg — лист «скелета» (19×3 кадра); размер листа задаёт сам JS, чтобы CSS другой версии не растянул его в полоску
+  return `<i class="hm rg ${pose}${HM_BACK[pose] ? " back" : ""}" data-p="${pose}" data-k='${JSON.stringify(L)}' style="background-image:url('${hmURL(pose, L)}');background-size:${RG_N * 100}% 300%;transform:scale(${sx.toFixed(3)},${sy.toFixed(3)})"></i><i class="hm-box"></i>`;
 }
 function workerSVG({ hair = "#3a2a20", style = "short", phones = "", top = "#3a414a", pants = "#262a2f", vest = "#e9c548", broad = false, skin = "#d6a37c", tool = "", lower = "", stripe = false, beard = false, glove = W_GLOVE, pose = "", eye = "", nose = "", freckles = false, coat = "", build = "", h = 1 } = {}) {
   if (PIXEL_PEOPLE) return pixelWorker(arguments[0] || {});
