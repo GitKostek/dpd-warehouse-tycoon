@@ -270,6 +270,7 @@ function makeMember(cls, svg, parent) {
   m.className = `crew-member ${cls}`;
   m.innerHTML = `<div class="cm-inner">${svg}</div>`;
   m.firstChild.style.animationDelay = `${-rand(0, 2.4).toFixed(2)}s`;
+  m.style.setProperty("--ad", `${-rand(0, 3.4).toFixed(2)}s`);   // 1.71: люди дышат не в такт
   (parent || $("crew")).appendChild(m);
   return m;
 }
@@ -341,8 +342,8 @@ function extraThink(e) {
   if (document.hidden || boss.active || briefing || brk || outro) return botWait(e, 900, again);
   const x = hallX(e), d = rand(0.05, 0.95);
   botGo(e, x, () => {
-    if (Math.random() < 0.3) restartClass(e.el, "bend");
-    botWait(e, rand(1800, 5200), again);
+    const rest = () => botWait(e, rand(1800, 5200), again);
+    if (Math.random() < 0.3) botBend(e, rest); else rest();
   }, d);
 }
 function syncExtras() {
@@ -502,7 +503,14 @@ function botGoRaw(bot, x, then, d) {
   const nd = d === undefined ? (bot.d === undefined ? 0.5 : bot.d) : clamp(d, 0, D_FAR);
   const dy = Math.abs(nd - from.d) * (back - front) / 100 * h;
   const dur = Math.max(0.15, Math.hypot(Math.abs(x - from.x) / 100 * w, dy * 1.6) / walkSpeed());
-  if (Math.abs(x - from.x) > 0.3) bot.el.classList.toggle("face-left", x < from.x);
+  if (Math.abs(x - from.x) > 0.3 && bot.el.classList.contains("face-left") !== x < from.x) {
+    bot.el.classList.toggle("face-left", x < from.x);
+    if (!reduceMotion) restartClass(bot.el, "turn");             // 1.71: разворот, а не мгновенное зеркало
+  }
+  // 1.71: идёт вглубь — спиной, к нам — лицом, вбок — профилем; у клетки и холодильника остаётся стоять спиной
+  const dxp = Math.abs(x - from.x) / 100 * w;
+  bot.el.dataset.v = dy > dxp * 1.3 ? (nd > from.d ? "b" : "f") : "s";
+  if (Math.abs(nd - from.d) > 0.05) bot.el.classList.toggle("away", nd > from.d && nd > 0.6);
   bot.el.classList.add("walking");
   if (MOVE_FLIP) {
     if (bot.anim) { try { bot.anim.cancel(); } catch (e) { /* ignore */ } bot.anim = null; }
