@@ -128,7 +128,7 @@ function addPalletBox(type) {
   if (++palletCount < PALLET_SIZE) return;
   palletShipping = true;
   setTimeout(() => {
-    $("pallet").classList.add("shipping");
+    if (!fkHandover()) $("pallet").classList.add("shipping");   // 1.73: есть вузек — паллету заберёт он
     setTimeout(() => {
       $("palletStack").innerHTML = "";
       $("pallet").classList.remove("shipping");
@@ -144,7 +144,7 @@ function addPalletBox(type) {
 function shipPalletNow() {
   if (palletShipping || !palletCount) return;
   palletShipping = true;
-  $("pallet").classList.add("shipping");
+  if (!fkHandover()) $("pallet").classList.add("shipping");   // 1.73: есть вузек — паллету заберёт он
   setTimeout(() => {
     $("palletStack").innerHTML = "";
     $("pallet").classList.remove("shipping");
@@ -220,23 +220,6 @@ function rollCage(cage, viaTruck) {
       cage.busy = false;
     }, 1500);
   }, 400);
-}
-// Работник снимает с ленты ближайшую коробку — она исчезает с конвейера.
-function takeFromBelt(bot) {
-  const br = bot.el.getBoundingClientRect();
-  const cx = br.left + br.width / 2;
-  let best = -1, bestD = 60;
-  boxes.forEach((b, i) => {
-    const r = b.el.getBoundingClientRect();
-    const d = Math.abs(r.left + r.width / 2 - cx);
-    if (d < bestD) { bestD = d; best = i; }
-  });
-  if (best < 0) return "standard";
-  const rec = boxes.splice(best, 1)[0];
-  const type = (rec.el.className.match(/box-(\w+)/) || [])[1] || "standard";
-  rec.anim.cancel();
-  rec.el.remove();
-  return type;
 }
 
 /* ---- Crew: player, foreman, hired workers that actually work ---- */
@@ -342,8 +325,7 @@ function extraThink(e) {
   if (document.hidden || boss.active || briefing || brk || outro) return botWait(e, 900, again);
   const x = hallX(e), d = rand(0.05, 0.95);
   botGo(e, x, () => {
-    const rest = () => botWait(e, rand(1800, 5200), again);
-    if (Math.random() < 0.3) botBend(e, rest); else rest();
+    botWait(e, rand(1800, 5200), again);   // 1.73: коллеги просто ходят и стоят — не «поднимают» то, чего нет
   }, d);
 }
 function syncExtras() {
@@ -575,14 +557,64 @@ function botThink(bot) {
       botWait(bot, 1500, () => { el.classList.remove("drinking"); think(); });
     }, 0.97);
   }
-  const spot = hallX(bot);
-  botGo(bot, spot, () => botBend(bot, () => {
-    bot.cargo = takeFromBelt(bot);
+  // 1.73: человек выбирает конкретную коробку на ленте, идёт туда, где её встретит, ждёт и снимает её — коробка летит в руки
+  const tgt = beltTarget(bot);
+  if (!tgt) return botGo(bot, hallX(bot), () => botWait(bot, rand(700, 1500), think), rand(0, 0.2));   // коробок нет — ждёт у ленты
+  tgt.rec.claim = bot;
+  botGo(bot, tgt.x, () => beltCatch(bot, tgt.rec, think, performance.now()), rand(0, 0.12));
+}
+const REACH = [[42, 52], [84, 88]];                   // где коробка на ленте видна и человек до неё достаёт: между SCAN и SORT и правее SORT (не под ними), % ширины сцены
+function boxX(rec) { const sr = scene.getBoundingClientRect(), r = rec.el.getBoundingClientRect(); return (r.left + r.width / 2 - sr.left) / sr.width * 100; }
+function beltTarget(bot) {
+  const sr = scene.getBoundingClientRect();
+  if (!sr.width || autoPaused()) return null;
+  const vb = boxSpeed() * 1000 / sr.width * 100, vw = walkSpeed() / sr.width * 100, from = livePos(bot).x;
+  let best = null;
+  boxes.forEach(rec => {
+    if (rec.claim) return;
+    const bx = boxX(rec);
+    REACH.forEach(([a, b]) => { for (let p = a; p <= b; p += 1) {
+      if (p < bx + 1) continue;
+      const tb = (p - bx) / vb, tw = Math.abs(p - from) / vw + 0.6;
+      if (tw <= tb && (!best || tb < best.t)) best = { rec, x: p, t: tb };
+    } });
+  });
+  return best;
+}
+function beltCatch(bot, rec, then, t0) {
+  if (bot.dead) return;
+  const on = boxes.includes(rec), d = on ? boxX(rec) - livePos(bot).x : 99;
+  if (!on || d > 3.5 || performance.now() - t0 > 6000) { rec.claim = null; return botWait(bot, 150, then); }   // коробку забрали, проехала или лента стоит
+  if (d < -2.2) return botWait(bot, 60, () => beltCatch(bot, rec, then, t0));                                // ещё едет — ждём
+  boxes.splice(boxes.indexOf(rec), 1);
+  const type = (rec.el.className.match(/box-(\w+)/) || [])[1] || "standard", el = bot.el;
+  restartClass(el, "bend");
+  setTimeout(() => { const from = rec.el.getBoundingClientRect(); rec.anim.cancel(); rec.el.remove(); flyParcel(type, from, handsRect(el), 300); }, 110);
+  botWait(bot, 450, () => {
+    el.classList.remove("bend");
+    bot.cargo = type;
     bot.dest = pick(CAGES);
     el.style.setProperty("--tag", bot.dest.color);
     el.classList.add("carrying");
-    botWait(bot, 120, think);
-  }), rand(0, 0.2));
+    botWait(bot, 120, then);
+  });
+}
+// 1.73: коробка видимо переходит из одного места в другое (с ленты в руки, с паллеты в руки, из рук на паллету)
+function flyParcel(type, from, to, ms, done) {
+  const sr = scene.getBoundingClientRect();
+  if (!sr.width || !from || !from.width || !to || !to.width || reduceMotion) { if (done) done(); return; }
+  const el = document.createElement("i");
+  el.className = `fly-parcel t-${type || "standard"}`;
+  Object.assign(el.style, { left: `${from.left - sr.left}px`, top: `${from.top - sr.top}px`, width: `${from.width}px`, height: `${from.height}px` });
+  scene.appendChild(el);
+  const a = el.animate([{ transform: "none" }, { transform: `translate(${(to.left - from.left).toFixed(1)}px, ${(to.top - from.top).toFixed(1)}px) scale(${(to.width / from.width).toFixed(3)})` }],
+    { duration: ms, easing: "ease-in-out", fill: "forwards" });
+  a.onfinish = () => { el.remove(); if (done) done(); };
+}
+// где коробка в руках (кадр «несёт»): перед грудью
+function handsRect(el) {
+  const h = el.querySelector(".hm"), r = (h || el).getBoundingClientRect(), w = r.width * 0.42;
+  return { left: r.left + (r.width - w) / 2, top: r.top + r.height * 0.3, width: w, height: w * 0.9 };
 }
 function crewMembers() { return [crew.player, crew.foreman, ...crew.bots.map(b => b.el), ...crew.extras.map(e => e.el)].filter(Boolean); }
 function crewCheer() {
@@ -609,6 +641,7 @@ function syncForklifts() {
     f.className = "forklift" + (n ? " second" : "");
     f.innerHTML = `<div class="fk-inner">${forkliftSVG(false, JACK_LOOKS[n % JACK_LOOKS.length])}</div>`;   // 1.55: у каждого свой человек
     box.insertBefore(f, $("myTruck"));
+    fkStart(f, n);                                   // 1.72: едет сам (разгон, задний ход, разворот), кадры — fkShow
   }
   while (list().length > want) { const l = list(); l[l.length - 1].remove(); }
 }

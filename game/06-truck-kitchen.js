@@ -323,6 +323,7 @@ function makeTruck(root) {
     if (Math.abs(g.vx) > 1) el.classList.toggle("left", g.vx < 0);
     el.classList.toggle("loaded", !!g.load);
     el.classList.toggle("moving", sp > 1.5);
+    fkTrack(el, g.x, el.classList.contains("left") ? -1 : 1, !!g.load);   // 1.72: колёса, разворот, паллета на вилах
   }
   function resize() {
     const w = cv.clientWidth, h = cv.clientHeight;

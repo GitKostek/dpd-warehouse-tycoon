@@ -14,7 +14,7 @@ const $ = id => document.getElementById(id);
 const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
 const SAVE_KEY = "dpd-warehouse-tycoon-v1";
 const SAVE_VERSION = 4;
-const BUILD = "1.71.1";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+const BUILD = "1.73.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
 const CODE_PREFIX = "DPDWT2:";
 const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
 const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
@@ -392,7 +392,7 @@ function rgFrame(psi, P, o, pal, out, ox, oy, stride) {
   }
   parts.push({ d: 0, pt: torso });
   // голова
-  const head = part(), nk = pj(spine(1.0)), hr = rgHead(psi, o), hx0 = Math.round(nk[0]) - (psi === 150 ? 4 : psi === 90 ? 5 : 4), hy0 = Math.round(nk[1]) - hr.length + 1;
+  const head = part(), nk = pj(spine(1.0)), hr = P.look ? rgHead(30, o).map(r => r.split("").reverse().join("")) : rgHead(psi, o), hx0 = Math.round(nk[0]) - (psi === 150 ? 4 : psi === 90 ? 5 : 4), hy0 = Math.round(nk[1]) - hr.length + 1;
   const hpal = { h: pal.hair, H: ppSh(pal.hair, 1.45), g: ppSh(pal.hair, 0.72), S: ppSh(pal.skin, 1.12), s: pal.skin, z: ppSh(pal.skin, 0.82), a: ppSh(pal.skin, 0.8),
     e: [26, 20, 22], m: ppSh(pal.skin, 0.66), E: pal.muff, N: ppSh(pal.beanie, 1.35), n: pal.beanie, O: ppSh(pal.beanie, 0.75), C: ppSh(pal.shirt, 1.2), c: pal.shirt, x: ppSh(pal.shirt, 0.75) };
   put(head, Math.round(nk[0]) - 1, Math.round(nk[1]) + 1, ppSh(pal.skin, 0.78), true); put(head, Math.round(nk[0]), Math.round(nk[1]) + 1, ppSh(pal.skin, 0.78), true);
@@ -712,64 +712,340 @@ function bossSVG(id, portrait = false, cycle = 0) {
 
 // Электротележка: батарейный отсек, наклонная рукоять с аварийной кнопкой, площадка с поручнем, маячок,
 // ролики под вилами. Водитель стоит на площадке — та же модель, что у людей на складе.
-// 1.44: вузек как на макете — человек толкает тележку с оранжевым ящиком dpd (пиксель-арт)
 // 1.55: вузеки разные. Рабочий с тележки перекрашен, как люди в зале (волосы, кожа, верх или жилет), и стоит отдельным слоем:
 // телосложение (w — шире/уже, h — выше/ниже) меняет только человека, тележка та же. У тебя в роли «Вузек» — жёлтый жилет.
-// С file:// перекрасить нельзя — тогда картинка как на макете, одна на всех.
-const JK = { img: new Image(), url: new Map(), wait: false };
-JK.img.src = "sprites/jack.png";
 const JACK_LOOKS = [
   { hair: "#e6d5a0", skin: "#e3b48f", top: "#17191b", w: 36, h: 0.95 },     // светлый, худой
   { hair: "#1d1f22", skin: "#a8714e", top: "#c42f2a", w: 41, h: 1.05 }      // тёмный, плотный, в красном
 ];
-// Человек на картинке jack.png: всё левее тележки и выше палеты, плюс кисти на ручке.
-const jackMan = (x, y, warm) => y < 98 && (x < 58 || (x < 73 && y < 58 && warm));
-function jackParts(L) {
-  const key = JSON.stringify([L.hair, L.skin, L.vest || "", L.top || ""]);
-  if (JK.url.has(key)) return JK.url.get(key);
-  const im = JK.img;
-  if (!im.complete || !im.naturalWidth) {
-    if (!JK.wait) { JK.wait = true; im.decode().catch(() => {}).then(() => { JK.wait = false; jackRefresh(); }); }
-    return null;
-  }
-  let parts = null;
-  try {
-    const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight;
-    const x = c.getContext("2d"); x.drawImage(im, 0, 0);
-    const W = c.width, d = x.getImageData(0, 0, W, c.height), p = d.data, man = x.createImageData(W, c.height), q = man.data;
-    const hair = hx(L.hair), skin = hx(L.skin), body = hx(L.vest || L.top);
-    const set = (i, t, k) => { p[i] = Math.min(255, t[0] * k); p[i + 1] = Math.min(255, t[1] * k); p[i + 2] = Math.min(255, t[2] * k); };
-    for (let i = 0; i < p.length; i += 4) {
-      if (p[i + 3] < 10) continue;
-      const n = i >> 2, px = n % W, py = Math.floor(n / W);
-      const r = p[i], g = p[i + 1], b = p[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-      const lum = 0.3 * r + 0.59 * g + 0.11 * b, sat = mx ? (mx - mn) / mx : 0;
-      const warm = r >= g && g >= b - 4 && r - b > 18;
-      if (!jackMan(px, py, warm)) continue;
-      const face = px >= 44 && py >= 12 && py < 29;
-      if (warm && mx >= 140 && sat > 0.16 && sat < 0.62) { if (skin) set(i, skin, lum / 178); }
-      else if (py < 29 && warm && mx < 150 && sat > 0.22) { if (face) { if (skin) set(i, skin, Math.max(0.5, lum / 178)); } else if (hair) set(i, hair, Math.max(0.35, lum / 80)); }
-      else if (py < 29 && !face && lum >= 18 && mx - mn < 40) { if (hair) set(i, hair, Math.min(0.8, 0.32 + lum / 110)); }
-      else if (body && py >= 26 && py < 63 && mx < 80 && mx - mn < 34) set(i, body, 0.5 + lum / 90);
-      q[i] = p[i]; q[i + 1] = p[i + 1]; q[i + 2] = p[i + 2]; q[i + 3] = p[i + 3]; p[i + 3] = 0;   // человек — на свой слой
+// 1.72: вузек нарисован в коде, в той же сетке, что люди (1 точка = 1/22 ширины человека), и собран как игровой спрайт.
+// 1.73: лист 14 кадров × 6 строк по 60×56 точек. Кадры: 0–3 едет (колесо в 4 положениях), 4–5 стоит, 6–9 задний ход,
+// 10 разворот (вид сзади), 11–13 пустые вилы подняты на 1–3 точки. Строки: 0 вправо пустой, 1 вправо с полной паллетой,
+// 2 влево пустой, 3 влево с полной, 4 вправо с пустой паллетой, 5 влево с пустой. Вилы опущены — в карманах паллеты
+// на полу (верх вил y 51), подняты — на 3 точки выше. Паллета на полу (fkCargo) рисуется теми же точками, что на вилах,
+// поэтому подъём выглядит одним движением: паллета едет вверх вместе с вилами и только наверху становится частью кадра.
+const FK = { W: 60, H: 56, COLS: 14, ROWS: 6, url: new Map(), list: [], raf: 0, last: 0, cargo: [] };
+const FK_K = [19, 18, 24];
+// паллета и n коробок (0–3), fy — верх вил: коробки A, B снизу и C сверху; координаты — для вида вправо
+const FK_BOXES = [[41, -11, 48, -3, [176, 128, 84], 1], [50, -10, 57, -3, [166, 120, 80], 0], [44, -18, 52, -12, [184, 136, 92], 1]];
+function fkCargoDraw(part, rect, blit, fy, n) {
+  const WOOD = [178, 124, 72], P = part();
+  rect(P, 40, fy - 2, 57, fy - 1, WOOD); for (let x = 43; x < 57; x += 4) rect(P, x, fy - 1, x, fy - 1, ppSh(WOOD, 0.75), true);
+  for (const x of [40, 48, 55]) rect(P, x, fy, x + 2, fy + 3, ppSh(WOOD, 0.85));
+  blit(P);
+  FK_BOXES.slice(0, n).forEach(([x0, t0, x1, b0, card, lbl]) => {
+    const B = part(), y0 = fy + t0, y1 = fy + b0;
+    rect(B, x0, y0, x1, y1, card); rect(B, x0, y0, x1, y0, ppSh(card, 1.22), true);
+    rect(B, (x0 + x1) >> 1, y0, ((x0 + x1) >> 1) + 1, y0 + 2, [214, 186, 140], true);
+    if (lbl) rect(B, x0 + 2, y1 - 4, x0 + 4, y1 - 3, [234, 232, 224], true);
+    blit(B);
+  });
+}
+function fkCanvas() {
+  const W = FK.W, H = FK.H, buf = new Uint8ClampedArray(W * H * 4);
+  const part = () => ({ m: new Uint8Array(W * H), c: new Array(W * H), f: new Uint8Array(W * H) });
+  const put = (P, x, y, c, flat) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= W || y >= H) return; const i = y * W + x; P.m[i] = 1; P.c[i] = c; P.f[i] = flat ? 1 : 0; };
+  const rect = (P, x0, y0, x1, y1, c, flat) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) put(P, x, y, c, flat); };
+  const disc = (P, cx, cy, r, c, flat) => { for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r) put(P, x, y, c, flat); };
+  const blit = P => {
+    const inM = (x, y) => x >= 0 && y >= 0 && x < W && y < H && P.m[y * W + x];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (P.m[i]) {
+        let c = P.c[i];
+        if (!P.f[i]) { const lit = !inM(x - 1, y) || !inM(x, y - 1), dk = !inM(x + 1, y) || !inM(x, y + 1); if (lit && !dk) c = ppSh(c, 1.18); else if (dk && !lit) c = ppSh(c, 0.78); }
+        buf.set([c[0], c[1], c[2], 255], i * 4);
+      } else if (inM(x - 1, y) || inM(x + 1, y) || inM(x, y - 1) || inM(x, y + 1)) buf.set([...FK_K, 255], i * 4);
     }
-    x.putImageData(d, 0, 0); const cart = c.toDataURL();
-    x.clearRect(0, 0, W, c.height); x.putImageData(man, 0, 0);
-    parts = { cart, man: c.toDataURL() };
-  } catch (e) { /* открыто как файл — браузер не даёт перекрасить */ }
-  JK.url.set(key, parts);
-  return parts;
+  };
+  return { W, H, buf, part, put, rect, disc, blit };
+}
+// cargo: null — пустые вилы, иначе число коробок на паллете; lift — на сколько точек подняты пустые вилы
+function fkFrame(col, cargo, o, pal) {
+  const { W, H, buf, part, put, rect, disc, blit } = fkCanvas();
+  const mode = col < 4 ? "drive" : col < 6 ? "idle" : col < 10 ? "rev" : col === 10 ? "turn" : "lift", ph = col < 4 ? col : col >= 6 && col < 10 ? col - 6 : 0;
+  const lift = mode === "lift" ? col - 10 : cargo === null ? 0 : 3;
+  const ORANGE = [234, 112, 32], STEEL = [62, 64, 70], HOOD = [38, 40, 46];
+  const driver = (psi, P, cx, mirror) => {
+    const t = new Uint8ClampedArray(22 * 47 * 4); rgFrame(psi, P, o, pal, t, 0, 0, 22);
+    for (let y = 0; y < 47; y++) for (let x = 0; x < 22; x++) {
+      const k = (y * 22 + x) * 4; if (t[k + 3] < 255) continue;
+      const tx = cx - 11 + (mirror ? 21 - x : x), ty = y + 3;
+      if (tx >= 0 && tx < W && ty < H) buf.set(t.subarray(k, k + 4), (ty * W + tx) * 4);
+    }
+  };
+  const blink = mode === "idle" || mode === "lift" ? col % 2 === 0 : ph < 2;
+  if (mode === "turn") {
+    for (let x = 18; x <= 42; x++) for (const y of [54, 55]) if (y === 55 || Math.abs(x - 30) < 10) buf.set([12, 10, 16, 70], (y * W + x) * 4);
+    const tires = part(); rect(tires, 22, 49, 24, 54, [30, 31, 35]); rect(tires, 36, 49, 38, 54, [30, 31, 35]); blit(tires);
+    const body = part(); rect(body, 20, 30, 40, 49, ORANGE); rect(body, 20, 46, 40, 49, [45, 47, 52]); rect(body, 22, 32, 24, 33, [150, 30, 30], true); rect(body, 36, 32, 38, 33, [150, 30, 30], true); blit(body);
+    const hood = part(); rect(hood, 23, 26, 37, 29, HOOD); rect(hood, 25, 25, 35, 25, HOOD); blit(hood);
+    const bc = part(); rect(bc, 29, 23, 30, 24, blink ? [255, 186, 48] : [120, 78, 22], true); blit(bc);
+    const plat = part(); rect(plat, 18, 49, 42, 50, STEEL); rect(plat, 18, 49, 42, 49, [222, 176, 44], true); blit(plat);
+    driver(150, { ...RG_POSES[0], la: 14, le: 40, ra: 14, re: 40 }, 30, false);
+    return buf;
+  }
+  for (let x = 1; x <= 58; x++) for (const y of [54, 55]) if (y === 55 || (x > 3 && x < 56)) buf.set([12, 10, 16, 70], (y * W + x) * 4);
+  const wheel = (cx, cy, r, big) => {
+    const P = part(); disc(P, cx, cy, r, [30, 31, 35]);
+    const [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][ph];
+    if (big) { disc(P, cx, cy, r - 1.4, [128, 132, 138], true); put(P, cx - 0.5, cy - 0.5, [70, 72, 78], true); put(P, cx - 0.5 + dx * 1.4, cy - 0.5 + dy * 1.4, [228, 230, 226], true); }
+    else put(P, cx - 0.5 + dx * 0.7, cy - 0.5 + dy * 0.7, [110, 112, 118], true);
+    blit(P);
+  };
+  wheel(7, 52.6, 2.2); wheel(27, 51, 3.6, true); wheel(51.5, 53.4, 1.5); wheel(56, 53.4, 1.5);
+  // вилы (верх fy) и упор; паллета на вилах рисуется поверх — вилы видны в карманах между брусками
+  const fy = 51 - lift, fork = part(); rect(fork, 38, fy, 58, fy + 1, STEEL); rect(fork, 38, fy, 58, fy, [104, 108, 116], true); blit(fork);
+  const rest = part(); for (const x of [37, 40]) rect(rest, x, 31, x, fy + 1, [40, 42, 48]); for (const y of [33, 38, 43]) rect(rest, 37, y, 40, y, [40, 42, 48]); blit(rest);
+  const body = part();
+  rect(body, 17, 30, 37, 49, ORANGE);
+  for (let x = 17; x <= 37; x++) for (let y = 46; y <= 49; y++) put(body, x, y, [45, 47, 52]);
+  rect(body, 33, 32, 33, 44, ppSh(ORANGE, 0.82), true); rect(body, 18, 31, 36, 31, ppSh(ORANGE, 1.15), true);
+  for (const y of [41, 43]) rect(body, 19, y, 23, y, ppSh(ORANGE, 0.7), true);
+  rect(body, 17, 39, 17, 40, mode === "rev" ? [246, 246, 230] : [160, 32, 32], true);
+  rect(body, 37, 39, 37, 40, [250, 226, 140], true);
+  body.m[30 * W + 17] = body.m[30 * W + 37] = 0; blit(body);
+  const hood = part(); rect(hood, 19, 27, 35, 29, HOOD); rect(hood, 21, 26, 33, 26, HOOD); rect(hood, 23, 25, 31, 25, HOOD); rect(hood, 22, 26, 27, 26, [70, 74, 84], true); blit(hood);
+  const bc = part(); rect(bc, 30, 23, 31, 24, blink ? [255, 186, 48] : [120, 78, 22], true); if (blink) put(bc, 30, 23, [255, 236, 160], true); blit(bc);
+  const plat = part(); rect(plat, 1, 49, 17, 50, STEEL); rect(plat, 1, 49, 16, 49, [222, 176, 44], true); for (let x = 2; x < 16; x += 3) put(plat, x, 49, [40, 40, 44], true); blit(plat);
+  const til = part(); for (let t = 0; t <= 1; t += 0.12) put(til, 23 - t * 2.4, 27 - t * 5.4, [34, 36, 40]); rect(til, 19, 20, 21, 22, [28, 30, 34]); put(til, 20, 19, [214, 40, 52], true); blit(til);
+  const hold = { ...RG_POSES[0], la: 55, le: 25, ra: 50, re: 30 };
+  const DP = mode === "drive" ? { ...hold, pitch: 6, br: ph === 2 ? 1 : 0 } : mode === "rev" ? { ...hold, pitch: -2, look: 1, la: 48, le: 32 }
+    : mode === "lift" ? { ...hold, la: 62, le: 18 } : { ...hold, br: col === 5 ? 1 : 0 };
+  driver(90, DP, 9, true);
+  if (cargo !== null) fkCargoDraw(part, rect, blit, fy, cargo);
+  return buf;
+}
+const FK_GLYPH = { d: ["..#", "###", "#.#", "###", "..."], p: ["...", "###", "#.#", "###", "#.."] };
+function fkLabel(buf, x0, y0) {
+  [..."dpd"].forEach((ch, i) => FK_GLYPH[ch].forEach((r, y) => [...r].forEach((c, x) => { if (c === "#") buf.set([248, 246, 240, 255], ((y0 + y) * FK.W + x0 + i * 4 + x) * 4); })));
+}
+const fkMirror = (f, W, H) => { const m = new Uint8ClampedArray(f.length); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) m.set(f.subarray((y * W + x) * 4, (y * W + x) * 4 + 4), (y * W + W - 1 - x) * 4); return m; };
+function fkSheetURL(L) {
+  const key = JSON.stringify(L);
+  if (FK.url.has(key)) return FK.url.get(key);
+  const o = ppOpts(L, "p2"); o.scanner = false; if (L.vest) o.vest = L.vest;
+  const pal = rgPalette(o), W = FK.W, H = FK.H, SW = W * FK.COLS;
+  const c = document.createElement("canvas"); c.width = SW; c.height = H * FK.ROWS;
+  const ctx = c.getContext("2d"), d = ctx.createImageData(SW, H * FK.ROWS);
+  [[0, 2, null], [1, 3, 3], [4, 5, 0]].forEach(([rowR, rowL, cargo]) => {
+    for (let col = 0; col < FK.COLS; col++) {
+      if (cargo !== null && col > 10) continue;                      // подъём пустых вил — только без паллеты
+      const f = fkFrame(col, cargo, o, pal), m = col === 10 ? f : fkMirror(f, W, H);
+      if (col !== 10) { fkLabel(f, 22, 35); fkLabel(m, W - 1 - 22 - 10, 35); }
+      for (let y = 0; y < H; y++) {
+        d.data.set(f.subarray(y * W * 4, (y + 1) * W * 4), ((rowR * H + y) * SW + col * W) * 4);
+        d.data.set(m.subarray(y * W * 4, (y + 1) * W * 4), ((rowL * H + y) * SW + col * W) * 4);
+      }
+    }
+  });
+  ctx.putImageData(d, 0, 0);
+  const url = c.toDataURL();
+  FK.url.set(key, url);
+  return url;
+}
+// паллета на полу: те же точки, что на опущенных вилах (fy 51)
+function fkCargoURL(n, face) {
+  const key = `cargo${n}${face}`;
+  if (FK.url.has(key)) return FK.url.get(key);
+  const { W, H, buf, part, rect, blit } = fkCanvas();
+  for (let x = 40; x <= 57; x++) buf.set([12, 10, 16, 60], (55 * W + x) * 4);
+  fkCargoDraw(part, rect, blit, 51, n);
+  const out = face > 0 ? buf : fkMirror(buf, W, H);
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const ctx = c.getContext("2d"), d = ctx.createImageData(W, H); d.data.set(out); ctx.putImageData(d, 0, 0);
+  const url = c.toDataURL();
+  FK.url.set(key, url);
+  return url;
 }
 function forkliftSVG(mine = false, look = null) {
   const L = mine ? PLAYER_LOOK : (look || JACK_LOOKS[0]);
-  const lbl = '<img class="fk-lbl" src="sprites/jack-lbl.png" alt="" draggable="false">';
-  const parts = jackParts(L);
-  if (!parts) return `<img class="fk-spr" data-jk='${JSON.stringify({ L, mine })}' src="sprites/jack.png" alt="" draggable="false">${lbl}`;
-  const sx = clamp((L.w || 38) / 38, 0.9, 1.12), sy = clamp(L.h || 1, 0.94, 1.06);
-  return `<img class="fk-spr" src="${parts.cart}" alt="" draggable="false"><img class="fk-man" src="${parts.man}" alt="" draggable="false" style="transform:scale(${sx.toFixed(3)},${sy.toFixed(3)})">${lbl}`;
+  const sx = clamp((L.w || 38) / 38, 0.92, 1.08);
+  return `<i class="fk-spr2" style="background-image:url('${fkSheetURL({ hair: L.hair, skin: L.skin, top: L.top, style: L.style || "short", pants: L.pants, vest: L.vest, phones: L.phones })}');background-size:${FK.COLS * 100}% ${FK.ROWS * 100}%;--fcn:${FK.COLS - 1};--frn:${FK.ROWS - 1};--fkx:${sx.toFixed(3)}"></i>`;   // сетку листа задаёт JS — CSS не может с ней разойтись
 }
-function jackRefresh() {
-  document.querySelectorAll(".fk-spr[data-jk]").forEach(el => { const { L, mine } = JSON.parse(el.dataset.jk); el.parentNode.innerHTML = forkliftSVG(mine, L); });
+// кадр по состоянию: face 1 — вправо; mode drive | idle | rev | turn | lift; odo — путь в точках; cargo — null или число коробок
+function fkShow(el, s) {
+  const wheel = ((Math.floor(s.odo / 5.3) % 4) + 4) % 4;
+  const has = s.cargo !== null && s.cargo !== undefined;
+  const col = s.mode === "turn" ? 10 : s.mode === "lift" && !has ? 10 + Math.max(1, s.lift) : s.mode === "rev" ? 6 + wheel : s.mode === "drive" ? wheel : 4 + (Math.floor(performance.now() / 1700) % 2);
+  const row = !has ? (s.face > 0 ? 0 : 2) : s.cargo === 0 ? (s.face > 0 ? 4 : 5) : (s.face > 0 ? 1 : 3);
+  if (s.col !== col) { s.col = col; el.style.setProperty("--fc", col); }
+  if (s.row !== row) { s.row = row; el.style.setProperty("--fr", row); }
+}
+// Твой вузек (роль «Вузек»): двигает схема в 06-truck-kitchen.js; здесь только кадры.
+function fkTrack(el, x, face, loaded) {
+  const s = el._fk || (el._fk = { x, face, odo: 0, cargo: null, turnT: 0 });
+  const dx = x - s.x; s.x = x;
+  if (face !== s.face) { s.face = face; s.turnT = performance.now() + 220; }
+  s.odo += dx * face / 0.268; s.cargo = loaded ? 3 : null;
+  s.mode = performance.now() < s.turnT ? "turn" : Math.abs(dx) > 0.001 ? (dx * face > 0 ? "drive" : "rev") : "idle";
+  fkShow(el, s);
+}
+
+/* ---- 1.73: работа вузеков. Склад — три зоны подряд (выгрузка, линия, отгрузка); у вузека одна координата wx на весь
+   склад: зона = wx / FK_ZW, в зоне — left в % (от −16 до 100, полоса шире экрана на ширину машины). Глубина — b, «высота
+   от низа сцены» в %: 3.4 — проезд у самого края, 20–30 — места паллет; чем дальше, тем выше и мельче. Паллеты — настоящие
+   предметы на местах FK_SLOTS: их наполняют и разбирают люди, а вузеки возят. За левым краем выгрузки — двор (оттуда
+   пустые паллеты и туда же их сдают), за правым краем отгрузки — рампа с бусами (туда уезжают полные). ---- */
+const FK_ZW = 116.07, FK_CELL = 0.268, FK_LANES = ["laneUnload", "forklifts", "laneOut"];
+// cx — центр паллеты в % ширины зоны, face — с какой стороны вилы (1 — вузек смотрит вправо)
+const FK_SLOTS = [
+  { id: "u1", z: 0, cx: 26, b: 27, face: -1, kind: "unload" }, { id: "u2", z: 0, cx: 54, b: 27, face: -1, kind: "unload" },
+  { id: "l1", z: 1, cx: 95.7, b: 12, face: -1, kind: "line" },        // перед местом готовой паллеты линии (#pallet, b 23.6)
+  { id: "o1", z: 2, cx: 46, b: 27, face: 1, kind: "out" }, { id: "o2", z: 2, cx: 66, b: 27, face: 1, kind: "out" }
+];
+const fkLeft = sl => sl.cx - (sl.face > 0 ? 13.0 : 2.81);            // left машины/паллеты, когда вилы в паллете
+const fkWX = sl => sl.z * FK_ZW + fkLeft(sl);
+function fkPlace(el, wx, b, lift) {
+  const z = clamp(Math.floor((wx + 16.07) / FK_ZW), 0, 2), x = wx - z * FK_ZW, lane = $(FK_LANES[z]);
+  if (lane && el.parentNode !== lane) lane.appendChild(el);
+  el.style.left = `${x.toFixed(2)}%`;
+  el.style.setProperty("--b", b.toFixed(2));
+  if (lift !== undefined) el.style.setProperty("--lift", lift);
+  el.style.zIndex = String(200 - Math.round(b * 4) - (el.classList.contains("fk-cargo") ? 1 : 0));
+}
+// паллета на месте: n коробок (0–3); res — кто её занял (вузек или человек)
+function fkCargoSet(sl, n) {
+  if (n === null) { if (sl.el) sl.el.remove(); sl.el = null; sl.n = null; return; }
+  if (!sl.el) { sl.el = document.createElement("i"); sl.el.className = "fk-cargo"; fkPlace(sl.el, fkWX(sl), sl.b, 0); }
+  sl.n = n;
+  sl.el.style.backgroundImage = `url('${fkCargoURL(n, sl.face)}')`;
+}
+function fkInitCargo() {
+  FK_SLOTS.forEach(q => { q.worker = null; });              // бригады зон пересоздаются — их заявки на паллеты снимаем
+  if (FK.inited) return;
+  FK.inited = true;
+  const start = { u1: 1, u2: 3, o1: 2, o2: 0 };
+  FK_SLOTS.forEach(sl => { sl.res = null; fkCargoSet(sl, start[sl.id] === undefined ? null : start[sl.id]); });
+}
+// прямоугольник верхней коробки паллеты на экране (для перелёта коробки в руки и обратно)
+function fkBoxRect(sl, i) {
+  const r = sl.el.getBoundingClientRect(), [x0, t0, x1, b0] = FK_BOXES[i], X = c => sl.face > 0 ? c : FK.W - 1 - c;
+  const a = X(x0), b = X(x1), l = Math.min(a, b), rr = Math.max(a, b) + 1;
+  return { left: r.left + r.width * l / FK.W, right: r.left + r.width * rr / FK.W, top: r.top + r.height * (51 + t0) / FK.H, bottom: r.top + r.height * (52 + b0) / FK.H,
+    get width() { return this.right - this.left; }, get height() { return this.bottom - this.top; } };
+}
+function fkStart(el, n) {
+  fkInitCargo();
+  el.classList.add("fk-js");
+  const s = { el, n, wx: n ? FK_ZW + 40 : FK_ZW + 4, b: n ? 10 : 3.4, travel: n ? 10 : 3.4, face: n ? -1 : 1, v: 0, odo: 0, cargo: null, mode: "idle", lift: 0, q: [], last: "" };
+  fkPlace(el, s.wx, s.b); fkShow(el, s);
+  if (reduceMotion) return;
+  FK.list.push(s);
+  if (!FK.raf) { FK.last = performance.now(); FK.raf = requestAnimationFrame(fkLoop); }
+}
+function fkLoop(now) {
+  FK.list = FK.list.filter(s => { if (s.el.isConnected) return true; fkRelease(s); return false; });
+  if (!FK.list.length) { FK.raf = 0; return; }
+  const dt = Math.min(0.1, (now - FK.last) / 1000); FK.last = now;
+  if (!(FK.shT > now)) { FK.shT = now + 1000; scene.style.setProperty("--sh", `${scene.clientHeight}px`); }
+  if (!scene.classList.contains("boss-mode")) FK.list.forEach(s => fkStep(s, dt));
+  FK.raf = requestAnimationFrame(fkLoop);
+}
+function fkRelease(s) { FK_SLOTS.forEach(sl => { if (sl.res === s) sl.res = null; }); }
+// действия по очереди: go (едет к wx/b вперёд или задом), turn, lift / lower (паллета на месте), yard (взять/сдать во дворе), wait
+function fkStep(s, dt) {
+  if (!s.q.length) fkPlan(s);
+  const a = s.q[0];
+  if (!a) return;
+  a.t = (a.t || 0) + dt;
+  let done = false;
+  if (a.k === "go") {
+    const dir = Math.sign(a.wx - s.wx), dist = Math.abs(a.wx - s.wx);
+    if (!a.rev && dir && dir !== s.face && dist > 0.5) { s.q.unshift({ k: "turn" }); return; }
+    if (a.b0 === undefined) { a.b0 = s.b; a.d0 = Math.max(dist, 0.01); }
+    const vmax = a.slow ? 3 : a.rev ? 3 : 15, acc = 9;
+    s.v = Math.min(vmax, s.v + acc * dt, Math.sqrt(2 * acc * dist) + 0.4);
+    const dx = Math.min(dist, s.v * dt);
+    s.wx += dir * dx; s.odo += (a.rev ? -1 : 1) * dx / FK_CELL;
+    s.b = a.b0 + (a.b - a.b0) * (1 - Math.max(0, dist - dx) / a.d0);       // глубина меняется вместе с ходом — заезд под углом
+    s.mode = dx > 0.0005 ? (a.rev ? "rev" : "drive") : "idle";
+    if (dist - dx < 0.02) { s.wx = a.wx; s.b = a.b; s.v = 0; s.mode = "idle"; done = true; }
+  } else if (a.k === "turn") {
+    if (a.want !== undefined && !a.flip && s.face === a.want) { s.q.shift(); return; }   // уже смотрит вилами к паллете
+    s.mode = a.t < 0.14 || a.t > 0.38 ? "idle" : "turn";
+    if (a.t > 0.26 && !a.flip) { a.flip = true; s.face = -s.face; }
+    done = a.t > 0.5;
+  } else if (a.k === "lift" || a.k === "lower") {
+    // три ступени по 0.16 с: вилы и паллета поднимаются (опускаются) вместе
+    const sl = a.sl, step = Math.min(3, Math.floor(a.t / 0.16) + 1);
+    s.mode = "lift";
+    if (a.k === "lift") {
+      s.lift = step; sl.el.style.setProperty("--lift", step);
+      if (a.t > 0.55) { s.cargo = sl.n; fkCargoSet(sl, null); sl.res = null; s.lift = 0; done = true; }
+    } else {
+      if (!a.put) { a.put = true; fkCargoSet(sl, s.cargo); sl.el.style.setProperty("--lift", 3); s.cargo = null; s.lift = 3; }
+      s.lift = 3 - Math.min(3, Math.floor(a.t / 0.16)); sl.el.style.setProperty("--lift", s.lift);
+      if (a.t > 0.55) { sl.res = null; s.lift = 0; done = true; }
+    }
+  } else if (a.k === "yard") {
+    s.mode = "idle";
+    if (a.t > a.dur) { s.cargo = a.take ? 0 : null; done = true; }
+  } else if (a.k === "wait") { s.mode = "idle"; done = a.t > a.dur; }
+  fkPlace(s.el, s.wx, s.b); fkShow(s.el, s);
+  if (done) s.q.shift();
+}
+// подъехать к месту: напротив, развернуться вилами к паллете, заехать под углом, поднять/опустить, сдать назад
+function fkVisit(s, sl, act) {
+  const wx = fkWX(sl), pre = wx - sl.face * 13;
+  s.q.push({ k: "go", wx: pre, b: s.travel });
+  s.q.push({ k: "turn", want: sl.face });
+  s.q.push({ k: "go", wx, b: sl.b, slow: 1 }, { k: act, sl }, { k: "go", wx: pre, b: s.travel, rev: 1 }, { k: "wait", dur: rand(0.3, 0.8) });
+}
+function fkYard(s, take) {
+  s.q.push({ k: "go", wx: -34, b: s.travel }, { k: "yard", take, dur: rand(1.5, 3) });
+}
+const fkFree = sl => sl.n === null && !sl.res;
+const fkHas = (sl, n) => sl.n === n && !sl.res && !sl.worker;
+function fkPlan(s) {
+  const S = id => FK_SLOTS.find(q => q.id === id), outs = FK_SLOTS.filter(q => q.kind === "out"), uns = FK_SLOTS.filter(q => q.kind === "unload");
+  const jobs = [];
+  const lineP = S("l1"), freeOut = outs.filter(fkFree), freeUn = uns.filter(fkFree);
+  // готовая паллета линии — первая в очереди: на свободное место отгрузки или сразу в рампу за правым краем (в бус)
+  if (fkHas(lineP, 3)) jobs.push({ id: "line", w: 1e6, src: lineP, dst: freeOut.length ? pick(freeOut) : "dock" });
+  uns.filter(q => fkHas(q, 3)).forEach(q => jobs.push(freeOut.length ? { id: "un>out", w: 3, src: q, dst: pick(freeOut) } : { id: "un>dock", w: 0.6, src: q, dst: "dock" }));
+  outs.filter(q => fkHas(q, 0)).forEach(q => {
+    if (freeUn.length) jobs.push({ id: "empty>un", w: 2, src: q, dst: pick(freeUn) });
+    jobs.push({ id: "empty>yard", w: 1, src: q, dst: "yard" });
+  });
+  if (freeUn.length && !outs.some(q => fkHas(q, 0))) jobs.push({ id: "yard>un", w: 1.5, src: "yard", dst: pick(freeUn) });
+  // ближние задания вероятнее (не гоняет через весь склад без нужды), одно и то же подряд — реже
+  const far = j => { const sl = j.src.id ? j.src : null; return sl ? Math.abs(fkWX(sl) - s.wx) : 200; };
+  jobs.forEach(j => { if (j.w < 1e6) j.w /= 1 + far(j) / 120; });
+  const pool = jobs.filter(j => j.id !== s.last || jobs.length === 1);
+  let tot = pool.reduce((a, j) => a + j.w, 0), r = Math.random() * tot, job = null;
+  for (const j of pool) { r -= j.w; if (r <= 0) { job = j; break; } }
+  if (!job) {                                                       // работы нет — короткий перерыв на свободном месте склада
+    const z = Math.floor(rand(0, 3)), x = z === 1 ? rand(4, 60) : rand(0, 70);
+    s.q.push({ k: "go", wx: z * FK_ZW + x, b: s.travel }, { k: "wait", dur: rand(2.5, 5.5) });
+    s.last = "rest";
+    return;
+  }
+  s.last = job.id;
+  if (job.src.id) job.src.res = s;
+  if (job.dst.id) job.dst.res = s;
+  if (job.src === "yard") fkYard(s, true); else fkVisit(s, job.src, "lift");
+  if (job.dst === "yard") fkYard(s, false); else if (job.dst === "dock") s.q.push({ k: "go", wx: 2 * FK_ZW + 122, b: s.travel }, { k: "yard", take: false, dur: rand(1.5, 3) });
+  else fkVisit(s, job.dst, "lower");
+  s.q.push({ k: "wait", dur: rand(0.8, 2.2) });
+}
+// Готовая паллета линии: если есть вузеки и место l1 свободно, её не уносит анимация «улёта» — паллету выдвигают с места
+// стопки (b 23.6) вперёд на место l1, откуда её забирает вузек; место стопки сразу пустое и снова наполняется.
+function fkHandover() {
+  const sl = FK_SLOTS.find(q => q.id === "l1");
+  if (!FK.list.length || sl.n !== null || sl.res) return false;
+  fkCargoSet(sl, 3);
+  const st = $("palletStack"); st.style.visibility = "hidden"; setTimeout(() => { st.style.visibility = ""; }, 800);   // стопку очищает addPalletBox через 0.7 с
+  if (!reduceMotion) sl.el.animate([{ translate: `0 calc(${(23.6 - 3.4).toFixed(1)} * var(--sh, 400px) / -100)` }, { translate: `0 calc(${(sl.b - 3.4).toFixed(1)} * var(--sh, 400px) / -100)` }],
+    { duration: 700, easing: "ease-in-out" });
+  return true;
+}
+// Люди и паллеты: ближайшая паллета, куда можно положить (выгрузка) или откуда взять (отгрузка); не занятая вузеком.
+function fkSlotFor(kind, x, wantPut) {
+  if (!FK.inited) return null;
+  const ok = FK_SLOTS.filter(q => q.kind === kind && q.n !== null && !q.res && !q.worker && (wantPut ? q.n < 3 : q.n > 0));
+  ok.sort((a, b) => Math.abs(a.cx - x) - Math.abs(b.cx - x));
+  return ok[0] || null;
 }
 
 

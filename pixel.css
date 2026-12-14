@@ -1207,3 +1207,26 @@ html.lite #scene .belt-live .bl-a > b, html.lite #scene .zv-roller, html.lite #s
 #scene .box-express { background-image: url(sprites/box-express.png) !important; aspect-ratio: 66 / 48; }
 #scene .box-lost { background-image: url(sprites/box-lost.png) !important; aspect-ratio: 60 / 54; }
 #scene .box-standard { aspect-ratio: 63 / 57; image-rendering: pixelated; }
+
+/* ---------- 1.72: вузек — спрайт из кода (fkSheetURL в game/01-core.js): лист 11 кадров × 4 строки, кадр 60×56 точек ----------
+   --fc — кадр (0–3 едет, 4–5 стоит, 6–9 задний ход, 10 разворот), --fr — строка (0/1 вправо пустой/с грузом, 2/3 влево). Ставит JS (fkShow).
+   Ширина = 60 точек по 1/22 ширины человека в зале, поэтому люди на вузеке того же размера, что на полу. Зеркалить не нужно. */
+#scene .forklifts { --fkw: 16.07%; }
+html.lite #scene .forklifts { --fkw: 16.07cqw; }
+.forklift .fk-spr2 { display: block; width: 100%; aspect-ratio: 60 / 56; background-repeat: no-repeat;
+  background-position: calc(var(--fc, 4) * 100% / var(--fcn, 13)) calc(var(--fr, 0) * 100% / var(--frn, 5)); image-rendering: pixelated; scale: var(--fkx, 1) 1; transform-origin: 50% 100%; }
+/* движение и кадры — из JS: старые CSS-проезд и зеркала (forkDrive, forkFlip, html.lite forkDriveT) больше не нужны */
+#scene .forklift.fk-js, #scene .forklift:has(.fk-spr2) .fk-inner { animation: none; }
+#scene .forklift.mine:has(.fk-spr2) .fk-inner, #scene .forklift.mine.left:has(.fk-spr2) .fk-inner { transform: none; transition: none; }
+#scene .forklift:has(.fk-spr2)::after { display: none; }   /* тень нарисована в кадре */
+
+/* ---------- 1.73: вузеки работают по всему складу (fkStep в game/01-core.js) ----------
+   --b — глубина: высота от низа сцены в % (3.4 — проезд у края, 20–30 — места паллет); дальше — выше и мельче.
+   --sh — высота сцены (ставит JS); --lift — на сколько точек рисунка подняты вилы с паллетой (паллета на полу .fk-cargo). */
+#scene .forklift.fk-js, #scene .fk-cargo { translate: 0 calc((var(--b, 3.4) - 3.4) * var(--sh, 400px) / -100 - var(--lift, 0) * 1.786%);
+  scale: calc(1 - (var(--b, 3.4) - 3.4) * .004); transform-origin: 50% 100%; }
+#scene .fk-cargo { position: absolute; bottom: 0; width: var(--fkw); aspect-ratio: 60 / 56; background: 0 0 / 100% 100% no-repeat; image-rendering: pixelated; pointer-events: none; }
+/* коробка, которую человек снимает с ленты или с паллеты: летит из места в руки (или из рук на паллету) */
+.fly-parcel { position: absolute; z-index: 90; pointer-events: none; background: url(sprites/box.png) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; transform-origin: 0 0; }
+.fly-parcel.t-heavy { background-image: url(sprites/box-heavy.png); } .fly-parcel.t-fragile { background-image: url(sprites/box-fragile.png); }
+.fly-parcel.t-express { background-image: url(sprites/box-express.png); } .fly-parcel.t-lost { background-image: url(sprites/box-lost.png); }

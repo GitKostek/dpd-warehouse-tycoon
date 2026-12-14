@@ -117,6 +117,7 @@ function addParked(i, n) {
 // Грузчики на отгрузке: ходят между клетками и бусами у ворот 22–23.
 const outCrew = [];
 function initOutCrew() {
+  fkInitCargo();
   outCrew.forEach(m => { m.dead = true; clearTimeout(m.timer); m.el.remove(); });
   outCrew.length = 0;
   [[16, 0.6], [34, 0.3]].forEach(([x, d]) => {
@@ -130,11 +131,24 @@ function loaderThink(m) {
   if (m.dead) return;
   const again = () => loaderThink(m);
   if (document.hidden || boss.active || briefing || brk || outro) return botWait(m, 1200, again);
+  // 1.73: грузчик берёт коробку с настоящей паллеты на полу (её привозит вузек), несёт в бус у ворот 22/23
+  const sl = fkSlotFor("out", 40, false);
+  if (!sl) return botWait(m, rand(1200, 2200), again);                 // разбирать нечего — ждёт вузек
+  sl.worker = m;
   const dock = pick([12, 30]);
-  botGo(m, rand(6, 40), () => botBend(m, () => {
-    m.el.classList.add("carrying");
-    botGo(m, dock + rand(-2, 2), () => botBend(m, () => { m.el.classList.remove("carrying"); botWait(m, rand(800, 2400), again); }), 1);
-  }), rand(0.1, 0.5));
+  botGo(m, sl.cx + rand(-1.5, 1.5), () => {
+    if (sl.res || !(sl.n > 0)) { sl.worker = null; return botWait(m, 400, again); }
+    setTimeout(() => {
+      if (m.dead || !(sl.n > 0)) { sl.worker = null; return; }
+      const from = fkBoxRect(sl, sl.n - 1);
+      fkCargoSet(sl, sl.n - 1); sl.worker = null;
+      flyParcel("standard", from, handsRect(m.el), 300);
+    }, 110);
+    botBend(m, () => {
+      m.el.classList.add("carrying");
+      botGo(m, dock + rand(-2, 2), () => botBend(m, () => { m.el.classList.remove("carrying"); botWait(m, rand(800, 2400), again); }), 1);
+    });
+  }, 0);
 }
 // Ворота 22 и 23: бусы подъезжают и уезжают сами по себе; вузек привозит туда палеты и габариты.
 const sideDocks = { next: 0 };
@@ -163,6 +177,7 @@ function openOutDock(n) {
 const ul = { crew: [], me: null, boxes: 0, next: 0 };
 const tdocks = () => [...document.querySelectorAll("#zoneUnload .tdock")];
 function initUnload() {
+  fkInitCargo();
   ul.crew.forEach(m => { m.dead = true; clearTimeout(m.timer); m.el.remove(); });
   ul.crew = [];
   tdocks().forEach(el => { el.classList.add("open"); el.querySelector(".dock-light").classList.add("on"); });
@@ -187,9 +202,24 @@ function unloaderThink(m) {
       botGo(m, m.dock - rand(3, 6), () => botBend(m, () => { m.el.classList.remove("carrying"); feedBox(m.el); botWait(m, rand(500, 1200), again); }), 0.92);
     }), 1);
   }
+  // 1.73: у 55 носят из прицепа на настоящую паллету на полу — она наполняется по коробке, полную забирает вузек
+  if (!fkSlotFor("unload", m.dock, true)) return botWait(m, rand(1200, 2000), again);   // все паллеты полные или их везут
   botGo(m, m.dock + rand(-2, 2), () => botBend(m, () => {
     m.el.classList.add("carrying");
-    botGo(m, m.pal + rand(-1, 1), () => botBend(m, () => { m.el.classList.remove("carrying"); botWait(m, rand(300, 900), again); }), rand(0, 0.08));
+    const sl = fkSlotFor("unload", m.dock, true);
+    const back = () => botGo(m, m.dock, () => botBend(m, () => { m.el.classList.remove("carrying"); botWait(m, 600, again); }), 1);   // некуда — несёт обратно
+    if (!sl) return back();
+    sl.worker = m;
+    botGo(m, sl.cx + rand(-1, 1), () => {
+      if (sl.res || sl.n === null || sl.n >= 3) { sl.worker = null; return back(); }
+      setTimeout(() => {
+        if (m.dead) { sl.worker = null; return; }
+        const from = handsRect(m.el), to = fkBoxRect(sl, sl.n);
+        m.el.classList.remove("carrying");
+        flyParcel("standard", from, to, 260, () => { if (sl.n !== null && sl.n < 3) fkCargoSet(sl, sl.n + 1); sl.worker = null; });
+      }, 120);
+      botBend(m, () => botWait(m, rand(300, 900), again));
+    }, rand(0, 0.08));
   }), 1);
 }
 // Ты на выгрузке — стоишь в воротах 57.
