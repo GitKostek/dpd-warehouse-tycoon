@@ -298,6 +298,19 @@ function syncCrew(fromDoor) {
   syncExtras();
 }
 
+// 1.69: где можно остановиться — между SCAN и SORT и правее SORT (в % ширины сцены), и не в соседе.
+function hallX(me) {
+  const others = [...crew.bots, ...crew.extras].filter(o => o !== me && o.x !== undefined);
+  let best = 45, bestGap = -1;
+  for (let i = 0; i < 12; i++) {
+    const x = Math.random() < 0.75 ? rand(41, 57) : rand(79, 86);
+    const gap = Math.min(99, ...others.map(o => Math.abs(o.x - x)));
+    if (gap > bestGap) { best = x; bestGap = gap; }
+    if (gap >= 5) break;
+  }
+  return best;
+}
+
 /* ---- Colleagues from other brigades: the hall is never empty, even before you hire anyone ---- */
 const EXTRA_COUNT = 3;
 const CROWD_TARGET = 11;         // столько людей слушает планёрку
@@ -326,7 +339,7 @@ function extraThink(e) {
   if (e.dead) return;
   const again = () => extraThink(e);
   if (document.hidden || boss.active || briefing || brk || outro) return botWait(e, 900, again);
-  const x = rand(24, 86), d = rand(0.05, 0.95);
+  const x = hallX(e), d = rand(0.05, 0.95);
   botGo(e, x, () => {
     if (Math.random() < 0.3) restartClass(e.el, "bend");
     botWait(e, rand(1800, 5200), again);
@@ -334,7 +347,7 @@ function extraThink(e) {
 }
 function syncExtras() {
   while (crew.extras.length < EXTRA_COUNT) {
-    const e = makeColleague("", rand(24, 85), rand(0.1, 0.9));
+    const e = makeColleague("", hallX(), rand(0.1, 0.9));
     crew.extras.push(e);
     if (!reduceMotion) e.timer = setTimeout(() => extraThink(e), rand(200, 2000));
   }
@@ -373,7 +386,7 @@ function addBot(fromDoor) {
   const el = makeMember("bot" + (fromDoor ? " enter" : ""), hallMan({ ...look, skin: SKINS[i % SKINS.length], pose: HM_POSES[i % HM_POSES.length] }));
   el.style.width = `${look.w}px`;
   el.style.marginLeft = `${-look.w / 2}px`;
-  const bot = { el, x: fromDoor ? -6 : rand(24, 72), dead: false, timer: 0, repairing: false, look: { ...look, skin: SKINS[i % SKINS.length] } };
+  const bot = { el, x: fromDoor ? -6 : hallX(), dead: false, timer: 0, repairing: false, look: { ...look, skin: SKINS[i % SKINS.length] } };
   el.style.left = `${bot.x}%`;
   setDepth(bot, rand(0.2, 0.8));
   crew.bots.push(bot);
@@ -477,7 +490,7 @@ function botThink(bot) {
       botWait(bot, 1500, () => { el.classList.remove("drinking"); think(); });
     }, 0.97);
   }
-  const spot = Math.random() < 0.6 ? rand(38, 57) : rand(77, 83);   // 1.50: не за сортером   // у твоего сканера (≈42–52%) не толпятся
+  const spot = hallX(bot);
   botGo(bot, spot, () => botBend(bot, () => {
     bot.cargo = takeFromBelt(bot);
     bot.dest = pick(CAGES);

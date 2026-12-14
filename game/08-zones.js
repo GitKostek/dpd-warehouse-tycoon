@@ -168,7 +168,7 @@ function initUnload() {
   tdocks().forEach(el => { el.classList.add("open"); el.querySelector(".dock-light").classList.add("on"); });
   // у 55 носят из прицепа на палету, у 56 ставят коробки на наклонную ленту, у 58 — прямо на сборную ленту (стоят за ней)
   [[14, 19.5], [36, null], [80, "belt"]].forEach(([dx, px]) => {
-    const m = makeColleague("", dx, 1, $("crewUnload"));
+    const m = makeColleague("", px === null ? 28.5 : dx, 1, $("crewUnload"))   /* 1.69: рядом со спуском, а не на нём */;
     m.dock = dx; m.pal = px;
     m.resume = () => unloaderThink(m);
     ul.crew.push(m);
@@ -200,8 +200,8 @@ function unloadPlayer() {
     const tag = document.createElement("b");
     tag.className = "you-tag";
     el.appendChild(tag);
-    ul.me = { el, x: 58, dead: false, timer: 0 };
-    el.style.left = "58%";
+    ul.me = { el, x: 65, dead: false, timer: 0 };
+    el.style.left = "65%";
     setDepth(ul.me, 1);
   } else if (!want && ul.me) { ul.me.el.remove(); ul.me = null; }
   if (ul.me) ul.me.el.querySelector(".you-tag").textContent = nm();

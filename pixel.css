@@ -1115,5 +1115,28 @@ html.lite #scene .belt-live .bl-a > b, html.lite #scene .zv-roller, html.lite #s
   .stat-card { padding-top: 7px; padding-bottom: 7px; }
   .stat-value { font-size: 28px; }
   .stat-foot { font-size: 12px; }
-  .work-btn { min-height: 60px; height: 60px; }
+  .work-btn { min-height: 64px; height: auto; }
 }
+
+/* ---------- 1.68.1: «можно купить» заметно + кнопка сканирования закреплена на низких экранах ---------- */
+@keyframes px-ready { 0% { background: var(--px-red); color: #fff; } 50% { background: var(--px-yellow); color: var(--px-ink); } }
+.nav-badge:not([hidden]) { animation: px-ready 1.2s step-end infinite; }
+.nav-item.has-ready em { color: var(--px-yellow); }
+@media (prefers-reduced-motion: reduce) { .nav-badge:not([hidden]) { animation: none; } }
+@media (min-width: 801px) and (max-height: 900px) {
+  #production { overflow: clip; }
+  #production .work-controls { position: sticky; bottom: 0; z-index: 6; margin-top: 8px; padding-top: 8px; background: var(--px-slab, #23262b); box-shadow: 0 -6px 0 var(--px-slab, #23262b); }
+}
+
+/* ---------- 1.69: линия из текстур и отдельных объектов (tools/make_line.py) ---------- */
+#scene .scanner-gate { left: 17.68%; top: 43.421%; width: 15.746%; height: 25.439%; z-index: 2; }   /* за лентой: посылки едут перед стойками */
+#scene .scanner-gate .gate-screen { left: 22.81%; top: 32.76%; width: 50.88%; height: 15.52%; }
+#scene .pxh-sort { left: 59.945%; top: 45.614%; width: 15.193%; height: 28.07%; }
+#scene .pxh-input { left: 10.497%; top: 59.211%; }
+#scene .pxh-sort, #scene .pxh-input, #scene .scanner-gate { image-rendering: pixelated; }
+#cages > .cage { top: 17.105% !important; height: 26.754% !important; width: 12.707% !important; }
+#cages > .cage:nth-child(1) { left: 28.177% !important; } #cages > .cage:nth-child(2) { left: 46.685% !important; }
+#cages > .cage:nth-child(3) { left: 68.508% !important; width: 12.707% !important; }
+#scene .belt-live .bl-a { left: 18.508%; top: 66.228%; }
+/* ты стоишь у сканера, а не в его стойке */
+#scene .crew .crew-member.player:not(.at-briefing):not(.to-kitchen):not(.r-sort):not(.r-unload):not(.r-truck):not(.zv-me) { left: 36.5%; }
