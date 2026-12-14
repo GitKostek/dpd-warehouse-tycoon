@@ -1988,12 +1988,7 @@ footer button { font: 600 13px var(--sans); letter-spacing: 0; }
 .crew .crew-member.player { z-index: 47; }
 .crew .crew-member.foreman { z-index: 46; }
 /* параллакс: дальнее сдвигается меньше, ближнее больше */
-.warehouse-scene { --par: 0; }
-.scene-wall, .hall-bits, .cages, .shelf, .fridge, .scene-lamps { translate: calc(var(--par) * -3px) 0; }
-.crew { translate: calc(var(--par) * -6px) 0; }
-.conveyor, .scanner-gate, .pallet, .robot, .boss-actor { translate: calc(var(--par) * -10px) 0; }
-.forklifts, .scene-label { translate: calc(var(--par) * -13px) 0; }
-.floor-grid { transform: skewX(calc(var(--par) * -4deg)); transform-origin: 50% 0; }
+.warehouse-scene { --par: 0; }   /* 1.74: параллакс убран — слои сцены не сдвигаются от мыши/наклона */
 /* конвейер: видна верхняя плоскость с роликами, коробки стоят на ней */
 .belt, .belt.pro, .belt.max { height: 20px; background: repeating-linear-gradient(135deg, #e4e7e8 0 4.95px, #9da3a5 4.95px 7.07px); animation: rollers2 var(--belt-dur) linear infinite; }
 @keyframes rollers2 { to { background-position: 20px 0; } }

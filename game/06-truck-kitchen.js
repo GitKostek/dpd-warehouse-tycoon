@@ -706,28 +706,8 @@ function watchSceneVisible() {
   new IntersectionObserver(([en]) => scene.classList.toggle("offscreen", !en.isIntersecting), { threshold: 0 }).observe(scene);
 }
 
-/* ---- Parallax: far layers move less than near ones (mouse on a computer, tilt on Android) ---- */
-function initParallax() {
-  if (reduceMotion) return;
-  let target = 0, cur = 0, raf = 0;
-  const apply = () => {
-    raf = 0;
-    cur += (target - cur) * 0.16;
-    scene.style.setProperty("--par", cur.toFixed(3));
-    if (Math.abs(target - cur) > 0.003) raf = requestAnimationFrame(apply);
-  };
-  const set = v => { if (isLite()) return; target = clamp(v, -1, 1); if (!raf) raf = requestAnimationFrame(apply); };
-  scene.addEventListener("pointermove", e => {
-    if (e.pointerType !== "mouse") return;
-    const r = scene.getBoundingClientRect();
-    set(((e.clientX - r.left) / r.width - 0.5) * 2);
-  });
-  scene.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") set(0); });
-  // На iPhone наклон требует отдельного разрешения — не спрашиваем, там сцена просто стоит.
-  if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission !== "function") {
-    window.addEventListener("deviceorientation", e => { if (typeof e.gamma === "number" && !document.hidden) set(e.gamma / 25); });
-  }
-}
+/* ---- 1.74: параллакс (слои сцены сдвигались по-разному от мыши и наклона телефона) убран: склад неподвижен ---- */
+function initParallax() { scene.style.setProperty("--par", "0"); }
 
 /* ---- Kitchen: walk around with a joystick or the arrow keys, vending machine, tree ---- */
 const kw = { el: null, x: 50, y: 5, raf: 0, last: 0, joy: null, near: "", moved: false, treeSaid: false, sayTimer: 0 };

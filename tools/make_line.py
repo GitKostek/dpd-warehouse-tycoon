@@ -52,19 +52,59 @@ def parcel(d, x0, y0, x1, y1):
     d.line([((x0 + x1) // 2, y0 + 1), ((x0 + x1) // 2, y0 + 2)], fill=WHITE)
     if x1 - x0 > 6: d.rectangle([x0 + 2, y1 - 3, x0 + 3, y1 - 2], fill=RED)
 
-# ---------- клетка 46x61 ----------
+# ---------- клетка 46x61 (1.74: роллконтейнер) ----------
+# Вид чуть сбоку и сверху: передняя рама с сеткой, правая боковина в перспективе (задние стойки на 5 px правее и на 4 выше),
+# трубчатые стойки со светом и тенью, полка-перемычка посередине, стальное дно, четыре колеса на вилках, табличка города
+# на хомутах. Коробки (full) — только в строках 32–51: их открывает --fill, поэтому пустая и полная клетки совпадают точка в точку.
+MESH, MESHD, DECK = "#a12723", "#7a1c1a", "#3f4148"
+def tube(d, x0, y0, x1, y1):   # вертикальная труба 3 px: свет / цвет / тень, обводка
+    d.rectangle([x0 - 1, y0 - 1, x1 + 1, y1 + 1], fill=INK)
+    d.rectangle([x0, y0, x1, y1], fill=RED); d.line([(x0, y0), (x0, y1)], fill=REDL); d.line([(x1, y0), (x1, y1)], fill=REDD)
+def rail(d, x0, x1, y):        # горизонтальная труба 2 px
+    d.rectangle([x0, y - 1, x1, y + 2], fill=INK); d.line([(x0, y), (x1, y)], fill=REDL); d.line([(x0, y + 1), (x1, y + 1)], fill=RED)
+def castor(d, cx, y, dim=1.0):  # колесо на поворотной вилке: пластина, вилка, шина, ступица
+    st, hub = (STEEL, LIGHT) if dim == 1.0 else ("#4a4c52", "#7d8187")
+    d.rectangle([cx - 2, y, cx + 2, y + 1], fill=st, outline=INK)
+    d.rectangle([cx - 1, y + 2, cx + 1, y + 3], fill=st, outline=INK)
+    d.rectangle([cx - 2, y + 3, cx + 2, y + 7], fill="#2b2c31", outline=INK)
+    d.point([(cx - 2, y + 3), (cx + 2, y + 3), (cx - 2, y + 7), (cx + 2, y + 7)], fill=(0, 0, 0, 0))
+    d.point([(cx, y + 5)], fill=hub)
 def cage(city, full):
     im = Image.new("RGBA", (46, 61), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-    if full:   # коробки только между строками 32 и 51 — их открывает --fill
-        for r in [(5, 43, 15, 51), (16, 45, 26, 51), (27, 42, 40, 51), (8, 34, 19, 42), (22, 37, 32, 41), (30, 33, 39, 41)]:
+    FX0, FX1, TOP, BOT, DX, DY = 2, 35, 8, 51, 5, -4          # передняя рама и сдвиг задней
+    # задние колёса и дно — дальше всего
+    castor(d, FX0 + DX + 3, BOT + DY + 2, 0.8); castor(d, FX1 + DX - 1, BOT + DY + 2, 0.8)
+    d.polygon([(FX0, BOT), (FX1, BOT), (FX1 + DX, BOT + DY), (FX0 + DX, BOT + DY)], fill=DECK, outline=INK)
+    # задние стойки и верхняя задняя рама (видны сквозь сетку)
+    tube(d, FX1 + DX - 1, TOP + DY, FX1 + DX + 1, BOT + DY)
+    d.line([(FX0 + DX, TOP + DY), (FX1 + DX, TOP + DY)], fill=MESHD)
+    if full:
+        for r in [(5, 43, 15, 51), (16, 45, 26, 51), (27, 42, 33, 51), (8, 34, 19, 42), (22, 37, 32, 41)]:
             parcel(d, *r)
-    for y in (19, 31, 43): d.line([(3, y), (42, y)], fill=RED)
-    for x in (10, 17, 24, 31): d.line([(x, 16), (x, 52)], fill=RED)
-    for x in (2, 41): box(d, x, 14, x + 2, 55, RED, REDL, REDD)
-    box(d, 2, 52, 43, 56, RED, REDL, REDD)
-    for x in (4, 37): box(d, x, 56, x + 4, 60, DARK, STEEL)
-    box(d, 0, 2, 45, 15, WHITE, "#ffffff", LIGHT)
-    text(d, 23, 5, city, INK, font=FONT4)
+    # сетка — тонкая проволока: отдельным полупрозрачным слоем, коробки и стена за ней видны
+    mesh = Image.new("RGBA", im.size, (0, 0, 0, 0)); md = ImageDraw.Draw(mesh)
+    M, MD = (161, 39, 35, 190), (122, 28, 26, 200)
+    for i in range(1, DX):                                            # правая боковина в перспективе
+        x = FX1 + 1 + i; y0 = TOP - round(i * -DY / DX); y1 = BOT - round(i * -DY / DX)
+        md.line([(x, y0), (x, y1)], fill=MD if i % 2 else M)
+    for y in range(TOP + 4, BOT, 4): md.line([(FX1 + 2, y), (FX1 + DX - 1, y + DY + 1)], fill=M)
+    for x in range(FX0 + 5, FX1 - 1, 5): md.line([(x, TOP + 2), (x, BOT - 1)], fill=M)        # передняя: ячейка 5×5
+    for y in range(TOP + 5, BOT - 1, 5): md.line([(FX0 + 2, y), (FX1 - 2, y)], fill=M)
+    im.alpha_composite(mesh); d = ImageDraw.Draw(im)
+    d.line([(FX1 + 1, TOP), (FX1 + DX, TOP + DY)], fill=REDL)       # верх боковины
+    rail(d, FX0, FX1, 30)                                             # полка-перемычка
+    # передние стойки, верх и низ рамы
+    tube(d, FX0 - 1, TOP, FX0 + 1, BOT + 1); tube(d, FX1 - 1, TOP, FX1 + 1, BOT + 1)
+    rail(d, FX0, FX1, TOP - 1)
+    d.line([(FX1 + 1, TOP - 1), (FX1 + DX, TOP + DY - 1)], fill=RED); d.line([(FX1 + 1, TOP), (FX1 + DX, TOP + DY)], fill=INK)
+    # дно спереди: красная кромка и стальной лист
+    d.rectangle([FX0 - 2, BOT, FX1 + 2, BOT + 3], fill=RED, outline=INK); d.line([(FX0 - 1, BOT + 1), (FX1 + 1, BOT + 1)], fill=REDL)
+    d.polygon([(FX1 + 2, BOT), (FX1 + DX + 2, BOT + DY), (FX1 + DX + 2, BOT + DY + 3), (FX1 + 2, BOT + 3)], fill=REDD, outline=INK)
+    castor(d, FX0 + 2, BOT + 4); castor(d, FX1 - 2, BOT + 4)
+    # табличка города на двух хомутах
+    box(d, 1, 0, 44, 11, WHITE, "#ffffff", LIGHT)
+    for x in (6, 39): d.rectangle([x, 11, x + 1, 13], fill=STEEL, outline=INK)
+    text(d, 23, 3, city, INK, font=FONT4)
     return im
 
 # ---------- кусок ленты 30x19: 6 роликов по 5 px ----------

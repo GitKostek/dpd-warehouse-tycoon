@@ -264,6 +264,7 @@ function initCrew() {
   crew.extras = [];
   crew.crowd = [];
   crew.foreman = null;
+  initChutes();                                           // 1.74: лотки SORT для посылок в клетки
   crew.player = makeMember("player face-left", hallMan({ ...PLAYER_LOOK, pose: "p1" }));
   const tag = document.createElement("b");
   tag.className = "you-tag";
@@ -323,10 +324,25 @@ function extraThink(e) {
   if (e.dead) return;
   const again = () => extraThink(e);
   if (document.hidden || boss.active || briefing || brk || outro) return botWait(e, 900, again);
-  const x = hallX(e), d = rand(0.05, 0.95);
-  botGo(e, x, () => {
-    botWait(e, rand(1800, 5200), again);   // 1.73: коллеги просто ходят и стоят — не «поднимают» то, чего нет
-  }, d);
+  // 1.74: коллеги из других бригад — контроль качества: встают у ленты и сканируют проезжающие посылки (коробки не берут —
+  // это не меняет счётчики игры), иногда проверяют, как заполнены клетки.
+  if (Math.random() < 0.72) {
+    const [a, b] = Math.random() < 0.7 ? REACH[0] : REACH[1];
+    return botGo(e, rand(a, b), () => qaWatch(e, performance.now() + rand(5000, 9000), again), rand(0, 0.1));
+  }
+  const c = pick(CAGES);
+  botGo(e, nogoFix(cageX(c) + rand(-3, 3), cageX(c)), () => botWait(e, rand(2000, 3500), again), rand(0.7, 0.95));
+}
+function qaWatch(e, until, then) {
+  if (e.dead) return;
+  if (performance.now() > until || boss.active || briefing || brk || outro) return then();
+  const x = livePos(e).x, near = boxes.find(r => !r.qa && Math.abs(boxX(r) - x) < 1.6);
+  if (near) {
+    near.qa = 1;
+    restartClass(e.el, "scan");                                     // рука со сканером к посылке
+    return botWait(e, 420, () => { e.el.classList.remove("scan"); qaWatch(e, until, then); });
+  }
+  botWait(e, 120, () => qaWatch(e, until, then));
 }
 function syncExtras() {
   while (crew.extras.length < EXTRA_COUNT) {
@@ -369,7 +385,7 @@ function addBot(fromDoor) {
   const el = makeMember("bot" + (fromDoor ? " enter" : ""), hallMan({ ...look, skin: SKINS[i % SKINS.length], pose: HM_POSES[i % HM_POSES.length] }));
   el.style.width = `${look.w}px`;
   el.style.marginLeft = `${-look.w / 2}px`;
-  const bot = { el, x: fromDoor ? -6 : hallX(), dead: false, timer: 0, repairing: false, look: { ...look, skin: SKINS[i % SKINS.length] } };
+  const bot = { el, x: fromDoor ? -6 : hallX(), dead: false, timer: 0, repairing: false, look: { ...look, skin: SKINS[i % SKINS.length] }, home: i % CAGES.length };   // 1.74: своя клетка — по двое на клетку
   el.style.left = `${bot.x}%`;
   setDepth(bot, rand(0.2, 0.8));
   crew.bots.push(bot);
@@ -530,7 +546,8 @@ function botBend(bot, then) {
   botWait(bot, 450, () => { bot.el.classList.remove("bend"); then(); });
 }
 function botThink(bot) {
-  if (bot.dead) return;
+  if (bot.dead) return chuteLeave(bot);
+  chuteLeave(bot);                                       // новый выбор дела: из очереди у лотка выходим (если прервали)
   const el = bot.el;
   const think = () => botThink(bot);
   if (document.hidden) return botWait(bot, 1000, think);
@@ -544,11 +561,11 @@ function botThink(bot) {
   if (brk || outro) return botWait(bot, 800, think);                       // перерыв: все на кухне
   if (el.classList.contains("carrying")) {
     const cage = bot.dest || CAGES[0];
-    return botGo(bot, nogoFix(cageX(cage) + rand(-4.5, 4.5), cageX(cage)), () => botBend(bot, () => {
+    return botGo(bot, nogoFix(cageX(cage) + rand(-2.5, 2.5), cageX(cage)), () => botBend(bot, () => {
       el.classList.remove("carrying");
       putInCage(cage, bot.cargo);
       bot.dest = null;
-      botWait(bot, rand(200, 800), think);
+      botWait(bot, rand(500, 1100), think);                     // сверяет наклейку и город на клетке
     }), rand(0.72, 0.97));
   }
   if (lvlOf("energy") > 0 && Math.random() < 0.1) {
@@ -557,11 +574,63 @@ function botThink(bot) {
       botWait(bot, 1500, () => { el.classList.remove("drinking"); think(); });
     }, 0.97);
   }
-  // 1.73: человек выбирает конкретную коробку на ленте, идёт туда, где её встретит, ждёт и снимает её — коробка летит в руки
-  const tgt = beltTarget(bot);
-  if (!tgt) return botGo(bot, hallX(bot), () => botWait(bot, rand(700, 1500), think), rand(0, 0.2));   // коробок нет — ждёт у ленты
-  tgt.rec.claim = bot;
-  botGo(bot, tgt.x, () => beltCatch(bot, tgt.rec, think, performance.now()), rand(0, 0.12));
+  // 1.74: у каждого своя клетка (bot.home). Посылки для клеток выдаёт SORT на лоток сбоку от себя (CHUTES); с ленты человек
+  // снимает коробку, только когда лента забита и коробка проходит рядом с его клеткой — остальное едет на паллету, как задумано.
+  const home = CAGES[bot.home || 0], hx = cageX(home);
+  if (boxes.length >= 6) {
+    const tgt = beltTarget(bot);
+    if (tgt && Math.abs(tgt.x - hx) <= 9) {
+      tgt.rec.claim = bot;
+      return botGo(bot, tgt.x, () => beltCatch(bot, tgt.rec, think, performance.now()), rand(0, 0.12));
+    }
+  }
+  const ch = CHUTES.filter(c => c.cages.includes(CAGES.indexOf(home))).sort((a, b) => a.q.length - b.q.length || Math.abs(a.x - hx) - Math.abs(b.x - hx))[0] || CHUTES[0];
+  if (ch.q.length < 4 && !ch.q.includes(bot)) { ch.q.push(bot); return chuteGo(bot, ch, think); }
+  botGo(bot, nogoFix(hx + rand(-3, 3), hx), () => botWait(bot, rand(600, 1200), think), rand(0.35, 0.6));   // у лотка очередь — ждёт у своей клетки
+}
+// Лотки SORT: x — где лежит посылка, from — откуда она выезжает (из-под SORT), stand — где стоит первый в очереди, dir — куда
+// от лотка растёт очередь; cages — для каких клеток. Очередь: первый берёт, остальные стоят за ним на шаг (3.6 %).
+const CHUTES = [{ x: 57.4, from: 61.5, stand: 54.6, dir: -1, cages: [0, 1], q: [] }, { x: 77.6, from: 73.5, stand: 80.4, dir: 1, cages: [2], q: [] }];   // каждая клетка берёт с ближнего лотка — без хождения вокруг SORT
+function initChutes() {
+  CHUTES.forEach(c => {
+    c.q = []; if (c.parcel) c.parcel.remove(); c.parcel = null; c.ready = false;
+    c.el = document.createElement("i"); c.el.className = "sort-chute"; c.el.style.left = `${c.x}%`;
+    $("crew").appendChild(c.el);
+  });
+}
+// SORT выталкивает посылку на лоток: она выезжает из-под машины (SORT нарисован поверх людей)
+function chutePush(c) {
+  if (c.parcel) return;
+  const el = document.createElement("i"), type = randomBoxType();
+  el.className = `sort-parcel t-${type}`; el.dataset.type = type;
+  el.style.left = `${c.x}%`;
+  $("crew").appendChild(el);
+  c.parcel = el; c.ready = reduceMotion;
+  if (reduceMotion) return;
+  el.animate([{ translate: `${((c.from - c.x) / 100 * scene.clientWidth).toFixed(1)}px 0` }, { translate: "0 0" }], { duration: 380, easing: "ease-out" }).onfinish = () => { c.ready = true; };
+}
+function chuteLeave(bot) { CHUTES.forEach(c => { const i = c.q.indexOf(bot); if (i >= 0) c.q.splice(i, 1); }); }
+function chuteGo(bot, c, then) {
+  if (bot.dead) return chuteLeave(bot);
+  const k = c.q.indexOf(bot);
+  if (k < 0) return botWait(bot, 100, then);
+  const spot = c.stand + c.dir * 3.6 * k, dx = Math.abs(livePos(bot).x - spot);
+  if (dx > 6) return botGo(bot, spot, () => chuteGo(bot, c, then), 0.04 + k * 0.02);                 // издалека — в обход SORT
+  if (dx > 0.8) return botGoRaw(bot, spot, () => chuteGo(bot, c, then), 0.04 + k * 0.02);           // шаг вперёд в очереди
+  if (k > 0 || !c.ready) { chutePush(c); return botWait(bot, 160, () => chuteGo(bot, c, then)); }
+  // первый в очереди: наклоняется, посылка с лотка летит в руки, SORT сразу выдаёт следующую
+  const el = bot.el, p = c.parcel, type = p.dataset.type;
+  c.parcel = null; c.ready = false;
+  restartClass(el, "bend");
+  setTimeout(() => { const from = p.getBoundingClientRect(); p.remove(); flyParcel(type, from, handsRect(el), 300); setTimeout(() => chutePush(c), 250); }, 110);
+  botWait(bot, 450, () => {
+    el.classList.remove("bend");
+    c.q.splice(c.q.indexOf(bot), 1);
+    bot.cargo = type; bot.dest = CAGES[bot.home || 0];
+    el.style.setProperty("--tag", bot.dest.color);
+    el.classList.add("carrying");
+    botWait(bot, 120, then);
+  });
 }
 const REACH = [[42, 52], [84, 88]];                   // где коробка на ленте видна и человек до неё достаёт: между SCAN и SORT и правее SORT (не под ними), % ширины сцены
 function boxX(rec) { const sr = scene.getBoundingClientRect(), r = rec.el.getBoundingClientRect(); return (r.left + r.width / 2 - sr.left) / sr.width * 100; }
@@ -593,7 +662,7 @@ function beltCatch(bot, rec, then, t0) {
   botWait(bot, 450, () => {
     el.classList.remove("bend");
     bot.cargo = type;
-    bot.dest = pick(CAGES);
+    bot.dest = CAGES[bot.home || 0];
     el.style.setProperty("--tag", bot.dest.color);
     el.classList.add("carrying");
     botWait(bot, 120, then);

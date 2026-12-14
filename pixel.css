@@ -1230,3 +1230,11 @@ html.lite #scene .forklifts { --fkw: 16.07cqw; }
 .fly-parcel { position: absolute; z-index: 90; pointer-events: none; background: url(sprites/box.png) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; transform-origin: 0 0; }
 .fly-parcel.t-heavy { background-image: url(sprites/box-heavy.png); } .fly-parcel.t-fragile { background-image: url(sprites/box-fragile.png); }
 .fly-parcel.t-express { background-image: url(sprites/box-express.png); } .fly-parcel.t-lost { background-image: url(sprites/box-lost.png); }
+
+/* ---------- 1.74: лотки SORT (CHUTES в game/02-scene.js) — сюда машина выдаёт посылки для клеток ---------- */
+#scene .sort-chute { position: absolute; bottom: 39.4%; width: 3.6%; margin-left: -1.8%; aspect-ratio: 4 / 1; z-index: 57; pointer-events: none;
+  background: linear-gradient(#9aa0a6 0 25%, #6b7076 25% 75%, #44484e 75%); box-shadow: 0 0 0 2px #131218, 0 3px 0 2px #131218; }
+#scene .sort-parcel { position: absolute; bottom: 40.6%; width: 2.6%; margin-left: -1.3%; aspect-ratio: 63 / 57; z-index: 58; pointer-events: none;
+  background: url(sprites/box.png) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
+#scene .sort-parcel.t-heavy { background-image: url(sprites/box-heavy.png); aspect-ratio: 78 / 60; } #scene .sort-parcel.t-fragile { background-image: url(sprites/box-fragile.png); aspect-ratio: 51 / 54; }
+#scene .sort-parcel.t-express { background-image: url(sprites/box-express.png); aspect-ratio: 66 / 48; } #scene .sort-parcel.t-lost { background-image: url(sprites/box-lost.png); aspect-ratio: 60 / 54; }
