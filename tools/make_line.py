@@ -362,6 +362,6 @@ def line2_sort():   # тоннель SORT над верхней лентой
 line2_bg(); line2_conv(); line2_scan(); line2_sort()
 for i, city in enumerate(("KRAKÓW", "KATOWICE", "WROCŁAW"), 1):
     big2(cage(city, True)).save(SP / f"cage{i}.png"); big2(cage(city, False)).save(SP / f"cage{i}e.png")
-t = big(belt_tile()); t.save(SP / "belt.png"); t.transpose(Image.ROTATE_270).save(SP / "incline.png")   # ленты зон (3×3, этап 2)
-big(leg()).crop((0, 0, 18, 47)).save(SP / "leg.png")
+t = big2(belt_tile()); t.save(SP / "belt.png"); t.transpose(Image.ROTATE_270).save(SP / "incline.png")   # 1.76: ленты зон тоже 2×2
+big2(leg()).crop((0, 0, 12, 31)).save(SP / "leg.png")
 print("ok")

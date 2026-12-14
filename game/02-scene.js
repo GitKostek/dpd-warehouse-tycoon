@@ -201,17 +201,21 @@ function flashScanner() {
 }
 
 let palletCount = 0, palletShipping = false;
+// 1.76: паллета линии рисуется тем же спрайтом, что паллета на вилах (fkCargoURL): 0–9 посылок, точка в точку с местом l1
+function palletDraw() { const el = $("pallet"); if (el) el.style.backgroundImage = palletCount ? `url('${fkCargoURL(Math.min(palletCount, FK_FULL), -1)}')` : "none"; }
 function addPalletBox(type) {
   if (palletShipping) return;
   const b = document.createElement("i");
   b.className = `pbox-${type}`;
   $("palletStack").appendChild(b);
-  if (++palletCount < PALLET_SIZE) return;
+  ++palletCount; palletDraw();
+  if (palletCount < PALLET_SIZE) return;
   palletShipping = true;
   setTimeout(() => {
     if (!fkHandover()) $("pallet").classList.add("shipping");   // 1.73: есть вузек — паллету заберёт он
     setTimeout(() => {
       $("palletStack").innerHTML = "";
+      palletCount = 0; palletDraw();
       $("pallet").classList.remove("shipping");
       palletCount = 0;
       palletShipping = false;
@@ -225,9 +229,10 @@ function addPalletBox(type) {
 function shipPalletNow() {
   if (palletShipping || !palletCount) return;
   palletShipping = true;
-  if (!fkHandover()) $("pallet").classList.add("shipping");   // 1.73: есть вузек — паллету заберёт он
+  if (!fkHandover(palletCount)) $("pallet").classList.add("shipping");   // 1.73: есть вузек — паллету заберёт он
   setTimeout(() => {
     $("palletStack").innerHTML = "";
+    palletCount = 0; palletDraw();
     $("pallet").classList.remove("shipping");
     palletCount = 0;
     palletShipping = false;
@@ -236,7 +241,7 @@ function shipPalletNow() {
 function clearPallet() {
   $("palletStack").innerHTML = "";
   $("pallet").classList.remove("shipping");
-  palletCount = 0;
+  palletCount = 0; palletDraw();
   palletShipping = false;
 }
 

@@ -1211,9 +1211,9 @@ html.lite #scene .belt-live .bl-a > b, html.lite #scene .zv-roller, html.lite #s
 /* ---------- 1.72: вузек — спрайт из кода (fkSheetURL в game/01-core.js): лист 11 кадров × 4 строки, кадр 60×56 точек ----------
    --fc — кадр (0–3 едет, 4–5 стоит, 6–9 задний ход, 10 разворот), --fr — строка (0/1 вправо пустой/с грузом, 2/3 влево). Ставит JS (fkShow).
    Ширина = 60 точек по 1/22 ширины человека в зале, поэтому люди на вузеке того же размера, что на полу. Зеркалить не нужно. */
-#scene .forklifts { --fkw: 16.07%; }
-html.lite #scene .forklifts { --fkw: 16.07cqw; }
-.forklift .fk-spr2 { display: block; width: 100%; aspect-ratio: 60 / 56; background-repeat: no-repeat;
+#scene .forklifts { --fkw: 14.733%; }   /* 1.76: 80 точек × 2 px */
+html.lite #scene .forklifts { --fkw: 14.733cqw; }
+.forklift .fk-spr2 { display: block; width: 100%; aspect-ratio: 80 / 56; background-repeat: no-repeat;
   background-position: calc(var(--fc, 4) * 100% / var(--fcn, 13)) calc(var(--fr, 0) * 100% / var(--frn, 5)); image-rendering: pixelated; scale: var(--fkx, 1) 1; transform-origin: 50% 100%; }
 /* движение и кадры — из JS: старые CSS-проезд и зеркала (forkDrive, forkFlip, html.lite forkDriveT) больше не нужны */
 #scene .forklift.fk-js, #scene .forklift:has(.fk-spr2) .fk-inner { animation: none; }
@@ -1225,7 +1225,7 @@ html.lite #scene .forklifts { --fkw: 16.07cqw; }
    --sh — высота сцены (ставит JS); --lift — на сколько точек рисунка подняты вилы с паллетой (паллета на полу .fk-cargo). */
 #scene .forklift.fk-js, #scene .fk-cargo { translate: 0 calc((var(--b, 3.4) - 3.4) * var(--sh, 400px) / -100 - var(--lift, 0) * 1.786%);
   scale: calc(1 - (var(--b, 3.4) - 3.4) * .004); transform-origin: 50% 100%; }
-#scene .fk-cargo { position: absolute; bottom: 0; width: var(--fkw); aspect-ratio: 60 / 56; background: 0 0 / 100% 100% no-repeat; image-rendering: pixelated; pointer-events: none; }
+#scene .fk-cargo { position: absolute; bottom: 0; width: var(--fkw); aspect-ratio: 80 / 56; background: 0 0 / 100% 100% no-repeat; image-rendering: pixelated; pointer-events: none; }
 /* коробка, которую человек снимает с ленты или с паллеты: летит из места в руки (или из рук на паллету) */
 .fly-parcel { position: absolute; z-index: 90; pointer-events: none; background: url(sprites/box.png) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; transform-origin: 0 0; }
 .fly-parcel.t-heavy { background-image: url(sprites/box-heavy.png); } .fly-parcel.t-fragile { background-image: url(sprites/box-fragile.png); }
@@ -1280,3 +1280,42 @@ html.lite #scene .forklifts { --fkw: 16.07cqw; }
 #scene #palletStack > i:nth-child(-n+3) { bottom: 0; } #scene #palletStack > i:nth-child(n+4):nth-child(-n+6) { bottom: 30%; } #scene #palletStack > i:nth-child(n+7) { bottom: 60%; }
 /* в роли «Сортировка» ты стоишь у дальней ветки кольца, между местами KRAKÓW и KATOWICE */
 #scene .crew-member.player.r-sort:not(.at-briefing):not(.to-kitchen) { left: 34%; bottom: 33%; scale: 1; }
+
+/* ---------- 1.76: выгрузка и отгрузка в масштабе линии (сетка 2×2: человек 22 точки = 4.05 % ширины) ----------
+   Ворота и прицепы (make_docks.py) рисованы попиксельно — при людях этого масштаба ворота ≈ 3 м, их не трогаем. */
+/* слои линии (пост скана, SORT, ленты, посылки) — только в зоне «Линия» */
+#scene[data-zone="unload"] :is(.scanner-gate, .pxh-sort, .pl-conv, .parcels), #scene[data-zone="out"] :is(.scanner-gate, .pxh-sort, .pl-conv, .parcels) { visibility: hidden; }
+/* люди зон — как на линии */
+#scene .zv-crew .crew-member:has(> .cm-inner > .hm) { width: 4.05% !important; margin-left: -2.025% !important; }
+/* лента выгрузки и спуски: текстуры 2×2 (make_line.py) в натуральную величину, центры спусков у ворот 56 и 57 — прежние */
+#scene .zv-roller { height: calc(var(--sw, 390px) * 0.035); }
+#scene .zv-flane { margin-bottom: calc(var(--sw, 390px) * -0.0173); }
+#scene .zv-legs { margin-top: calc(var(--sw, 390px) * -0.0027); height: calc(var(--sw, 390px) * 0.0287); }
+#scene .zv-legs i { width: calc(var(--sw, 390px) * 0.011); }
+#scene .zv-incline { width: 3.5%; }
+#scene .zv-incline.i56 { left: 34.25%; } #scene .zv-incline.i57 { left: 56.25%; }
+@keyframes zvRoll { from { background-position: calc(var(--sw, 390px) * -0.0092081) 0; } to { background-position: 0 0; } }
+@keyframes zvIncline { from { background-position: 0 calc(var(--sw, 390px) * -0.0092081); } to { background-position: 0 0; } }
+/* посылки на лентах зон — те же, что на линии */
+#scene :is(.zv-flane, .zv-ilane) .box { width: calc(var(--sw, 390px) * 0.0221) !important; height: auto !important; aspect-ratio: 24 / 22 !important; border: 0 !important; border-radius: 0 !important;
+  box-shadow: none !important; background: url(sprites/pc.png) 0 0 / 100% 100% no-repeat !important; image-rendering: pixelated; }
+#scene :is(.zv-flane, .zv-ilane) .box::before, #scene :is(.zv-flane, .zv-ilane) .box::after { display: none !important; }
+#scene :is(.zv-flane, .zv-ilane) .box.box-heavy { width: calc(var(--sw, 390px) * 0.0276) !important; aspect-ratio: 30 / 22 !important; background-image: url(sprites/pc-heavy.png) !important; }
+#scene :is(.zv-flane, .zv-ilane) .box.box-fragile { width: calc(var(--sw, 390px) * 0.0184) !important; aspect-ratio: 20 / 22 !important; background-image: url(sprites/pc-fragile.png) !important; }
+#scene :is(.zv-flane, .zv-ilane) .box.box-express { width: calc(var(--sw, 390px) * 0.0239) !important; aspect-ratio: 26 / 18 !important; background-image: url(sprites/pc-express.png) !important; }
+#scene :is(.zv-flane, .zv-ilane) .box.box-lost { width: calc(var(--sw, 390px) * 0.0203) !important; aspect-ratio: 22 / 20 !important; background-image: url(sprites/pc-lost.png) !important; }
+/* поддоны: евро 1200 мм = 32 точки (make_props.py) */
+#scene .zv-pallet { width: calc(var(--sw, 390px) * 0.0626); aspect-ratio: 68 / 56; margin-left: calc(var(--sw, 390px) * -0.0313); }
+#scene .zv-pallet.p2 { width: calc(var(--sw, 390px) * 0.0626); aspect-ratio: 68 / 78; margin-left: calc(var(--sw, 390px) * -0.0313); }
+#scene .zv-blackpallet { width: calc(var(--sw, 390px) * 0.0626); aspect-ratio: 68 / 14; }
+/* отгрузка: клетки у ворот 24–26 в масштабе клеток линии, тележка и коробка */
+#pcages > .cage { width: 8.47% !important; aspect-ratio: 92 / 122; margin-left: -4.235% !important; }
+#scene .zv-trolley { width: calc(var(--sw, 390px) * 0.065); }
+#scene .zv-boxes { width: calc(var(--sw, 390px) * 0.0276); height: auto; aspect-ratio: 30 / 22; border: 0; box-shadow: none;
+  background: url(sprites/pc-heavy.png) 0 0 / 100% 100% no-repeat !important; image-rendering: pixelated; }
+/* паллета линии: спрайт паллеты с посылками (palletDraw) — того же размера и места, что паллета на вилах вузека на месте l1 */
+#scene .pallet#pallet { left: 84.25%; bottom: 4.09%; width: 14.733%; height: auto; aspect-ratio: 80 / 56; background: 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
+#scene #palletStack { display: none !important; }
+#scene .pallet#pallet.shipping { animation: palletOut .7s ease-in forwards; }   /* без вузеков паллету увозят, как раньше */
+@keyframes palletOut { to { translate: 30% 0; opacity: 0; } }
+#scene :is(.crew, .zv-crew) .forklift.mine { --fkw: 14.733%; width: var(--fkw); }   /* твой вузек среди людей — в том же масштабе */

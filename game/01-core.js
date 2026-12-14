@@ -14,7 +14,7 @@ const $ = id => document.getElementById(id);
 const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
 const SAVE_KEY = "dpd-warehouse-tycoon-v1";
 const SAVE_VERSION = 4;
-const BUILD = "1.75.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+const BUILD = "1.76.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
 const CODE_PREFIX = "DPDWT2:";
 const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
 const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
@@ -724,14 +724,18 @@ const JACK_LOOKS = [
 // 2 влево пустой, 3 влево с полной, 4 вправо с пустой паллетой, 5 влево с пустой. Вилы опущены — в карманах паллеты
 // на полу (верх вил y 51), подняты — на 3 точки выше. Паллета на полу (fkCargo) рисуется теми же точками, что на вилах,
 // поэтому подъём выглядит одним движением: паллета едет вверх вместе с вилами и только наверху становится частью кадра.
-const FK = { W: 60, H: 56, COLS: 14, ROWS: 6, url: new Map(), list: [], raf: 0, last: 0, cargo: [] };
+const FK = { W: 80, H: 56, COLS: 14, ROWS: 6,   // 1.76: 80 точек = 2.9 м с вилами под евро-паллету
+  url: new Map(), list: [], raf: 0, last: 0, cargo: [] };
 const FK_K = [19, 18, 24];
 // паллета и n коробок (0–3), fy — верх вил: коробки A, B снизу и C сверху; координаты — для вида вправо
-const FK_BOXES = [[41, -11, 48, -3, [176, 128, 84], 1], [50, -10, 57, -3, [166, 120, 80], 0], [44, -18, 52, -12, [184, 136, 92], 1]];
+// 1.76: евро-паллета 1200 мм = 32 точки (x 40–72), на ней до 9 посылок по 40 см: три ряда по три, снизу вверх
+const FK_FULL = 9, FK_CARDS = [[176, 128, 84], [166, 120, 80], [184, 136, 92]];
+const FK_BOXES = [0, 1, 2].flatMap(k => [41, 52, 63].map((x0, i) => [x0, -12 - 9 * k, x0 + 9, -4 - 9 * k, FK_CARDS[(i + k) % 3], (i + k) % 2]));
 function fkCargoDraw(part, rect, blit, fy, n) {
   const WOOD = [178, 124, 72], P = part();
-  rect(P, 40, fy - 2, 57, fy - 1, WOOD); for (let x = 43; x < 57; x += 4) rect(P, x, fy - 1, x, fy - 1, ppSh(WOOD, 0.75), true);
-  for (const x of [40, 48, 55]) rect(P, x, fy, x + 2, fy + 3, ppSh(WOOD, 0.85));
+  rect(P, 40, fy - 2, 72, fy - 1, WOOD); for (let x = 44; x < 72; x += 5) rect(P, x, fy - 1, x, fy - 1, ppSh(WOOD, 0.75), true);   // настил
+  for (const x of [40, 55, 70]) rect(P, x, fy, x + 2, fy + 1, ppSh(WOOD, 0.85));                                               // бруски, между ними вилы
+  rect(P, 40, fy + 2, 72, fy + 2, ppSh(WOOD, 0.9));                                                                             // нижняя доска
   blit(P);
   FK_BOXES.slice(0, n).forEach(([x0, t0, x1, b0, card, lbl]) => {
     const B = part(), y0 = fy + t0, y1 = fy + b0;
@@ -776,16 +780,16 @@ function fkFrame(col, cargo, o, pal) {
   };
   const blink = mode === "idle" || mode === "lift" ? col % 2 === 0 : ph < 2;
   if (mode === "turn") {
-    for (let x = 18; x <= 42; x++) for (const y of [54, 55]) if (y === 55 || Math.abs(x - 30) < 10) buf.set([12, 10, 16, 70], (y * W + x) * 4);
-    const tires = part(); rect(tires, 22, 49, 24, 54, [30, 31, 35]); rect(tires, 36, 49, 38, 54, [30, 31, 35]); blit(tires);
-    const body = part(); rect(body, 20, 30, 40, 49, ORANGE); rect(body, 20, 46, 40, 49, [45, 47, 52]); rect(body, 22, 32, 24, 33, [150, 30, 30], true); rect(body, 36, 32, 38, 33, [150, 30, 30], true); blit(body);
-    const hood = part(); rect(hood, 23, 26, 37, 29, HOOD); rect(hood, 25, 25, 35, 25, HOOD); blit(hood);
-    const bc = part(); rect(bc, 29, 23, 30, 24, blink ? [255, 186, 48] : [120, 78, 22], true); blit(bc);
-    const plat = part(); rect(plat, 18, 49, 42, 50, STEEL); rect(plat, 18, 49, 42, 49, [222, 176, 44], true); blit(plat);
-    driver(150, { ...RG_POSES[0], la: 14, le: 40, ra: 14, re: 40 }, 30, false);
+    for (let x = 28; x <= 52; x++) for (const y of [54, 55]) if (y === 55 || Math.abs(x - 40) < 10) buf.set([12, 10, 16, 70], (y * W + x) * 4);
+    const tires = part(); rect(tires, 32, 49, 34, 54, [30, 31, 35]); rect(tires, 46, 49, 48, 54, [30, 31, 35]); blit(tires);
+    const body = part(); rect(body, 30, 30, 50, 49, ORANGE); rect(body, 30, 46, 50, 49, [45, 47, 52]); rect(body, 32, 32, 34, 33, [150, 30, 30], true); rect(body, 46, 32, 48, 33, [150, 30, 30], true); blit(body);
+    const hood = part(); rect(hood, 33, 26, 47, 29, HOOD); rect(hood, 35, 25, 45, 25, HOOD); blit(hood);
+    const bc = part(); rect(bc, 39, 23, 40, 24, blink ? [255, 186, 48] : [120, 78, 22], true); blit(bc);
+    const plat = part(); rect(plat, 28, 49, 52, 50, STEEL); rect(plat, 28, 49, 52, 49, [222, 176, 44], true); blit(plat);
+    driver(150, { ...RG_POSES[0], la: 14, le: 40, ra: 14, re: 40 }, 40, false);
     return buf;
   }
-  for (let x = 1; x <= 58; x++) for (const y of [54, 55]) if (y === 55 || (x > 3 && x < 56)) buf.set([12, 10, 16, 70], (y * W + x) * 4);
+  for (let x = 1; x <= 75; x++) for (const y of [54, 55]) if (y === 55 || (x > 3 && x < 73)) buf.set([12, 10, 16, 70], (y * W + x) * 4);
   const wheel = (cx, cy, r, big) => {
     const P = part(); disc(P, cx, cy, r, [30, 31, 35]);
     const [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][ph];
@@ -793,9 +797,9 @@ function fkFrame(col, cargo, o, pal) {
     else put(P, cx - 0.5 + dx * 0.7, cy - 0.5 + dy * 0.7, [110, 112, 118], true);
     blit(P);
   };
-  wheel(7, 52.6, 2.2); wheel(27, 51, 3.6, true); wheel(51.5, 53.4, 1.5); wheel(56, 53.4, 1.5);
+  wheel(7, 52.6, 2.2); wheel(27, 51, 3.6, true); wheel(64.5, 53.4, 1.5); wheel(69, 53.4, 1.5);   // ролики у концов вил
   // вилы (верх fy) и упор; паллета на вилах рисуется поверх — вилы видны в карманах между брусками
-  const fy = 51 - lift, fork = part(); rect(fork, 38, fy, 58, fy + 1, STEEL); rect(fork, 38, fy, 58, fy, [104, 108, 116], true); blit(fork);
+  const fy = 51 - lift, fork = part(); rect(fork, 38, fy, 73, fy + 1, STEEL); rect(fork, 38, fy, 73, fy, [104, 108, 116], true);   // вилы 1150 мм blit(fork);
   const rest = part(); for (const x of [37, 40]) rect(rest, x, 31, x, fy + 1, [40, 42, 48]); for (const y of [33, 38, 43]) rect(rest, 37, y, 40, y, [40, 42, 48]); blit(rest);
   const body = part();
   rect(body, 17, 30, 37, 49, ORANGE);
@@ -828,7 +832,7 @@ function fkSheetURL(L) {
   const pal = rgPalette(o), W = FK.W, H = FK.H, SW = W * FK.COLS;
   const c = document.createElement("canvas"); c.width = SW; c.height = H * FK.ROWS;
   const ctx = c.getContext("2d"), d = ctx.createImageData(SW, H * FK.ROWS);
-  [[0, 2, null], [1, 3, 3], [4, 5, 0]].forEach(([rowR, rowL, cargo]) => {
+  [[0, 2, null], [1, 3, FK_FULL], [4, 5, 0]].forEach(([rowR, rowL, cargo]) => {
     for (let col = 0; col < FK.COLS; col++) {
       if (cargo !== null && col > 10) continue;                      // подъём пустых вил — только без паллеты
       const f = fkFrame(col, cargo, o, pal), m = col === 10 ? f : fkMirror(f, W, H);
@@ -849,7 +853,7 @@ function fkCargoURL(n, face) {
   const key = `cargo${n}${face}`;
   if (FK.url.has(key)) return FK.url.get(key);
   const { W, H, buf, part, rect, blit } = fkCanvas();
-  for (let x = 40; x <= 57; x++) buf.set([12, 10, 16, 60], (55 * W + x) * 4);
+  for (let x = 40; x <= 72; x++) buf.set([12, 10, 16, 60], (55 * W + x) * 4);
   fkCargoDraw(part, rect, blit, 51, n);
   const out = face > 0 ? buf : fkMirror(buf, W, H);
   const c = document.createElement("canvas"); c.width = W; c.height = H;
@@ -877,7 +881,7 @@ function fkTrack(el, x, face, loaded) {
   const s = el._fk || (el._fk = { x, face, odo: 0, cargo: null, turnT: 0 });
   const dx = x - s.x; s.x = x;
   if (face !== s.face) { s.face = face; s.turnT = performance.now() + 220; }
-  s.odo += dx * face / 0.268; s.cargo = loaded ? 3 : null;
+  s.odo += dx * face / FK_CELL; s.cargo = loaded ? FK_FULL : null;
   s.mode = performance.now() < s.turnT ? "turn" : Math.abs(dx) > 0.001 ? (dx * face > 0 ? "drive" : "rev") : "idle";
   fkShow(el, s);
 }
@@ -887,17 +891,17 @@ function fkTrack(el, x, face, loaded) {
    от низа сцены» в %: 3.4 — проезд у самого края, 20–30 — места паллет; чем дальше, тем выше и мельче. Паллеты — настоящие
    предметы на местах FK_SLOTS: их наполняют и разбирают люди, а вузеки возят. За левым краем выгрузки — двор (оттуда
    пустые паллеты и туда же их сдают), за правым краем отгрузки — рампа с бусами (туда уезжают полные). ---- */
-const FK_ZW = 116.07, FK_CELL = 0.268, FK_LANES = ["laneUnload", "forklifts", "laneOut"];
+const FK_CELL = 200 / 1086, FK_PCT = FK.W * FK_CELL, FK_ZW = 100 + FK_PCT, FK_LANES = ["laneUnload", "forklifts", "laneOut"];
 // cx — центр паллеты в % ширины зоны, face — с какой стороны вилы (1 — вузек смотрит вправо)
 const FK_SLOTS = [
   { id: "u1", z: 0, cx: 26, b: 27, face: -1, kind: "unload" }, { id: "u2", z: 0, cx: 54, b: 27, face: -1, kind: "unload" },
-  { id: "l1", z: 1, cx: 88.6, b: 7, face: -1, kind: "line" },         // 1.75: паллета линии у отвода с кольца (#pallet)
+  { id: "l1", z: 1, cx: 88.58, b: 4.09, face: -1, kind: "line" },      // 1.76: ровно на евро-паллете линии в фоне (x 930–994, низ 652 px)
   { id: "o1", z: 2, cx: 46, b: 27, face: 1, kind: "out" }, { id: "o2", z: 2, cx: 66, b: 27, face: 1, kind: "out" }
 ];
-const fkLeft = sl => sl.cx - (sl.face > 0 ? 13.0 : 2.81);            // left машины/паллеты, когда вилы в паллете
+const fkLeft = sl => sl.cx - (sl.face > 0 ? 56.5 : FK.W - 56.5) * FK_CELL;   // left машины/паллеты: центр паллеты — точка 56.5 рисунка
 const fkWX = sl => sl.z * FK_ZW + fkLeft(sl);
 function fkPlace(el, wx, b, lift) {
-  const z = clamp(Math.floor((wx + 16.07) / FK_ZW), 0, 2), x = wx - z * FK_ZW, lane = $(FK_LANES[z]);
+  const z = clamp(Math.floor((wx + FK_PCT) / FK_ZW), 0, 2), x = wx - z * FK_ZW, lane = $(FK_LANES[z]);
   if (lane && el.parentNode !== lane) lane.appendChild(el);
   el.style.left = `${x.toFixed(2)}%`;
   el.style.setProperty("--b", b.toFixed(2));
@@ -915,7 +919,7 @@ function fkInitCargo() {
   FK_SLOTS.forEach(q => { q.worker = null; });              // бригады зон пересоздаются — их заявки на паллеты снимаем
   if (FK.inited) return;
   FK.inited = true;
-  const start = { u1: 1, u2: 3, o1: 2, o2: 0 };
+  const start = { u1: 4, u2: FK_FULL, o1: 6, o2: 0 };
   FK_SLOTS.forEach(sl => { sl.res = null; fkCargoSet(sl, start[sl.id] === undefined ? null : start[sl.id]); });
 }
 // прямоугольник верхней коробки паллеты на экране (для перелёта коробки в руки и обратно)
@@ -1002,8 +1006,8 @@ function fkPlan(s) {
   const jobs = [];
   const lineP = S("l1"), freeOut = outs.filter(fkFree), freeUn = uns.filter(fkFree);
   // готовая паллета линии — первая в очереди: на свободное место отгрузки или сразу в рампу за правым краем (в бус)
-  if (fkHas(lineP, 3)) jobs.push({ id: "line", w: 1e6, src: lineP, dst: freeOut.length ? pick(freeOut) : "dock" });
-  uns.filter(q => fkHas(q, 3)).forEach(q => jobs.push(freeOut.length ? { id: "un>out", w: 3, src: q, dst: pick(freeOut) } : { id: "un>dock", w: 0.6, src: q, dst: "dock" }));
+  if (lineP.n > 0 && !lineP.res && !lineP.worker) jobs.push({ id: "line", w: 1e6, src: lineP, dst: freeOut.length ? pick(freeOut) : "dock" });
+  uns.filter(q => fkHas(q, FK_FULL)).forEach(q => jobs.push(freeOut.length ? { id: "un>out", w: 3, src: q, dst: pick(freeOut) } : { id: "un>dock", w: 0.6, src: q, dst: "dock" }));
   outs.filter(q => fkHas(q, 0)).forEach(q => {
     if (freeUn.length) jobs.push({ id: "empty>un", w: 2, src: q, dst: pick(freeUn) });
     jobs.push({ id: "empty>yard", w: 1, src: q, dst: "yard" });
@@ -1031,17 +1035,17 @@ function fkPlan(s) {
 }
 // Готовая паллета линии: если есть вузеки и место l1 свободно, её не уносит анимация «улёта» — паллету выдвигают с места
 // стопки (b 23.6) вперёд на место l1, откуда её забирает вузек; место стопки сразу пустое и снова наполняется.
-function fkHandover() {
+function fkHandover(n = FK_FULL) {
   const sl = FK_SLOTS.find(q => q.id === "l1");
   if (!FK.list.length || sl.n !== null || sl.res) return false;
-  fkCargoSet(sl, 3);
-  const st = $("palletStack"); st.style.visibility = "hidden"; setTimeout(() => { st.style.visibility = ""; }, 800);   // стопку очищает addPalletBox через 0.7 с
+  fkCargoSet(sl, clamp(n, 1, FK_FULL));
+  $("pallet").style.backgroundImage = "none";             // та же паллета теперь — предмет на месте l1 (её стопку очищает addPalletBox)
   return true;
 }
 // Люди и паллеты: ближайшая паллета, куда можно положить (выгрузка) или откуда взять (отгрузка); не занятая вузеком.
 function fkSlotFor(kind, x, wantPut) {
   if (!FK.inited) return null;
-  const ok = FK_SLOTS.filter(q => q.kind === kind && q.n !== null && !q.res && !q.worker && (wantPut ? q.n < 3 : q.n > 0));
+  const ok = FK_SLOTS.filter(q => q.kind === kind && q.n !== null && !q.res && !q.worker && (wantPut ? q.n < FK_FULL : q.n > 0));
   ok.sort((a, b) => Math.abs(a.cx - x) - Math.abs(b.cx - x));
   return ok[0] || null;
 }

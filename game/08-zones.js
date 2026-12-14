@@ -211,12 +211,12 @@ function unloaderThink(m) {
     if (!sl) return back();
     sl.worker = m;
     botGo(m, sl.cx + rand(-1, 1), () => {
-      if (sl.res || sl.n === null || sl.n >= 3) { sl.worker = null; return back(); }
+      if (sl.res || sl.n === null || sl.n >= FK_FULL) { sl.worker = null; return back(); }
       setTimeout(() => {
         if (m.dead) { sl.worker = null; return; }
         const from = handsRect(m.el), to = fkBoxRect(sl, sl.n);
         m.el.classList.remove("carrying");
-        flyParcel("standard", from, to, 260, () => { if (sl.n !== null && sl.n < 3) fkCargoSet(sl, sl.n + 1); sl.worker = null; });
+        flyParcel("standard", from, to, 260, () => { if (sl.n !== null && sl.n < FK_FULL) fkCargoSet(sl, sl.n + 1); sl.worker = null; });
       }, 120);
       botBend(m, () => botWait(m, rand(300, 900), again));
     }, rand(0, 0.08));
