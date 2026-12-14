@@ -298,6 +298,19 @@ function syncCrew(fromDoor) {
   syncExtras();
 }
 
+// 1.69: где можно остановиться — между SCAN и SORT и правее SORT (в % ширины сцены), и не в соседе.
+function hallX(me) {
+  const others = [...crew.bots, ...crew.extras].filter(o => o !== me && o.x !== undefined);
+  let best = 45, bestGap = -1;
+  for (let i = 0; i < 12; i++) {
+    const x = Math.random() < 0.75 ? rand(41, 54.5) : rand(80.5, 88);
+    const gap = Math.min(99, ...others.map(o => Math.abs(o.x - x)));
+    if (gap > bestGap) { best = x; bestGap = gap; }
+    if (gap >= 7) break;
+  }
+  return best;
+}
+
 /* ---- Colleagues from other brigades: the hall is never empty, even before you hire anyone ---- */
 const EXTRA_COUNT = 3;
 const CROWD_TARGET = 11;         // столько людей слушает планёрку
@@ -326,7 +339,7 @@ function extraThink(e) {
   if (e.dead) return;
   const again = () => extraThink(e);
   if (document.hidden || boss.active || briefing || brk || outro) return botWait(e, 900, again);
-  const x = rand(24, 86), d = rand(0.05, 0.95);
+  const x = hallX(e), d = rand(0.05, 0.95);
   botGo(e, x, () => {
     if (Math.random() < 0.3) restartClass(e.el, "bend");
     botWait(e, rand(1800, 5200), again);
@@ -334,7 +347,7 @@ function extraThink(e) {
 }
 function syncExtras() {
   while (crew.extras.length < EXTRA_COUNT) {
-    const e = makeColleague("", rand(24, 85), rand(0.1, 0.9));
+    const e = makeColleague("", hallX(), rand(0.1, 0.9));
     crew.extras.push(e);
     if (!reduceMotion) e.timer = setTimeout(() => extraThink(e), rand(200, 2000));
   }
@@ -346,7 +359,7 @@ function hallPause(m, ms, dodge) {
   const sr = scene.getBoundingClientRect(), r = m.el.getBoundingClientRect();
   const [front, back] = depthRange();
   let x = ((r.left + r.width / 2) - sr.left) / sr.width * 100;
-  let d = clamp(((sr.bottom - r.bottom) / sr.height * 100 - front) / (back - front), 0, 1);
+  let d = clamp(((sr.bottom - r.bottom) / sr.height * 100 - front) / (back - front), 0, D_FAR);
   if (!r.width) { const lp = livePos(m); x = lp.x; d = lp.d; }
   stopMove(m);
   m.el.style.transition = "none";
@@ -373,7 +386,7 @@ function addBot(fromDoor) {
   const el = makeMember("bot" + (fromDoor ? " enter" : ""), hallMan({ ...look, skin: SKINS[i % SKINS.length], pose: HM_POSES[i % HM_POSES.length] }));
   el.style.width = `${look.w}px`;
   el.style.marginLeft = `${-look.w / 2}px`;
-  const bot = { el, x: fromDoor ? -6 : rand(24, 72), dead: false, timer: 0, repairing: false, look: { ...look, skin: SKINS[i % SKINS.length] } };
+  const bot = { el, x: fromDoor ? -6 : hallX(), dead: false, timer: 0, repairing: false, look: { ...look, skin: SKINS[i % SKINS.length] } };
   el.style.left = `${bot.x}%`;
   setDepth(bot, rand(0.2, 0.8));
   crew.bots.push(bot);
@@ -387,9 +400,67 @@ const depthRange = () => [39, 54];   // 1.50: где стоят люди на м
 // 1.52: ширина сцены в CSS-переменной --sw — куски макета в зонах (лента, ножки, палеты) масштабируются от неё
 if (window.ResizeObserver) new ResizeObserver(() => scene.style.setProperty("--sw", `${scene.clientWidth}px`)).observe(scene);
 scene.style.setProperty("--sw", `${scene.clientWidth}px`);
-const depthScale = d => 1 - d * 0.06;   // 1.50: люди с макета уже нужного размера; дальние чуть меньше
+const depthScale = d => 1 - d * 0.06;
+// 1.70: SCAN и SORT — не проходные. Люди на линии не стоят и не ходят «сквозь» них (зоны в % ширины сцены, с запасом на ширину человека),
+// а обходят сзади по дальнему ряду D_FAR: ноги выше крыши SORT. Ряд идёт чуть дальше обычного диапазона depthRange().
+const NOGO = [[13.2, 37.9], [55.4, 79.6]];
+const D_FAR = 1.12;
+function nogoFix(x, pref = x) {
+  for (const [a, b] of NOGO) if (x > a && x < b) return Math.abs(pref - a) < Math.abs(pref - b) ? a : b;
+  return x;
+}
+function walkPlan(fx, fd, tx, td) {
+  const lo = Math.min(fx, tx), hi = Math.max(fx, tx), dir = tx >= fx ? 1 : -1;
+  const hit = NOGO.filter(([a, b]) => lo < b && hi > a);
+  if (!hit.length) return [[tx, td]];
+  const first = dir > 0 ? hit[0] : hit[hit.length - 1], last = dir > 0 ? hit[hit.length - 1] : hit[0];
+  const entry = dir > 0 ? first[0] : first[1], exit = dir > 0 ? last[1] : last[0];
+  const pts = [];
+  if (dir > 0 ? fx < entry : fx > entry) pts.push([entry, D_FAR]);
+  pts.push([exit, D_FAR], [tx, td]);
+  return pts;
+}
+// Точка, где человек остановится: не вплотную к другому (по x и по ряду). Иначе сдвигаем на свободный ряд или в сторону.
+function spotFix(bot, tx, td) {
+  const rest = o => o.mv ? { x: o.mv.x1, d: o.mv.d1 } : { x: o.x === undefined ? 50 : o.x, d: o.d === undefined ? 0.5 : o.d };
+  const others = [...crew.bots, ...crew.extras].filter(o => o !== bot && !o.dead && o.el.isConnected).map(rest).concat([crew.player, crew.foreman].filter(Boolean).map(stillPos));
+  const bad = (x, d) => others.some(o => Math.abs(o.x - x) < 6.5 && Math.abs(o.d - d) < 0.4);
+  if (!bad(tx, td)) return [tx, td];
+  const opts = td < 0.6 ? [[tx, td + 0.45], [tx, td - 0.45], [tx - 7, td], [tx + 7, td]] : [[tx - 7, td], [tx + 7, td], [tx, td - 0.45]];
+  for (const [x, d] of opts) if (d >= 0 && d <= 1 && x > 2 && x < 98 && nogoFix(x) === x && !bad(x, d)) return [x, d];
+  return [tx, td];
+}
+function stillPos(el) {
+  const sr = scene.getBoundingClientRect(), r = el.getBoundingClientRect(), [front, back] = depthRange();
+  return { x: ((r.left + r.width / 2) - sr.left) / sr.width * 100, d: clamp(((sr.bottom - r.bottom) / sr.height * 100 - front) / (back - front), 0, D_FAR) };
+}
+// Где будет каждый через s секунд; true — если по пути мы подойдём к кому-то ближе 6,5 % по x и 0,4 по глубине.
+function walkBlocked(bot, from, pts) {
+  const w = scene.clientWidth || 390, h = scene.clientHeight || 245, [front, back] = depthRange(), sp = walkSpeed();
+  const segs = []; let px = from.x, pd = from.d, t = 0;
+  for (const [x, d] of pts) {
+    const dur = Math.max(0.15, Math.hypot(Math.abs(x - px) / 100 * w, Math.abs(d - pd) * (back - front) / 100 * h * 1.6) / sp);
+    segs.push({ t0: t, t1: t + dur, x0: px, d0: pd, x1: x, d1: d }); t += dur; px = x; pd = d;
+  }
+  const others = [...crew.bots, ...crew.extras].filter(o => o !== bot && !o.dead && o.el.isConnected);
+  const fixed = [crew.player, crew.foreman].filter(Boolean).map(stillPos);
+  const now = performance.now();
+  for (let s = 0; s <= t; s += 0.15) {
+    const g = segs.find(q => s <= q.t1) || segs[segs.length - 1];
+    const u = g.t1 > g.t0 ? clamp((s - g.t0) / (g.t1 - g.t0), 0, 1) : 1;
+    const mx = g.x0 + (g.x1 - g.x0) * u, md = g.d0 + (g.d1 - g.d0) * u;
+    for (const o of others) {
+      let ox = o.x === undefined ? 50 : o.x, od = o.d === undefined ? 0.5 : o.d;
+      const m = o.mv;
+      if (m) { const k = m.dur > 0 ? clamp((now + s * 1000 - m.t0) / m.dur, 0, 1) : 1; ox = m.x0 + (m.x1 - m.x0) * k; od = m.d0 + (m.d1 - m.d0) * k; }
+      if (Math.abs(ox - mx) < 6.5 && Math.abs(od - md) < 0.4) return true;
+    }
+    for (const f of fixed) if (Math.abs(f.x - mx) < 6.5 && Math.abs(f.d - md) < 0.4) return true;
+  }
+  return false;
+}   // 1.50: люди с макета уже нужного размера; дальние чуть меньше
 function setDepth(m, d) {
-  m.d = clamp(d, 0, 1);
+  m.d = clamp(d, 0, D_FAR);
   const [front, back] = depthRange();
   m.el.style.bottom = `${front + (back - front) * m.d}%`;
   m.el.style.scale = depthScale(m.d).toFixed(3);
@@ -402,14 +473,33 @@ function stopMove(m) {
   if (m && m.anim) { try { m.anim.cancel(); } catch (e) { /* ignore */ } m.anim = null; }
   if (m) m.mv = null;
 }
-function botGo(bot, x, then, d) {
+function botGo(bot, x, then, d, tries = 0) {
+  if (bot.dead) return;
+  const cr = bot.el.parentNode;
+  if (!cr || cr.id !== "crew" || briefing || reduceMotion) return botGoRaw(bot, x, then, d);   // только люди на линии; планёрка — по своему кругу
+  const from = livePos(bot);
+  const td = d === undefined ? (bot.d === undefined ? 0.5 : bot.d) : clamp(d, 0, D_FAR);
+  let tx = x < 0 || x > 100 ? x : nogoFix(x), td2 = td;
+  if (tx >= 0 && tx <= 100) [tx, td2] = spotFix(bot, tx, td);
+  let pts = walkPlan(from.x, from.d, tx, td2);
+  if (walkBlocked(bot, from, pts)) {
+    // по пути кто-то стоит или идёт навстречу: переходим на свободный ряд глубины, у цели возвращаемся на свой
+    const dir = tx >= from.x ? 1 : -1;
+    const alt = pts.length === 1 && Math.abs(tx - from.x) > 8 ? [0, 0.4, 0.8].map(L => [[from.x + dir * 5, L], [tx - dir * 5, L], [tx, td2]]).find(q => !walkBlocked(bot, from, q)) : null;
+    if (alt) pts = alt;
+    else if (tries < 14) { bot.timer = setTimeout(() => botGo(bot, x, then, d, tries + 1), 350); return; }   // иначе чуть подождать
+  }
+  const leg = i => botGoRaw(bot, pts[i][0], i < pts.length - 1 ? () => leg(i + 1) : then, pts[i][1]);
+  leg(0);
+}
+function botGoRaw(bot, x, then, d) {
   if (bot.dead) return;
   const cr = bot.el.parentNode || $("crew");
   const w = cr.clientWidth || scene.clientWidth || 600, h = cr.clientHeight || scene.clientHeight || 320;
   const [front, back] = depthRange();
   // откуда и куда идёт — схема вузека считает место по времени, даже когда зона не на экране
   const from = livePos(bot);
-  const nd = d === undefined ? (bot.d === undefined ? 0.5 : bot.d) : clamp(d, 0, 1);
+  const nd = d === undefined ? (bot.d === undefined ? 0.5 : bot.d) : clamp(d, 0, D_FAR);
   const dy = Math.abs(nd - from.d) * (back - front) / 100 * h;
   const dur = Math.max(0.15, Math.hypot(Math.abs(x - from.x) / 100 * w, dy * 1.6) / walkSpeed());
   if (Math.abs(x - from.x) > 0.3) bot.el.classList.toggle("face-left", x < from.x);
@@ -457,14 +547,14 @@ function botThink(bot) {
   if (autoPaused()) {                       // авария: бегут чинить ленту
     if (bot.repairing) return botWait(bot, 800, think);
     el.classList.remove("carrying", "drinking");
-    return botGo(bot, rand(28, 62), () => { bot.repairing = true; el.classList.add("repair"); botWait(bot, 800, think); }, rand(0, 0.15));
+    return botGo(bot, rand(38.5, 54.5), () => { bot.repairing = true; el.classList.add("repair"); botWait(bot, 800, think); }, rand(0, 0.15));
   }
   if (bot.repairing) { bot.repairing = false; el.classList.remove("repair"); }
   if (boss.active || briefing) return botWait(bot, 600, think);   // проверка или планёрка: все стоят
   if (brk || outro) return botWait(bot, 800, think);                       // перерыв: все на кухне
   if (el.classList.contains("carrying")) {
     const cage = bot.dest || CAGES[0];
-    return botGo(bot, cageX(cage) + rand(-4.5, 4.5), () => botBend(bot, () => {
+    return botGo(bot, nogoFix(cageX(cage) + rand(-4.5, 4.5), cageX(cage)), () => botBend(bot, () => {
       el.classList.remove("carrying");
       putInCage(cage, bot.cargo);
       bot.dest = null;
@@ -477,7 +567,7 @@ function botThink(bot) {
       botWait(bot, 1500, () => { el.classList.remove("drinking"); think(); });
     }, 0.97);
   }
-  const spot = Math.random() < 0.6 ? rand(38, 57) : rand(77, 83);   // 1.50: не за сортером   // у твоего сканера (≈42–52%) не толпятся
+  const spot = hallX(bot);
   botGo(bot, spot, () => botBend(bot, () => {
     bot.cargo = takeFromBelt(bot);
     bot.dest = pick(CAGES);

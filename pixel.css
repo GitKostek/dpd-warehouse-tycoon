@@ -1140,3 +1140,21 @@ html.lite #scene .belt-live .bl-a > b, html.lite #scene .zv-roller, html.lite #s
 #scene .belt-live .bl-a { left: 18.508%; top: 66.228%; }
 /* ты стоишь у сканера, а не в его стойке */
 #scene .crew .crew-member.player:not(.at-briefing):not(.to-kitchen):not(.r-sort):not(.r-unload):not(.r-truck):not(.zv-me) { left: 36.5%; }
+
+/* ---------- 1.70: поддоны и плашка задачи ----------
+   Поддоны рисует tools/make_props.py (сетка 3 px): pallet-a 81×126, pallet-b 108×102, pallet-black 102×36. */
+#scene .zv-pallet { aspect-ratio: 108 / 102; }
+#scene .zv-pallet.p2 { aspect-ratio: 81 / 126; }
+#scene .zv-blackpallet { height: auto; aspect-ratio: 102 / 36; border: 0; box-shadow: none; background: url(sprites/pallet-black.png) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
+#scene .zv-pallet { image-rendering: pixelated; }
+/* «Задача» — одна строка, не закрывает ворота и номера: на телефоне внизу сцены, на компьютере тонкой полосой над стеной */
+#scene .scene-task { width: auto !important; height: auto !important; align-items: center; padding: 3px 9px 3px 4px; gap: 7px; }
+#scene .scene-task > i { width: 18px; height: 18px; font-size: 12px; }
+#scene .scene-task div { display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; }
+#scene .scene-task small { display: block; font: 800 10.5px/1.2 var(--sans); white-space: nowrap; }
+#scene .scene-task b { display: block; font: 600 10.5px/1.2 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#scene .scene-task em { align-self: center; font: 900 12px/1 var(--sans); }
+@media (max-width: 800px) { #scene .scene-task { top: auto !important; bottom: 5px !important; left: 6px !important; max-width: calc(100% - 12px) !important; } }
+@media (min-width: 801px) { #scene .scene-task { top: 2px !important; bottom: auto !important; left: 2px !important; max-width: 58% !important; } }
+/* телефон: коды мест на полу выше плашки «Задача» (внизу сцены) */
+@media (max-width: 800px) { #scene .zv-floor .fl-code { bottom: 31% !important; } }

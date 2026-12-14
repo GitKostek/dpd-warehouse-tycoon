@@ -8,6 +8,7 @@
  * Rendering
  * ==================================================================== */
 const upgradeRows = [];
+let readyCount = 0;   // 1.68.1: сколько улучшений можно купить прямо сейчас (для заголовка вкладки)
 function buildUpgrades() {
   const list = $("upgradeList");
   list.innerHTML = "";
@@ -231,6 +232,8 @@ function render() {
   badge.hidden = affordable === 0;
   badge.textContent = affordable;
   badge.title = t("upg_ready", { n: affordable });
+  badge.parentElement.classList.toggle("has-ready", affordable > 0);   // 1.68.1: пункт меню и вкладка браузера сообщают, что можно купить
+  readyCount = affordable;
   $("mbMoney").textContent = money(state.money);
   const youTag = crew.player && crew.player.querySelector(".you-tag");
   if (youTag && youTag.textContent !== nm()) youTag.textContent = nm();
@@ -287,7 +290,7 @@ function render() {
   }
   document.querySelectorAll("[data-buy]").forEach(b => b.classList.toggle("active", b.dataset.buy === state.buyMode));
 
-  document.title = `${money(state.money)} · DPD Warehouse Tycoon`;
+  document.title = `${readyCount ? `(${readyCount}) ` : ""}${money(state.money)} · DPD Warehouse Tycoon`;
   updateUpgrades();
   updateAchievements();
   renderEvent();
