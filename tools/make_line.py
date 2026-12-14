@@ -1,4 +1,4 @@
-"""Сцена линии из текстур и нарисованных объектов (1.69): python3 tools/make_line.py
+"""Сцена линии (1.75: двухуровневая, сетка 2×2 — см. блок 1.75 внизу; до 1.75 — 3×3): python3 tools/make_line.py
 Пол и стена — бесшовные wall.webp / floor.webp (те же, что в зонах). Всё остальное рисуется здесь,
 на сетке 3x3 пикселя (холст 362x228 -> 1086x684), без вырезок из макета.
 Пишет: line-bg.webp, scan.png, sort.png, input.png, cage1-3(e).png, belt.png, incline.png, leg.png.
@@ -237,9 +237,131 @@ def feeder():  # приёмник внизу спуска: из него пос�
     box(d, 63, 150, 64, 166, DARK)
     big(o).crop((114, 405, 114 + 81, 405 + 96)).save(SP / "input.png")
 
-background(); scan(); sorter(); feeder()
+# ====================== 1.75: линия — двухуровневая система на сетке 2×2 px ======================
+# Холст 543×342 точки -> 1086×684. Мост с верхней лентой и постом сканирования, SORT, спираль вниз, нижняя кольцевая лента,
+# клетки у стены под мостом, отвод крупных посылок на паллету линии. Пути посылок в game/02-scene.js (PL_*) — в тех же пикселях.
+S2, W2, H2 = 2, 543, 342
+def layer2(): im = Image.new("RGBA", (W2, H2), (0, 0, 0, 0)); return im, ImageDraw.Draw(im)
+def big2(im): return im.resize((im.width * S2, im.height * S2), Image.NEAREST)
+LOOP_L, LOOP_R, FAR_Y, NEAR_Y, RAD = 55, 430, 223, 283, 30   # кольцо: низ посылки на дальней/ближней ветке, центры поворотов
+def loop_path(dy=0, n=40):
+    pts = [(x, FAR_Y + dy) for x in range(LOOP_R, LOOP_L - 1, -5)]
+    for i in range(1, n): a = -math.pi / 2 - math.pi * i / n; pts.append((LOOP_L + RAD * math.cos(a), (FAR_Y + NEAR_Y) / 2 + RAD * math.sin(a) + dy))   # левый поворот: сверху вниз
+    pts += [(x, NEAR_Y + dy) for x in range(LOOP_L, LOOP_R + 1, 5)]
+    for i in range(1, n): a = math.pi / 2 - math.pi * i / n; pts.append((LOOP_R + RAD * math.cos(a), (FAR_Y + NEAR_Y) / 2 + RAD * math.sin(a) + dy))      # правый: снизу вверх
+    return pts
+def line2_bg():
+    wall, floor = Image.open(SP / "wall.webp").convert("RGBA"), Image.open(SP / "floor.webp").convert("RGBA")
+    bg = Image.new("RGBA", (W2 * S2, H2 * S2), INK)
+    for x in range(0, W2 * S2, wall.width):
+        bg.paste(wall.crop((0, 0, wall.width, 24)), (x, 0)); bg.paste(wall, (x, 24))
+    for x in range(0, W2 * S2, floor.width):
+        for y in range(292, H2 * S2, floor.height): bg.paste(floor, (x, y))
+    o, d = layer2()
+    d.rectangle([0, 0, W2, 2], fill=INK)
+    for x in (110, 250, 390):                                  # лампы
+        d.rectangle([x, 3, x + 1, 7], fill=INK); box(d, x - 9, 8, x + 10, 12, DARK, STEEL); d.rectangle([x - 7, 12, x + 8, 14], fill="#ffe9a0")
+    box(d, 20, 18, 74, 44, WHITE, "#ffffff", LIGHT)            # вывеска dpd
+    d.polygon([(25, 26), (31, 23), (37, 26), (37, 35), (31, 38), (25, 35)], fill=RED, outline=REDD)
+    d.line([(25, 26), (31, 29), (37, 26)], fill=WHITE); d.line([(31, 29), (31, 37)], fill=WHITE)
+    for i, gx in enumerate((42, 51, 60)):
+        r_ = [(gx, 28, gx + 1, 40), (gx + 2, 28, gx + 6, 29), (gx + 5, 30, gx + 6, 34), (gx + 2, 34, gx + 6, 35)] if i == 1 else \
+             [(gx + 5, 22, gx + 6, 35), (gx, 28, gx + 4, 29), (gx, 30, gx + 1, 34), (gx, 34, gx + 4, 35)]
+        for r in r_: d.rectangle(r, fill=INK)
+    # приёмник в стене слева: отсюда посылки из выгрузки въезжают на верхнюю ленту
+    box(d, 0, 56, 20, 82, DARK, STEEL); d.rectangle([0, 59, 17, 80], fill=INK)
+    for x in range(1, 17, 3): d.rectangle([x, 59, x + 1, 77], fill="#2a2b31")
+    # мост: колонны с раскосами, настил, перила за постом
+    for x in (30, 165, 300, 435):
+        box(d, x - 2, 100, x + 2, 152, STEEL); d.line([(x - 1, 100), (x - 1, 151)], fill=LIGHT)
+        box(d, x - 4, 151, x + 4, 153, DARK)
+    for x0, x1 in ((30, 165), (165, 300), (300, 435)):
+        d.line([(x0 + 2, 104), (x1 - 2, 136)], fill=DARK); d.line([(x0 + 2, 136), (x1 - 2, 104)], fill=DARK)
+    d.polygon([(0, 86), (452, 86), (452, 98), (0, 98)], fill="#5d6168", outline=INK)        # настил
+    for x in range(4, 450, 6): d.line([(x, 87), (x, 97)], fill="#53575e")
+    box(d, 0, 98, 452, 103, RED, REDL, REDD)                    # балка моста
+    for x in range(10, 452, 36): box(d, x, 58, x + 1, 86, STEEL)                          # перила за спиной
+    for y in (62, 72): d.line([(0, y), (452, y)], fill=YEL); d.line([(0, y + 1), (452, y + 1)], fill=YELD)
+    box(d, 452, 70, 457, 103, STEEL)
+    # пустые клетки у стены
+    for x, city in zip((77, 212, 347), ("KRAKÓW", "KATOWICE", "WROCŁAW")):
+        d.ellipse([x - 1, 163, x + 47, 169], fill="#00000040")
+        o.alpha_composite(cage(city, False), (x, 106))
+    # автомат ENERGY
+    d.ellipse([486, 162, 541, 170], fill="#00000040")
+    box(d, 488, 88, 538, 166, RED, REDL, REDD); text(d, 513, 92, "ENERGY", WHITE)
+    box(d, 494, 102, 532, 152, INK)
+    for j, y in enumerate(range(105, 148, 10)):
+        for i, x in enumerate(range(497, 530, 7)):
+            d.rectangle([x, y, x + 3, y + 6], fill=("#d8577f", "#4f8fd6", "#f2bd1d", "#3fa36b")[(i + j) % 4]); d.point((x + 1, y - 1), fill=WHITE)
+    box(d, 498, 156, 528, 161, DARK)
+    # разметка: проход у кольца и проезд вузеков
+    for x in range(0, W2, 12): d.rectangle([x, 172, x + 7, 173], fill=YEL)
+    for y in (305, 336): d.rectangle([0, y, W2, y + 1], fill=YEL); d.line([(0, y + 1), (W2, y + 1)], fill=YELD)
+    # паллета линии (евро, 1.2 м = 32 точки) — на неё съезжают крупные посылки
+    d.ellipse([462, 322, 500, 327], fill="#00000040")
+    box(d, 465, 318, 497, 320, "#b37c48", "#cf9a62", "#8a5c34")
+    for x in (465, 480, 494): box(d, x, 320, x + 3, 325, "#9c6a3c")
+    box(d, 465, 324, 497, 325, "#8a5c34")
+    bg.alpha_composite(big2(o))
+    bg.convert("RGB").save(SP / "line-bg.webp", lossless=True)
+def line2_conv():   # передний план: ленты, ножки, спираль, отвод — люди за лентами закрыты ими
+    o, d = layer2()
+    # верхняя лента на мосту
+    for x in range(12, 420, 40): box(d, x, 80, x + 2, 97, DARK)
+    box(d, 0, 74, 420, 80, RED, REDL, REDD)
+    d.rectangle([0, 71, 420, 73], fill=STEEL)
+    for x in range(1, 420, 3): d.line([(x, 71), (x, 72)], fill=LIGHT)
+    d.line([(0, 70), (420, 70)], fill=INK)
+    # спираль вниз: колонна и винтовой жёлоб (передняя половина витков светлее)
+    box(d, 446, 66, 454, 230, STEEL); d.line([(447, 66), (447, 229)], fill=LIGHT)
+    turns, top, bot = 3, 76, 223
+    pts = [(450 + 16 * math.sin(t / 60 * 2 * math.pi * turns - math.pi / 2), top + (bot - top) * t / 60) for t in range(61)]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        front = (y0 - top) / (bot - top) * turns % 1 < 0.5
+        d.line([(x0, y0), (x1, y1)], fill=INK, width=7); d.line([(x0, y0), (x1, y1)], fill=RED if front else REDD, width=5)
+        d.line([(x0, y0 - 2), (x1, y1 - 2)], fill=STEEL if front else DARK, width=2)
+    d.line([(420, 72), (434, 76)], fill=INK, width=5); d.line([(420, 72), (434, 76)], fill=STEEL, width=3)
+    # кольцо: ножки, боковина, лента с роликами
+    for x in range(LOOP_L, LOOP_R + 1, 30):
+        box(d, x, FAR_Y + 4, x + 2, FAR_Y + 16, DARK); box(d, x, NEAR_Y + 4, x + 2, NEAR_Y + 16, DARK)
+        box(d, x - 2, NEAR_Y + 16, x + 4, NEAR_Y + 17, INK)
+    side, top_ = loop_path(4), loop_path(-3)
+    d.line(side + side[:1], fill=INK, width=8, joint="curve"); d.line(side + side[:1], fill=REDD, width=6, joint="curve")
+    d.line(loop_path(2) + loop_path(2)[:1], fill=RED, width=3, joint="curve")
+    d.line(top_ + top_[:1], fill=INK, width=9, joint="curve"); d.line(top_ + top_[:1], fill=STEEL, width=7, joint="curve")
+    for (x0, y0), (x1, y1) in zip(top_, top_[1:]):              # ролики поперёк хода
+        n = math.hypot(x1 - x0, y1 - y0) or 1; ux, uy = (x1 - x0) / n, (y1 - y0) / n
+        for k in range(0, int(n), 3):
+            cx, cy = x0 + ux * k, y0 + uy * k
+            d.line([(cx - uy * 3, cy + ux * 3), (cx + uy * 3, cy - ux * 3)], fill=LIGHT)
+    # отвод с ближней ветки на паллету: роликовый жёлоб
+    ch = [(400, NEAR_Y + 1), (430, 296), (458, 310), (472, 315)]
+    d.line(ch, fill=INK, width=8, joint="curve"); d.line(ch, fill=STEEL, width=6, joint="curve")
+    for (x0, y0), (x1, y1) in zip(ch, ch[1:]):
+        n = math.hypot(x1 - x0, y1 - y0); ux, uy = (x1 - x0) / n, (y1 - y0) / n
+        for k in range(0, int(n), 3): d.point((x0 + ux * k, y0 + uy * k), fill=LIGHT)
+    box(d, 396, NEAR_Y - 6, 404, NEAR_Y - 2, YEL, None, YELD)   # толкатель отвода
+    big2(o).save(SP / "conv.png")
+def line2_scan():   # арка сканирования над верхней лентой: стойки, табло SCAN, монитор
+    im = Image.new("RGBA", (36, 48), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    for x in (3, 30): box(d, x, 10, x + 3, 46, DARK, STEEL)
+    box(d, 1, 8, 34, 12, DARK, STEEL)
+    box(d, 5, 0, 30, 8, YEL, "#ffe066", YELD); text(d, 18, 1, "SCAN", INK, font=FONT4)
+    box(d, 22, 16, 33, 24, INK); d.rectangle([23, 17, 32, 23], fill="#121417")   # монитор (текст рисует игра)
+    d.line([(6, 24), (29, 24)], fill="#ff3b4d")                                   # луч
+    big2(im).save(SP / "scan.png")
+def line2_sort():   # тоннель SORT над верхней лентой
+    im = Image.new("RGBA", (50, 30), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    box(d, 0, 0, 49, 22, RED, REDL, REDD); box(d, 4, 3, 45, 11, "#7d1418"); text(d, 25, 4, "SORT", WHITE, font=FONT4)
+    for i, c in enumerate((GREEN, YEL, GREEN)): box(d, 17 + i * 6, 14, 20 + i * 6, 17, c)
+    d.rectangle([3, 22, 46, 29], fill=INK)
+    for x in range(4, 46, 3): d.rectangle([x, 22, x + 1, 27], fill="#2a2b31")   # шторка
+    big2(im).save(SP / "sort.png")
+
+line2_bg(); line2_conv(); line2_scan(); line2_sort()
 for i, city in enumerate(("KRAKÓW", "KATOWICE", "WROCŁAW"), 1):
-    big(cage(city, True)).save(SP / f"cage{i}.png"); big(cage(city, False)).save(SP / f"cage{i}e.png")
-t = big(belt_tile()); t.save(SP / "belt.png"); t.transpose(Image.ROTATE_270).save(SP / "incline.png")
+    big2(cage(city, True)).save(SP / f"cage{i}.png"); big2(cage(city, False)).save(SP / f"cage{i}e.png")
+t = big(belt_tile()); t.save(SP / "belt.png"); t.transpose(Image.ROTATE_270).save(SP / "incline.png")   # ленты зон (3×3, этап 2)
 big(leg()).crop((0, 0, 18, 47)).save(SP / "leg.png")
 print("ok")

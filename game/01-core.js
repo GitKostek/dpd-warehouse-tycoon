@@ -14,7 +14,7 @@ const $ = id => document.getElementById(id);
 const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
 const SAVE_KEY = "dpd-warehouse-tycoon-v1";
 const SAVE_VERSION = 4;
-const BUILD = "1.74.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+const BUILD = "1.75.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
 const CODE_PREFIX = "DPDWT2:";
 const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
 const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
@@ -36,7 +36,7 @@ const REPAIR_CLICKS = 8;
 const COMBO_WINDOW = 1400;      // мс между кликами, чтобы комбо не сбросилось
 const COMBO_CAP = 50;           // максимум +50%
 const RUSH_LIFETIME = 7000;
-const MAX_BOXES = 18;
+const MAX_BOXES = 70;             // 1.75: посылок в системе линии (мост + спираль + кольцо + пол)
 const MAX_BOTS = 6;             // сколько нанятых работников видно на сцене
 const PALLET_SIZE = 9;
 const reduceMotion = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -891,7 +891,7 @@ const FK_ZW = 116.07, FK_CELL = 0.268, FK_LANES = ["laneUnload", "forklifts", "l
 // cx — центр паллеты в % ширины зоны, face — с какой стороны вилы (1 — вузек смотрит вправо)
 const FK_SLOTS = [
   { id: "u1", z: 0, cx: 26, b: 27, face: -1, kind: "unload" }, { id: "u2", z: 0, cx: 54, b: 27, face: -1, kind: "unload" },
-  { id: "l1", z: 1, cx: 95.7, b: 12, face: -1, kind: "line" },        // перед местом готовой паллеты линии (#pallet, b 23.6)
+  { id: "l1", z: 1, cx: 88.6, b: 7, face: -1, kind: "line" },         // 1.75: паллета линии у отвода с кольца (#pallet)
   { id: "o1", z: 2, cx: 46, b: 27, face: 1, kind: "out" }, { id: "o2", z: 2, cx: 66, b: 27, face: 1, kind: "out" }
 ];
 const fkLeft = sl => sl.cx - (sl.face > 0 ? 13.0 : 2.81);            // left машины/паллеты, когда вилы в паллете
@@ -1036,8 +1036,6 @@ function fkHandover() {
   if (!FK.list.length || sl.n !== null || sl.res) return false;
   fkCargoSet(sl, 3);
   const st = $("palletStack"); st.style.visibility = "hidden"; setTimeout(() => { st.style.visibility = ""; }, 800);   // стопку очищает addPalletBox через 0.7 с
-  if (!reduceMotion) sl.el.animate([{ translate: `0 calc(${(23.6 - 3.4).toFixed(1)} * var(--sh, 400px) / -100)` }, { translate: `0 calc(${(sl.b - 3.4).toFixed(1)} * var(--sh, 400px) / -100)` }],
-    { duration: 700, easing: "ease-in-out" });
   return true;
 }
 // Люди и паллеты: ближайшая паллета, куда можно положить (выгрузка) или откуда взять (отгрузка); не занятая вузеком.

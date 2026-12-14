@@ -1238,3 +1238,45 @@ html.lite #scene .forklifts { --fkw: 16.07cqw; }
   background: url(sprites/box.png) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
 #scene .sort-parcel.t-heavy { background-image: url(sprites/box-heavy.png); aspect-ratio: 78 / 60; } #scene .sort-parcel.t-fragile { background-image: url(sprites/box-fragile.png); aspect-ratio: 51 / 54; }
 #scene .sort-parcel.t-express { background-image: url(sprites/box-express.png); aspect-ratio: 66 / 48; } #scene .sort-parcel.t-lost { background-image: url(sprites/box-lost.png); aspect-ratio: 60 / 54; }
+
+/* ---------- 1.75: линия — двухуровневая система (рисунок: tools/make_line.py, блок 1.75; посылки: PL в game/02-scene.js) ----------
+   Сетка 2×2 px: человек 22 точки = 4.05 % ширины сцены. Мост с верхней лентой и постом скана, SORT, спираль, кольцо внизу,
+   клетки у стены под мостом, отвод на паллету линии справа спереди. Ленты — отдельный передний план (.pl-conv): люди за ними закрыты. */
+#scene .belt-live, #scene .bl-a, #scene .pxh-input, #scene .belt-curve, #scene #boxLane, #scene .sorter-arm, #scene #sorter { display: none !important; }
+#scene .pl-conv { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; image-rendering: pixelated; }
+#scene .parcels { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.pl-p { position: absolute; left: 0; top: 0; width: 2.21%; aspect-ratio: 24 / 22; background: url(sprites/pc.png) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
+.pl-p.t-heavy { width: 2.762%; aspect-ratio: 30 / 22; background-image: url(sprites/pc-heavy.png); }
+.pl-p.t-fragile { width: 1.842%; aspect-ratio: 20 / 22; background-image: url(sprites/pc-fragile.png); }
+.pl-p.t-express { width: 2.394%; aspect-ratio: 26 / 18; background-image: url(sprites/pc-express.png); }
+.pl-p.t-lost { width: 2.026%; aspect-ratio: 22 / 20; background-image: url(sprites/pc-lost.png); }
+.pl-p.huge { scale: 1.35; transform-origin: 50% 100%; }
+.pl-p.tagged::after { content: ""; position: absolute; left: 46%; top: 50%; width: 20%; height: 20%; background: var(--tag); box-shadow: 0 0 0 1px #131218; }   /* наклейка: цвет клетки, белая — паллета */
+#scene .crew .pl-p.floor { top: auto; margin-left: -1.1%; }
+.fly-parcel { background-image: url(sprites/pc.png); } .fly-parcel.t-heavy { background-image: url(sprites/pc-heavy.png); }
+.fly-parcel.t-fragile { background-image: url(sprites/pc-fragile.png); } .fly-parcel.t-express { background-image: url(sprites/pc-express.png); } .fly-parcel.t-lost { background-image: url(sprites/pc-lost.png); }
+/* люди линии — в масштабе сетки 2 px; сортировщик у ленты стоит лицом к ней */
+#scene .crew-member:has(> .cm-inner > .hm) { width: 4.05% !important; margin-left: -2.025% !important; }
+.crew-member.at-belt { --hr: 0; }
+#scene .crew-member.foreman { left: 56%; bottom: 46%; }
+/* ты на посту сканирования на мосту — за лентой, лента на уровне пояса */
+#scene .crew .crew-member.player:not(.at-briefing):not(.to-kitchen):not(.r-sort):not(.r-unload):not(.r-truck):not(.zv-me) { left: 26.5%; bottom: 74.3%; }
+/* пост сканирования и SORT на мосту */
+#scene .scanner-gate { left: 22.84%; top: 9.94%; width: 6.63%; height: 14.04%; z-index: 6; }
+#scene .scanner-gate .gate-screen { left: -40%; top: -42%; width: 180%; height: auto; padding: 1px 0; text-align: center; background: #121417; box-shadow: 0 0 0 2px #131218; }
+#scene .pxh-sort { left: 58.93%; top: 15.2%; width: 9.21%; height: 8.77%; z-index: 6; }
+/* клетки у стены под мостом */
+#cages > .cage { top: 31% !important; width: 8.47% !important; height: 17.84% !important; }
+#cages > .cage:nth-child(1) { left: 14.18% !important; } #cages > .cage:nth-child(2) { left: 39.04% !important; } #cages > .cage:nth-child(3) { left: 63.9% !important; width: 8.47% !important; }
+/* паллета линии: евро-паллета нарисована в фоне, стопка — 3 × 3 посылки */
+#scene .pallet#pallet { visibility: visible !important; left: 85.64%; right: auto; bottom: 7.02%; width: 5.89%; height: 10%; transform: none; z-index: 4; }
+#scene #pallet .pallet-base { display: none; }
+#scene #palletStack { position: absolute; inset: 0; display: block; width: auto; height: auto; margin: 0; padding: 0; background: none; border: 0; }
+#scene #palletStack > i { position: absolute; width: 33%; height: auto; aspect-ratio: 24 / 22; margin: 0; border: 0 !important; box-shadow: none !important; image-rendering: pixelated;
+  background: url(sprites/pc.png) 0 0 / 100% 100% no-repeat !important; }
+#scene #palletStack > i.pbox-heavy { background-image: url(sprites/pc-heavy.png) !important; } #scene #palletStack > i.pbox-lost { background-image: url(sprites/pc-lost.png) !important; }
+#scene #palletStack > i.pbox-fragile { background-image: url(sprites/pc-fragile.png) !important; } #scene #palletStack > i.pbox-express { background-image: url(sprites/pc-express.png) !important; }
+#scene #palletStack > i:nth-child(3n+1) { left: 0; } #scene #palletStack > i:nth-child(3n+2) { left: 33.5%; } #scene #palletStack > i:nth-child(3n) { left: 67%; }
+#scene #palletStack > i:nth-child(-n+3) { bottom: 0; } #scene #palletStack > i:nth-child(n+4):nth-child(-n+6) { bottom: 30%; } #scene #palletStack > i:nth-child(n+7) { bottom: 60%; }
+/* в роли «Сортировка» ты стоишь у дальней ветки кольца, между местами KRAKÓW и KATOWICE */
+#scene .crew-member.player.r-sort:not(.at-briefing):not(.to-kitchen) { left: 34%; bottom: 33%; scale: 1; }

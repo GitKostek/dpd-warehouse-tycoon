@@ -117,3 +117,26 @@ rect(im, fx0 + 1, fy0 + 1, fx0 + 5, fy0 + 1, (200, 196, 170)); p[fx0 + 6, fy0 + 
 label(im, fx0 + 5, fy0 + 3, 7, 7, bars=False)
 for x, y in ((7, 1), (8, 1), (9, 2), (8, 3), (8, 4), (8, 6)): p[fx0 + x - 2 + 1, fy0 + 3 + y] = (58, 61, 56, 255)
 save(im, "box-lost.png")
+
+# ---------- 1.75: посылки линии в сетке 2×2 (≈ 40 см при человеке 47 точек) -> sprites/pc*.png ----------
+def save2(im, name):
+    im.resize((im.width * 2, im.height * 2), Image.NEAREST).save(OUT / name)
+    print(name, im.width * 2, im.height * 2)
+im, fr = box(12, 11, CARD, top=2, side=1); tape(im, fr, (214, 186, 140))
+rect(im, fr[0] + 1, fr[1] + 3, fr[0] + 4, fr[1] + 5, (234, 232, 224)); rect(im, fr[2] - 2, fr[1] + 3, fr[2] - 1, fr[1] + 4, (204, 32, 44))
+save2(im, "pc.png")
+im, fr = box(15, 11, (142, 96, 56), top=2, side=1); fx0, fy0, fx1, fy1 = fr
+for x in (fx0 + 2, fx1 - 2): rect(im, x, fy0, x, fy1, (52, 52, 58))
+rect(im, fx0 + 5, fy0 + 2, fx1 - 5, fy0 + 4, (238, 196, 46))
+save2(im, "pc-heavy.png")
+im, fr = box(10, 11, (190, 146, 100), top=2, side=1); fx0, fy0, fx1, fy1 = fr
+for x in range(fx0, fx1 + 1): rect(im, x, fy0 + 2, x, fy0 + 2, (214, 40, 52) if x % 2 else (240, 238, 232))
+rect(im, fx0 + 2, fy0 + 4, fx1 - 2, fy1 - 1, (240, 238, 232)); rect(im, (fx0 + fx1) // 2, fy0 + 5, (fx0 + fx1) // 2, fy1 - 2, (214, 40, 52))
+save2(im, "pc-fragile.png")
+im, fr = box(13, 9, CARD, top=2, side=1); fx0, fy0, fx1, fy1 = fr
+for x in range(fx0, fx1 + 1): rect(im, x, fy0 + 2, x, fy0 + 3, (238, 196, 46) if (x // 2) % 2 else (30, 30, 34))
+save2(im, "pc-express.png")
+im, fr = box(11, 10, (134, 139, 128), top=2, side=1); fx0, fy0, fx1, fy1 = fr
+rect(im, fx0 + 3, fy0 + 1, fx1 - 3, fy1 - 1, (234, 232, 224))
+for x, y in ((0, 0), (1, 0), (2, 1), (1, 2), (1, 4)): im.load()[fx0 + 3 + x, fy0 + 1 + y] = (58, 61, 56, 255)
+save2(im, "pc-lost.png")

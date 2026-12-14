@@ -41,71 +41,152 @@ function highlight(el, label) {
 }
 
 /* ---- Boxes & pallet ---- */
+/* ---- 1.75: посылки — одна система. Мост: верхняя лента от приёмника в стене через пост сканирования (там у посылки
+   появляется адрес: клетка 0–2 или «P» — паллета линии: крупные, тяжёлые, проблемные, прочие регионы) и тоннель SORT;
+   спираль вниз; нижнее кольцо: дальняя ветка (у сортировщиков) → левый поворот → ближняя ветка (на ней отвод на паллету)
+   → правый поворот → снова дальняя. Не сняли — едет на следующий круг; пропустили дважды (или кольцо забито) — падает
+   на пол за лентой, его поднимут; пол полон — уезжает на паллету. Координаты — пиксели рисунка 1086×684 (make_line.py). ---- */
+const PL = { W: 1086, H: 684, UP_Y: 142, UP_X0: 6, UP_X1: 840, SCAN_X: 285, SP_X: 900, SP_R: 32, SP_TOP: 152, SP_BOT: 446, SP_TURNS: 3,
+  FAR_Y: 446, NEAR_Y: 566, L: 110, R: 860, RAD: 60, DIV_X: 800, GAP: 30, FLOOR_Y: 432, FLOOR_MAX: 8, list: [], raf: 0, last: 0, k: 1, kT: 0 };
+PL.MID = (PL.FAR_Y + PL.NEAR_Y) / 2; PL.RUN = PL.R - PL.L; PL.ARC = Math.PI * PL.RAD; PL.LEN = 2 * PL.RUN + 2 * PL.ARC;
+PL.DIV_S = PL.RUN + PL.ARC + (PL.DIV_X - PL.L);
+PL.SPL = 30 + Math.hypot(2 * Math.PI * PL.SP_R * PL.SP_TURNS, PL.SP_BOT - PL.SP_TOP);
+const PC_SIZE = { standard: [24, 22], heavy: [30, 22], fragile: [20, 22], express: [26, 18], lost: [22, 20] };
+const PL_CAGE_X = [200, 470, 740];                         // центры клеток (и окон сортировщиков) на дальней ветке
 const boxSpeed = () => 0.11 * (1 + Math.min(lvlOf("belt"), 20) * 0.03);
+const plV = () => (autoPaused() ? 0 : 95 * boxSpeed() / 0.11);   // пикс. рисунка в секунду
+function plLoopPos(s) {
+  s = ((s % PL.LEN) + PL.LEN) % PL.LEN;
+  if (s < PL.RUN) return [PL.R - s, PL.FAR_Y];
+  s -= PL.RUN;
+  if (s < PL.ARC) { const a = -Math.PI / 2 - Math.PI * s / PL.ARC; return [PL.L + PL.RAD * Math.cos(a), PL.MID + PL.RAD * Math.sin(a)]; }
+  s -= PL.ARC;
+  if (s < PL.RUN) return [PL.L + s, PL.NEAR_Y];
+  s -= PL.RUN;
+  const a = Math.PI / 2 - Math.PI * s / PL.ARC; return [PL.R + PL.RAD * Math.cos(a), PL.MID + PL.RAD * Math.sin(a)];
+}
+function plSpiralPos(s) {        // первые 30 пикс. — переход с ленты моста на жёлоб, дальше винт (видна передняя половина витка)
+  if (s < 30) { const t = s / 30; return [PL.UP_X1 + (PL.SP_X - PL.SP_R - PL.UP_X1) * t, PL.UP_Y + (PL.SP_TOP - PL.UP_Y) * t, true]; }
+  const u = (s - 30) / (PL.SPL - 30), th = 2 * Math.PI * PL.SP_TURNS * u;
+  return [PL.SP_X + PL.SP_R * Math.sin(th - Math.PI / 2), PL.SP_TOP + (PL.SP_BOT - PL.SP_TOP) * u, (u * PL.SP_TURNS) % 1 < 0.5];
+}
+const PL_DIV = [[PL.DIV_X, PL.NEAR_Y + 2], [860, 592], [916, 620], [944, 630]];
+function plDivPos(s) {
+  for (let i = 1; i < PL_DIV.length; i++) {
+    const [x0, y0] = PL_DIV[i - 1], [x1, y1] = PL_DIV[i], n = Math.hypot(x1 - x0, y1 - y0);
+    if (s <= n) return [x0 + (x1 - x0) * s / n, y0 + (y1 - y0) * s / n];
+    s -= n;
+  }
+  return null;                                              // доехала до паллеты
+}
+function plDest(p) {                                       // адрес по скану
+  const big = p.type === "heavy" || p.type === "lost" || p.el.classList.contains("huge");
+  p.dest = big || Math.random() < 0.2 ? "P" : Math.floor(Math.random() * 3);
+  p.el.style.setProperty("--tag", p.dest === "P" ? "#e8e8e2" : CAGES[p.dest].color);
+  p.el.classList.add("tagged");
+}
 function spawnBox(type, atGate = false) {
   if (reduceMotion || document.hidden || autoPaused()) return;
-  const lane = $("boxLane");
-  const w = lane.clientWidth;
-  if (!w) return;
-  if (boxes.length >= MAX_BOXES) { const old = boxes.shift(); old.anim.cancel(); old.el.remove(); }
+  if (PL.list.length >= MAX_BOXES) return;                 // система забита — новая посылка ждёт в выгрузке (только картинка)
   const el = document.createElement("i");
-  el.className = `box box-${type}`;
-  // Пачки разные: фолиопаки, маленькие кубики, огромные коробки, мягкие пакеты.
-  if (type === "standard") {
-    const r = Math.random();
-    if (r < 0.26) { el.classList.add("fp"); const v = pick(["", "", "k", "w"]); if (v) el.classList.add(v); }
-    else if (r < 0.42) el.classList.add("sm");
-    else if (r < 0.5) el.classList.add("huge");
-    else if (r < 0.6) el.classList.add("foil");
-    else if (r < 0.63) el.classList.add("pink");
-  } else if (type === "heavy" && Math.random() < 0.35) el.classList.add("huge");
-  lane.appendChild(el);
-  const bw = el.offsetWidth || 34;
-  const endX = w - bw - 2;
-  let startX = -bw - 4;
-  if (atGate) {   // коробка, которую ты отсканировал, появляется прямо под лучом
-    const lr = lane.getBoundingClientRect(), gr = $("gate").getBoundingClientRect();
-    startX = clamp(gr.left + gr.width / 2 - lr.left - bw / 2, 0, endX);
-  }
-  const path = atGate ? null : curvePath(lane, bw, endX);
-  const frames = atGate
-    ? [{ transform: `translateX(${startX}px) translateY(-8px) scale(.85)`, opacity: 0.4 }, { transform: `translateX(${startX + 6}px) translateY(0) scale(1)`, opacity: 1, offset: 0.06 }, { transform: `translateX(${endX}px)`, opacity: 1 }]
-    : path.frames;
-  const anim = el.animate(frames, { duration: Math.max(300, (atGate ? endX - startX : path.len) / boxSpeed()), easing: "linear", fill: "forwards" });
-  const rec = { el, anim };
-  boxes.push(rec);
-  anim.onfinish = () => {
-    el.remove();
-    const i = boxes.indexOf(rec);
-    if (i >= 0) boxes.splice(i, 1);
-    addPalletBox(type);
-  };
+  el.className = `pl-p t-${type}`;
+  if (type === "standard" && Math.random() < 0.08) el.classList.add("huge");
+  const p = { el, type, seg: "up", s: atGate ? PL.SCAN_X : PL.UP_X0, dest: null, misses: 0, claim: null };
+  if (atGate) plDest(p);
+  $("plParcels").appendChild(el);
+  PL.list.push(p);
+  boxes.push(p);
+  if (!PL.raf) { PL.last = performance.now(); PL.raf = requestAnimationFrame(plLoop); }
 }
-// Путь коробки: из проёма в стене вниз по изгибу ленты и дальше прямо через скан (точки — в единицах рисунка изгиба).
-// 1.50: путь посылки по спуску слева — в пикселях макета (сцена 1086×684): центр, низ коробки, масштаб, видимость
-const INCLINE = [[113, 352, 0.7, 0], [112, 368, 0.72, 1], [107, 410, 0.78, 1], [101, 450, 0.85, 1], [101, 486, 0.92, 1], [118, 505, 0.96, 1], [160, 499, 1, 1]];
-function curvePath(lane, bw, endX) {
-  const lr = lane.getBoundingClientRect(), sr = scene.getBoundingClientRect();
-  const start = -bw - 4;
-  if (!sr.width) return { frames: [{ transform: `translateX(${start}px)` }, { transform: `translateX(${endX}px)` }], len: endX - start };
-  const ux = sr.width / 1086, uy = sr.height / 684;
-  const pts = INCLINE.map(([sx, sy, sc, op]) => ({ x: sr.left + sx * ux - lr.left - bw / 2, y: sr.top + sy * uy - lr.bottom, sc, op }));
-  pts.push({ x: 2, y: 0, sc: 1, op: 1 }, { x: endX, y: 0, sc: 1, op: 1 });
-  let len = 0;
-  const at = [0];
-  for (let i = 1; i < pts.length; i++) { len += Math.hypot(pts[i].x - pts[i - 1].x, (pts[i].y - pts[i - 1].y) * 1.4); at.push(len); }
-  return { len, frames: pts.map((p, i) => ({ transform: `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) scale(${p.sc})`, opacity: p.op, offset: at[i] / len })) };
+function plRemove(p) {
+  PL.list.splice(PL.list.indexOf(p), 1);
+  const i = boxes.indexOf(p); if (i >= 0) boxes.splice(i, 1);
 }
-// Изгиб ленты тянется от стены до самой ленты — высоту подгоняем под размер сцены.
-function fitCurve() {
-  const cv = document.querySelector(".belt-curve"), wall = document.querySelector(".scene-wall"), belt = $("belt");
-  if (!cv || !wall || !belt) return;
-  const wr = wall.getBoundingClientRect(), br = belt.getBoundingClientRect(), cr = cv.parentNode.getBoundingClientRect();
-  if (!wr.height || !br.height) return;
-  const h = Math.max(30, (br.bottom - wr.bottom) * 92 / 90);
-  cv.style.height = `${h.toFixed(1)}px`;
-  cv.style.bottom = `${(cr.bottom - br.bottom - h * 2 / 92).toFixed(1)}px`;
+// где посылка на экране (пиксели рисунка) — для людей и перелётов
+function plXY(p) { return p.seg === "up" ? [p.s, PL.UP_Y] : p.seg === "sp" ? plSpiralPos(p.s) : p.seg === "loop" ? plLoopPos(p.s) : p.seg === "div" ? plDivPos(p.s) : [p.x, PL.FLOOR_Y]; }
+function plDraw(p) {
+  const pos = plXY(p);
+  if (!pos) return;
+  const [w, h] = PC_SIZE[p.type] || PC_SIZE.standard, k = PL.k;
+  p.x = pos[0];
+  p.el.style.translate = `${((pos[0] - w / 2) * k).toFixed(1)}px ${((pos[1] - h) * k).toFixed(1)}px`;
+  if (p.seg === "sp") p.el.style.opacity = pos[2] ? "1" : "0";        // за колонной спирали не видно
 }
+function plLoop(now) {
+  const dt = Math.min(0.1, (now - PL.last) / 1000); PL.last = now;
+  if (!(PL.kT > now)) { PL.kT = now + 500; PL.k = (scene.clientWidth || PL.W) / PL.W; }
+  const v = plV() * dt, gap = PL.GAP;
+  const on = seg => PL.list.filter(p => p.seg === seg);
+  const loop = on("loop");
+  const loopFree = s0 => !loop.some(q => { const d = Math.abs(((q.s - s0) % PL.LEN + PL.LEN * 1.5) % PL.LEN - PL.LEN / 2); return d < gap; });
+  // спираль: передняя съезжает на кольцо, только когда там есть место; остальные — с интервалом
+  const sp = on("sp").sort((a, b) => b.s - a.s);
+  let ahead = null;                                          // интервал держим до посылки впереди на том же участке
+  sp.forEach(p => {
+    const lim = ahead ? ahead.s - gap : PL.SPL;
+    p.s = Math.max(p.s, Math.min(p.s + v * 1.3, lim));      // назад не откатываются
+    if (!ahead && p.s >= PL.SPL && loopFree(0)) { p.seg = "loop"; p.s = 0; p.el.style.opacity = "1"; return; }
+    ahead = p;
+  });
+  const spLast = on("sp").reduce((m, p) => Math.min(m, p.s), Infinity);
+  // верхняя лента: копится, если спираль занята у входа
+  const up = on("up").sort((a, b) => b.s - a.s);
+  ahead = null;
+  up.forEach(p => {
+    const lim = ahead ? ahead.s - gap : (spLast < gap ? PL.UP_X1 - (gap - spLast) : Infinity);
+    const s0 = p.s; p.s = Math.max(p.s, Math.min(p.s + v, lim));
+    if (!p.dest && s0 < PL.SCAN_X && p.s >= PL.SCAN_X) { plDest(p); flashScanner(); }   // автоматический скан на посту
+    if (!ahead && p.s >= PL.UP_X1) { p.seg = "sp"; p.s -= PL.UP_X1; return; }
+    ahead = p;
+  });
+  // кольцо: едут все с одной скоростью; круги, промахи, падения и отвод на паллету
+  const crowded = loop.length > 26, floorN = PL.list.filter(p => p.seg === "floor").length;
+  loop.forEach(p => {
+    const s0 = p.s; p.s += v;
+    if (p.claim) return;
+    const [x] = plLoopPos(p.s), [x0] = plLoopPos(s0);
+    if (typeof p.dest === "number" && s0 < PL.RUN) {
+      const cx = PL_CAGE_X[p.dest];
+      if (x0 >= cx + 60 && x < cx + 60 && (p.misses >= 2 || (crowded && p.misses >= 1))) {   // на подходе к своему окну
+        if (floorN < PL.FLOOR_MAX) return plFall(p);
+        p.toPallet = true;
+      }
+      if (x0 >= cx - 90 && x < cx - 90) p.misses++;                                         // проехала окно — не сняли
+    }
+    if (s0 < PL.DIV_S && p.s >= PL.DIV_S && (p.dest === "P" || p.toPallet)) { p.seg = "div"; p.s = 0; }
+    if (p.s >= PL.LEN) p.s -= PL.LEN;
+  });
+  on("div").forEach(p => {
+    p.s += v * 1.4;
+    if (!plDivPos(p.s)) { p.el.remove(); plRemove(p); addPalletBox(p.type); }       // съехала на паллету — стала частью стопки
+  });
+  PL.list.forEach(p => { if (p.seg !== "floor" && p.seg !== "fall" && p.seg !== "held") plDraw(p); });
+  PL.raf = PL.list.length ? requestAnimationFrame(plLoop) : 0;
+}
+// падение с дальней ветки на пол за лентой (сторона сортировщиков): остаётся лежать, пока не поднимут
+function plFall(p) {
+  const [x0, y0] = plLoopPos(p.s), x1 = clamp(x0 + rand(-10, 10), 60, 1000);
+  p.seg = "fall"; p.x = x1;
+  const el = p.el, k = PL.k, [w, h] = PC_SIZE[p.type] || PC_SIZE.standard;
+  el.remove(); el.style.translate = ""; el.classList.add("floor");
+  el.style.left = `${(x1 / PL.W * 100).toFixed(2)}%`; el.style.bottom = `${((PL.H - PL.FLOOR_Y) / PL.H * 100).toFixed(2)}%`;
+  el.style.zIndex = "50";
+  $("crew").appendChild(el);
+  const done = () => { p.seg = "floor"; el.style.rotate = `${rand(-12, 12).toFixed(0)}deg`; };
+  if (reduceMotion) return done();
+  el.animate([{ transform: `translate(${((x0 - x1) * k).toFixed(1)}px, ${((y0 - PL.FLOOR_Y) * k).toFixed(1)}px)` },
+    { transform: `translate(${((x0 - x1) * k * 0.4).toFixed(1)}px, ${(-10 * k).toFixed(1)}px) rotate(-25deg)`, offset: 0.45 },
+    { transform: "none" }], { duration: 420, easing: "ease-in" }).onfinish = done;
+  void w; void h;
+}
+// человек снимает посылку (с кольца или с пола): она перелетает в руки
+function plTake(p, toEl) {
+  p.seg = "held";
+  const from = p.el.getBoundingClientRect(), type = p.type;
+  p.el.remove(); plRemove(p);
+  flyParcel(type, from, handsRect(toEl), 300);
+}
+function fitCurve() {}                                      // 1.75: изгиба ленты больше нет
 function setBeltPaused(paused) {
   scene.classList.toggle("stopped", paused);
   boxes.forEach(b => paused ? b.anim.pause() : b.anim.play());
@@ -161,9 +242,9 @@ function clearPallet() {
 
 /* ---- Roll cages: the crew sorts parcels by destination ---- */
 const CAGES = [
-  { city: "KRAKÓW", color: "#e52b3c", x: 34.5, xm: 34.5 },
-  { city: "KATOWICE", color: "#4f8fd6", x: 53, xm: 53 },
-  { city: "WROCŁAW", color: "#3fa36b", x: 74.8, xm: 74.8 }
+  { city: "KRAKÓW", color: "#e52b3c", x: 18.42, xm: 18.42 },     // 1.75: клетки у стены под мостом (центры, % ширины)
+  { city: "KATOWICE", color: "#4f8fd6", x: 43.28, xm: 43.28 },
+  { city: "WROCŁAW", color: "#3fa36b", x: 68.14, xm: 68.14 }
 ];
 const CAGE_SIZE = 9;
 // На телефоне клетки стоят левее, чтобы не закрывать холодильник с энергетиками.
@@ -264,7 +345,7 @@ function initCrew() {
   crew.extras = [];
   crew.crowd = [];
   crew.foreman = null;
-  initChutes();                                           // 1.74: лотки SORT для посылок в клетки
+  PL.list.forEach(p => { if (p.seg === "floor") $("crew").appendChild(p.el); });   // 1.75: упавшие посылки остаются на полу
   crew.player = makeMember("player face-left", hallMan({ ...PLAYER_LOOK, pose: "p1" }));
   const tag = document.createElement("b");
   tag.className = "you-tag";
@@ -288,7 +369,7 @@ function hallX(me) {
   const others = [...crew.bots, ...crew.extras].filter(o => o !== me && o.x !== undefined);
   let best = 45, bestGap = -1;
   for (let i = 0; i < 12; i++) {
-    const x = Math.random() < 0.75 ? rand(41, 54.5) : rand(80.5, 88);
+    const x = rand(8, 77);                                   // 1.75: весь пол сортировщиков
     const gap = Math.min(99, ...others.map(o => Math.abs(o.x - x)));
     if (gap > bestGap) { best = x; bestGap = gap; }
     if (gap >= 7) break;
@@ -326,9 +407,8 @@ function extraThink(e) {
   if (document.hidden || boss.active || briefing || brk || outro) return botWait(e, 900, again);
   // 1.74: коллеги из других бригад — контроль качества: встают у ленты и сканируют проезжающие посылки (коробки не берут —
   // это не меняет счётчики игры), иногда проверяют, как заполнены клетки.
-  if (Math.random() < 0.72) {
-    const [a, b] = Math.random() < 0.7 ? REACH[0] : REACH[1];
-    return botGo(e, rand(a, b), () => qaWatch(e, performance.now() + rand(5000, 9000), again), rand(0, 0.1));
+  if (Math.random() < 0.72) {                                     // 1.75: между местами сортировщиков у дальней ветки
+    return botGo(e, pick([8.7, 30.85, 55.71]) + rand(-1, 1), () => qaWatch(e, performance.now() + rand(5000, 9000), again), 0.03);
   }
   const c = pick(CAGES);
   botGo(e, nogoFix(cageX(c) + rand(-3, 3), cageX(c)), () => botWait(e, rand(2000, 3500), again), rand(0.7, 0.95));
@@ -336,7 +416,7 @@ function extraThink(e) {
 function qaWatch(e, until, then) {
   if (e.dead) return;
   if (performance.now() > until || boss.active || briefing || brk || outro) return then();
-  const x = livePos(e).x, near = boxes.find(r => !r.qa && Math.abs(boxX(r) - x) < 1.6);
+  const x = livePos(e).x * PL.W / 100, near = PL.list.find(p => p.seg === "loop" && p.s < PL.RUN && !p.qa && Math.abs(p.x - x) < 14);
   if (near) {
     near.qa = 1;
     restartClass(e.el, "scan");                                     // рука со сканером к посылке
@@ -385,7 +465,7 @@ function addBot(fromDoor) {
   const el = makeMember("bot" + (fromDoor ? " enter" : ""), hallMan({ ...look, skin: SKINS[i % SKINS.length], pose: HM_POSES[i % HM_POSES.length] }));
   el.style.width = `${look.w}px`;
   el.style.marginLeft = `${-look.w / 2}px`;
-  const bot = { el, x: fromDoor ? -6 : hallX(), dead: false, timer: 0, repairing: false, look: { ...look, skin: SKINS[i % SKINS.length] }, home: i % CAGES.length };   // 1.74: своя клетка — по двое на клетку
+  const bot = { el, x: fromDoor ? -6 : hallX(), dead: false, timer: 0, repairing: false, look: { ...look, skin: SKINS[i % SKINS.length] }, home: i % CAGES.length, slot: Math.floor(i / CAGES.length) % 2 };   // 1.74: своя клетка — по двое на клетку
   el.style.left = `${bot.x}%`;
   setDepth(bot, rand(0.2, 0.8));
   crew.bots.push(bot);
@@ -395,14 +475,14 @@ function addBot(fromDoor) {
 }
 const walkSpeed = () => 46 * (1 + Math.min(lvlOf("energy"), 10) * 0.07);   // px/сек — энергетик ускоряет бригаду
 // Глубина: 0 — у самой ленты (ближе к нам, крупнее), 1 — у клеток и ворот (дальше, мельче).
-const depthRange = () => [39, 54];   // 1.50: где стоят люди на макете   // 1.48: люди ходят по полу между лентой и клетками, как на макете   // 1.43: большой пол — люди стоят между лентой и клетками
+const depthRange = () => [32.5, 50];   // 1.75: пол сортировщиков между дальней веткой кольца (спереди) и клетками (сзади);   // 1.50: где стоят люди на макете   // 1.48: люди ходят по полу между лентой и клетками, как на макете   // 1.43: большой пол — люди стоят между лентой и клетками
 // 1.52: ширина сцены в CSS-переменной --sw — куски макета в зонах (лента, ножки, палеты) масштабируются от неё
 if (window.ResizeObserver) new ResizeObserver(() => scene.style.setProperty("--sw", `${scene.clientWidth}px`)).observe(scene);
 scene.style.setProperty("--sw", `${scene.clientWidth}px`);
 const depthScale = d => 1 - d * 0.06;
 // 1.70: SCAN и SORT — не проходные. Люди на линии не стоят и не ходят «сквозь» них (зоны в % ширины сцены, с запасом на ширину человека),
 // а обходят сзади по дальнему ряду D_FAR: ноги выше крыши SORT. Ряд идёт чуть дальше обычного диапазона depthRange().
-const NOGO = [[13.2, 37.9], [55.4, 79.6]];
+const NOGO = [[79.3, 86.6]];   // 1.75: спираль с моста
 const D_FAR = 1.12;
 function nogoFix(x, pref = x) {
   for (const [a, b] of NOGO) if (x > a && x < b) return Math.abs(pref - a) < Math.abs(pref - b) ? a : b;
@@ -546,8 +626,8 @@ function botBend(bot, then) {
   botWait(bot, 450, () => { bot.el.classList.remove("bend"); then(); });
 }
 function botThink(bot) {
-  if (bot.dead) return chuteLeave(bot);
-  chuteLeave(bot);                                       // новый выбор дела: из очереди у лотка выходим (если прервали)
+  PL.list.forEach(p => { if (p.claim === bot) p.claim = null; });   // прервали посреди дела — посылки свободны
+  if (bot.dead) return;
   const el = bot.el;
   const think = () => botThink(bot);
   if (document.hidden) return botWait(bot, 1000, think);
@@ -574,99 +654,54 @@ function botThink(bot) {
       botWait(bot, 1500, () => { el.classList.remove("drinking"); think(); });
     }, 0.97);
   }
-  // 1.74: у каждого своя клетка (bot.home). Посылки для клеток выдаёт SORT на лоток сбоку от себя (CHUTES); с ленты человек
-  // снимает коробку, только когда лента забита и коробка проходит рядом с его клеткой — остальное едет на паллету, как задумано.
-  const home = CAGES[bot.home || 0], hx = cageX(home);
-  if (boxes.length >= 6) {
-    const tgt = beltTarget(bot);
-    if (tgt && Math.abs(tgt.x - hx) <= 9) {
-      tgt.rec.claim = bot;
-      return botGo(bot, tgt.x, () => beltCatch(bot, tgt.rec, think, performance.now()), rand(0, 0.12));
-    }
-  }
-  const ch = CHUTES.filter(c => c.cages.includes(CAGES.indexOf(home))).sort((a, b) => a.q.length - b.q.length || Math.abs(a.x - hx) - Math.abs(b.x - hx))[0] || CHUTES[0];
-  if (ch.q.length < 4 && !ch.q.includes(bot)) { ch.q.push(bot); return chuteGo(bot, ch, think); }
-  botGo(bot, nogoFix(hx + rand(-3, 3), hx), () => botWait(bot, rand(600, 1200), think), rand(0.35, 0.6));   // у лотка очередь — ждёт у своей клетки
+  // 1.75: у каждого своя клетка и своё место у дальней ветки кольца (bot.home, bot.slot). Ждёт там посылки своей клетки
+  // (цвет наклейки), встречает, снимает с ленты и несёт в клетку; свободен — поднимает упавшие с пола (в их клетки).
+  sortWatch(bot, think);
 }
-// Лотки SORT: x — где лежит посылка, from — откуда она выезжает (из-под SORT), stand — где стоит первый в очереди, dir — куда
-// от лотка растёт очередь; cages — для каких клеток. Очередь: первый берёт, остальные стоят за ним на шаг (3.6 %).
-const CHUTES = [{ x: 57.4, from: 61.5, stand: 54.6, dir: -1, cages: [0, 1], q: [] }, { x: 77.6, from: 73.5, stand: 80.4, dir: 1, cages: [2], q: [] }];   // каждая клетка берёт с ближнего лотка — без хождения вокруг SORT
-function initChutes() {
-  CHUTES.forEach(c => {
-    c.q = []; if (c.parcel) c.parcel.remove(); c.parcel = null; c.ready = false;
-    c.el = document.createElement("i"); c.el.className = "sort-chute"; c.el.style.left = `${c.x}%`;
-    $("crew").appendChild(c.el);
-  });
-}
-// SORT выталкивает посылку на лоток: она выезжает из-под машины (SORT нарисован поверх людей)
-function chutePush(c) {
-  if (c.parcel) return;
-  const el = document.createElement("i"), type = randomBoxType();
-  el.className = `sort-parcel t-${type}`; el.dataset.type = type;
-  el.style.left = `${c.x}%`;
-  $("crew").appendChild(el);
-  c.parcel = el; c.ready = reduceMotion;
-  if (reduceMotion) return;
-  el.animate([{ translate: `${((c.from - c.x) / 100 * scene.clientWidth).toFixed(1)}px 0` }, { translate: "0 0" }], { duration: 380, easing: "ease-out" }).onfinish = () => { c.ready = true; };
-}
-function chuteLeave(bot) { CHUTES.forEach(c => { const i = c.q.indexOf(bot); if (i >= 0) c.q.splice(i, 1); }); }
-function chuteGo(bot, c, then) {
-  if (bot.dead) return chuteLeave(bot);
-  const k = c.q.indexOf(bot);
-  if (k < 0) return botWait(bot, 100, then);
-  const spot = c.stand + c.dir * 3.6 * k, dx = Math.abs(livePos(bot).x - spot);
-  if (dx > 6) return botGo(bot, spot, () => chuteGo(bot, c, then), 0.04 + k * 0.02);                 // издалека — в обход SORT
-  if (dx > 0.8) return botGoRaw(bot, spot, () => chuteGo(bot, c, then), 0.04 + k * 0.02);           // шаг вперёд в очереди
-  if (k > 0 || !c.ready) { chutePush(c); return botWait(bot, 160, () => chuteGo(bot, c, then)); }
-  // первый в очереди: наклоняется, посылка с лотка летит в руки, SORT сразу выдаёт следующую
-  const el = bot.el, p = c.parcel, type = p.dataset.type;
-  c.parcel = null; c.ready = false;
-  restartClass(el, "bend");
-  setTimeout(() => { const from = p.getBoundingClientRect(); p.remove(); flyParcel(type, from, handsRect(el), 300); setTimeout(() => chutePush(c), 250); }, 110);
-  botWait(bot, 450, () => {
-    el.classList.remove("bend");
-    c.q.splice(c.q.indexOf(bot), 1);
-    bot.cargo = type; bot.dest = CAGES[bot.home || 0];
-    el.style.setProperty("--tag", bot.dest.color);
-    el.classList.add("carrying");
-    botWait(bot, 120, then);
-  });
-}
-const REACH = [[42, 52], [84, 88]];                   // где коробка на ленте видна и человек до неё достаёт: между SCAN и SORT и правее SORT (не под ними), % ширины сцены
-function boxX(rec) { const sr = scene.getBoundingClientRect(), r = rec.el.getBoundingClientRect(); return (r.left + r.width / 2 - sr.left) / sr.width * 100; }
-function beltTarget(bot) {
-  const sr = scene.getBoundingClientRect();
-  if (!sr.width || autoPaused()) return null;
-  const vb = boxSpeed() * 1000 / sr.width * 100, vw = walkSpeed() / sr.width * 100, from = livePos(bot).x;
-  let best = null;
-  boxes.forEach(rec => {
-    if (rec.claim) return;
-    const bx = boxX(rec);
-    REACH.forEach(([a, b]) => { for (let p = a; p <= b; p += 1) {
-      if (p < bx + 1) continue;
-      const tb = (p - bx) / vb, tw = Math.abs(p - from) / vw + 0.6;
-      if (tw <= tb && (!best || tb < best.t)) best = { rec, x: p, t: tb };
-    } });
-  });
-  return best;
-}
-function beltCatch(bot, rec, then, t0) {
+const stationX = bot => (PL_CAGE_X[bot.home || 0] + (bot.slot ? 34 : -34)) / PL.W * 100;
+function sortWatch(bot, then) {
   if (bot.dead) return;
-  const on = boxes.includes(rec), d = on ? boxX(rec) - livePos(bot).x : 99;
-  if (!on || d > 3.5 || performance.now() - t0 > 6000) { rec.claim = null; return botWait(bot, 150, then); }   // коробку забрали, проехала или лента стоит
-  if (d < -2.2) return botWait(bot, 60, () => beltCatch(bot, rec, then, t0));                                // ещё едет — ждём
-  boxes.splice(boxes.indexOf(rec), 1);
-  const type = (rec.el.className.match(/box-(\w+)/) || [])[1] || "standard", el = bot.el;
+  const el = bot.el;
+  if (autoPaused() || boss.active || briefing || brk || outro || document.hidden) { el.classList.remove("at-belt"); return botWait(bot, 400, then); }
+  const sx = stationX(bot), home = bot.home || 0, bx = livePos(bot).x * PL.W / 100;
+  const mine = PL.list.filter(p => p.seg === "loop" && !p.claim && p.dest === home && p.s < PL.RUN && p.x <= bx + 130 && p.x >= bx - 8).sort((a, b) => a.x - b.x)[0];
+  if (mine) { mine.claim = bot; return sortCatch(bot, mine, then, performance.now()); }
+  const fl = PL.list.filter(p => p.seg === "floor" && !p.claim).sort((a, b) => Math.abs(a.x - bx) - Math.abs(b.x - bx))[0];
+  if (fl) {
+    fl.claim = bot; el.classList.remove("at-belt");
+    const fx = fl.x / PL.W * 100;
+    return botGo(bot, nogoFix(fx + (fx < sx ? 1.3 : -1.3)), () => sortPickFloor(bot, fl, then), 0.25);
+  }
+  if (Math.abs(livePos(bot).x - sx) > 0.6 || bot.d > 0.08) { el.classList.remove("at-belt"); return botGo(bot, sx, () => sortWatch(bot, then), 0.02); }
+  el.classList.add("at-belt");                                     // стоит у ленты лицом к ней
+  botWait(bot, 150, () => sortWatch(bot, then));
+}
+function sortGrab(bot, p, then) {
+  const el = bot.el;
   restartClass(el, "bend");
-  setTimeout(() => { const from = rec.el.getBoundingClientRect(); rec.anim.cancel(); rec.el.remove(); flyParcel(type, from, handsRect(el), 300); }, 110);
+  setTimeout(() => { if (p.seg === "loop" || p.seg === "floor") plTake(p, el); }, 110);
   botWait(bot, 450, () => {
-    el.classList.remove("bend");
-    bot.cargo = type;
-    bot.dest = CAGES[bot.home || 0];
+    el.classList.remove("bend", "at-belt");
+    bot.cargo = p.type; bot.dest = CAGES[p.dest];
     el.style.setProperty("--tag", bot.dest.color);
     el.classList.add("carrying");
-    botWait(bot, 120, then);
+    botWait(bot, 100, then);
   });
+}
+function sortCatch(bot, p, then, t0) {
+  if (bot.dead) return;
+  const bx = livePos(bot).x * PL.W / 100, sx = stationX(bot) * PL.W / 100;
+  if (p.seg !== "loop" || p.s >= PL.RUN || p.x < bx - 16 || performance.now() - t0 > 6000) { p.claim = null; return botWait(bot, 60, () => sortWatch(bot, then)); }   // уехала — на следующем круге
+  if (Math.abs(p.x - bx) <= 9) return sortGrab(bot, p, then);
+  const tx = clamp(p.x - plV() * 0.7, sx - 45, sx + 45);          // шаг навстречу: туда, где посылка будет через миг
+  if (Math.abs(tx - bx) > 8 && !bot.mv) return botGoRaw(bot, tx / PL.W * 100, () => sortCatch(bot, p, then, t0), 0.02);
+  bot.el.classList.add("at-belt");
+  botWait(bot, 40, () => sortCatch(bot, p, then, t0));
+}
+function sortPickFloor(bot, p, then) {
+  if (bot.dead) return;
+  if (p.seg !== "floor") { p.claim = null; return botWait(bot, 100, then); }
+  sortGrab(bot, p, then);
 }
 // 1.73: коробка видимо переходит из одного места в другое (с ленты в руки, с паллеты в руки, из рук на паллету)
 function flyParcel(type, from, to, ms, done) {
