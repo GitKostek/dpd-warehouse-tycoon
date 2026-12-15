@@ -256,7 +256,8 @@ function verdict(ans) {
   if (!boss.active || !office.dlg) return;
   const key = ans ? String(clamp(ans.score, -2, 3)) : "to";
   const [k, kind, vd, rx] = VERDICT[key];
-  const u = bossDamage();
+  const u = boss.v2 ? Math.round(12 / (1 + 0.25 * bossInfo().cycle)) : bossDamage();                 // 1.79: в новом бою разбор бьёт до 19% терпения
+  if (boss.v2) bfVerdict(key);
   const v = $("ofVerdict");
   v.textContent = t(vd);
   v.className = `of-verdict ${kind}`;
@@ -382,8 +383,13 @@ function startBriefing() {
   state.shortRole = pick(openRoles().filter(r => r !== state.shortRole && r !== "scan")) || "";   // сегодня здесь не хватает людей
   if (!state.shiftPlan) state.shiftPlan = computePlan();
 if (!state.tasks || !state.tasks.length) newTasks();
-  briefing = { timers: [], el: null };
+  briefing = { timers: [], el: null, typer: 0 };
   scene.classList.add("briefing");
+  // 1.82: заставка смены — номер, время, план
+  scene.querySelector(".shift-card")?.remove();
+  scene.insertAdjacentHTML("beforeend", `<div class="shift-card" aria-hidden="true"><small>${escapeHtml(t("shift_card_n", { n: state.shiftsDone + 1 }))}</small><b>00:00 – 08:00</b><em>${escapeHtml(t("brief_board", { plan: fmt(state.shiftPlan) }))}</em></div>`);
+  setTimeout(() => scene.querySelector(".shift-card")?.classList.add("out"), reduceMotion ? 900 : 1350);
+  setTimeout(() => scene.querySelector(".shift-card")?.remove(), reduceMotion ? 1200 : 1850);
   dropIncident();
   goFloor();
   $("briefPlan").textContent = t("brief_board", { plan: fmt(state.shiftPlan) });
@@ -423,7 +429,8 @@ if (!state.tasks || !state.tasks.length) newTasks();
   briefing.el = el;
   requestAnimationFrame(() => requestAnimationFrame(() => { el.style.left = `${BRIEF_X}%`; }));
   const later = (ms, fn) => briefing.timers.push(setTimeout(fn, reduceMotion ? Math.min(ms, 300) : ms));
-  later(1100, () => el.classList.remove("walking"));
+  later(1100, () => { el.classList.remove("walking"); sfx("whistle"); restartClass(el, "whistle"); });   // свисток — все в круг
+  sfx("steps"); later(450, () => sfx("steps")); later(300, () => sfx("murmur"));
   // Первая смена — полная планёрка; дальше Norbid говорит коротко, все и так всё знают.
   const lines = state.shiftsDone < 1 ? [
     ["brief_1"], ["brief_2", { plan: fmt(state.shiftPlan) }], ["brief_3", null, 0], ["brief_4", null, 1],
@@ -432,26 +439,54 @@ if (!state.tasks || !state.tasks.length) newTasks();
     ["brief_1"], ["brief_2", { plan: fmt(state.shiftPlan) }], ["brief_short", null, "all"], ["brief_7", { name: nm() }]
   ];
   lines.forEach(([key, vars, tick], i) => later(1600 + i * 2700, () => {
-    const b = $("briefBubble");
-    b.textContent = t(key, vars || undefined);
-    b.hidden = false;
-    restartClass(b, "pop");
-    restartClass(el, "talking");
+    briefSay(t(key, vars || undefined), el);
+    if (key === "brief_2") briefCount();                                   // план «набегает» на табличке
     if (tick !== undefined) {
       const items = [...$("briefBoard").querySelectorAll("li")];
-      (tick === "all" ? items : [items[tick]]).forEach(li => li.classList.add("done"));
-      sfx("scan");
+      (tick === "all" ? items : [items[tick]]).forEach((li, k) => later(500 + k * 180, () => { li.classList.add("done"); restartClass(li, "tick"); sfx("tick"); }));
     }
   }));
   later(1600 + lines.length * 2700, endBriefing);
   sfx("event");
   requestRender();
 }
+// 1.82: реплика печатается по буквам с «бормотанием»; рамка сразу нужного размера (невидимый хвост текста)
+function briefSay(text, el) {
+  const b = $("briefBubble");
+  clearInterval(briefing.typer);
+  b.hidden = false;
+  restartClass(b, "pop");
+  restartClass(el, "talking");
+  if (reduceMotion) { b.textContent = text; return; }
+  b.innerHTML = `<span></span><span class="bb-rest"></span>`;
+  const [shown, rest] = b.children;
+  let i = 0;
+  rest.textContent = text;
+  briefing.typer = setInterval(() => {
+    i = Math.min(text.length, i + 2);
+    shown.textContent = text.slice(0, i); rest.textContent = text.slice(i);
+    if (i % 6 === 0 && text[i - 1] !== " ") sfx("talk");
+    if (i >= text.length) clearInterval(briefing.typer);
+  }, 30);
+}
+function briefCount() {
+  const el = $("briefPlan"), goal = state.shiftPlan, t0 = performance.now(), dur = reduceMotion ? 0 : 900;
+  let last = -1;
+  const step = now => {
+    if (!briefing) return;
+    const k = dur ? Math.min(1, (now - t0) / dur) : 1, v = Math.round(goal * (1 - Math.pow(1 - k, 3)));
+    el.textContent = t("brief_board", { plan: fmt(v) });
+    const n = Math.floor(k * 12); if (n !== last) { last = n; if (k < 1) sfx("count"); }
+    if (k < 1) requestAnimationFrame(step); else restartClass(el, "pop");
+  };
+  requestAnimationFrame(step);
+}
 // Конец речи или «Пропустить»: Norbid раздаёт участки, смена начнётся после выбора.
 function endBriefing() {
   if (!briefing || rolePick) return;
   briefing.timers.forEach(clearTimeout);
   briefing.timers = [];
+  clearInterval(briefing.typer);
   $("briefSkip").hidden = true;
   $("briefBubble").hidden = true;
   if (state.tutNew) tutCard(() => { if (briefing && !rolePick) showRolePick("shift"); });
@@ -462,7 +497,11 @@ function finishBriefing() {
   const b = briefing;
   briefing = null;
   b.timers.forEach(clearTimeout);
+  clearInterval(b.typer);
   scene.classList.remove("briefing");
+  scene.querySelector(".shift-card")?.remove();
+  sfx("bell"); setTimeout(() => sfx("cheer"), 250);                       // 1.82: «К работе!» — колокол и бригада
+  crewCheer();
   $("briefBubble").hidden = true;
   $("briefBoard").hidden = true;
   $("briefSkip").hidden = true;

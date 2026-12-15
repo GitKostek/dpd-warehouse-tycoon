@@ -81,12 +81,20 @@ function plDivPos(s) {
 }
 function plDest(p) {                                       // адрес по скану
   const big = p.type === "heavy" || p.type === "lost" || p.el.classList.contains("huge");
-  p.dest = big || Math.random() < 0.2 ? "P" : Math.floor(Math.random() * 3);
+  const own = [0, 1, 2].filter(i => eqHas("cage" + (i + 1))), pal = eqHas("pallet");   // 1.81: только купленные грады и паллета
+  p.dest = pal && (big || Math.random() < 0.2 || !own.length) ? "P" : own.length ? pick(own) : 0;
   p.el.style.setProperty("--tag", p.dest === "P" ? "#e8e8e2" : CAGES[p.dest].color);
   p.el.classList.add("tagged");
 }
 function spawnBox(type, atGate = false) {
   if (reduceMotion || document.hidden || autoPaused()) return;
+  if (!eqHas("cage1")) return;                             // 1.81: град ещё нет — посылки кладёшь на пол
+  if (!eqHas("belt")) {                                     // лента выключена: несёшь посылку в граду руками
+    if (!atGate || !crew.player) return;
+    const own = CAGES.filter((c, i) => c.el && eqHas("cage" + (i + 1))), c = pick(own);
+    flyParcel(type, handsRect(crew.player), c.el.getBoundingClientRect(), 420, () => putInCage(c, type));
+    return;
+  }
   if (PL.list.length >= MAX_BOXES) return;                 // система забита — новая посылка ждёт в выгрузке (только картинка)
   const el = document.createElement("i");
   el.className = `pl-p t-${type}`;
@@ -202,7 +210,7 @@ function flashScanner() {
 
 let palletCount = 0, palletShipping = false;
 // 1.76: паллета линии рисуется тем же спрайтом, что паллета на вилах (fkCargoURL): 0–9 посылок, точка в точку с местом l1
-function palletDraw() { const el = $("pallet"); if (el) el.style.backgroundImage = palletCount ? `url('${fkCargoURL(Math.min(palletCount, FK_FULL), -1)}')` : "none"; }
+function palletDraw() { const el = $("pallet"); if (el) el.style.backgroundImage = `url('${fkCargoURL(Math.min(palletCount, FK_FULL), -1)}')`; }   // 1.81: пустая паллета тоже рисуется (в фоне её больше нет)
 function addPalletBox(type) {
   if (palletShipping) return;
   const b = document.createElement("i");
@@ -754,7 +762,17 @@ function syncForklifts() {
   }
   while (list().length > want) { const l = list(); l[l.length - 1].remove(); }
 }
+// 1.81: оборудование линии видно, только когда куплено
+function eqScene() {
+  EQUIP.forEach(e => scene.classList.toggle("eq-" + e.id, eqHas(e.id)));   // CSS прячет то, чего ещё нет
+  scene.classList.toggle("belt-off", !eqHas("belt"));
+  if (eqHas("pallet") && !$("pallet").style.backgroundImage) palletDraw();
+  if (!$("beltOffSign")) scene.insertAdjacentHTML("beforeend", `<b class="belt-off-sign" id="beltOffSign" aria-hidden="true"></b>`);
+  const sign = $("beltOffSign"), txt = !eqHas("cage1") ? t("eq_sign_cage") : t("eq_sign_belt");
+  if (sign.textContent !== txt) sign.textContent = txt;
+}
 function syncScene(fromDoor = false) {
+  eqScene();
   const gate = $("gate");
   gate.classList.toggle("t1", lvlOf("scanner") >= 1);
   gate.classList.toggle("t2", lvlOf("scanner") >= 5);

@@ -14,7 +14,7 @@ const $ = id => document.getElementById(id);
 const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
 const SAVE_KEY = "dpd-warehouse-tycoon-v1";
 const SAVE_VERSION = 4;
-const BUILD = "1.76.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+const BUILD = "1.82.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
 const CODE_PREFIX = "DPDWT2:";
 const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
 const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
@@ -272,9 +272,29 @@ const RG_N = RG_POSES.length;
 const RG_HEAD = {
   30: ["..hhhh..", ".hHHhhh.", "hHhhhhhh", "hSSSsshh", "SeSesahh", "SSSszahh", ".mSsszh.", "..zsz..."],
   90: ["..hhhh..", ".hHHhhh.", ".hhhhhhh", ".SSshhhh", ".eSszahh", "SSsszahh", ".mSszhh.", "..zsz..."],
-  150: ["..hhhh..", ".hHHhhh.", "hHhhhhhh", "hhhhhhhh", "ahhhhhha", "zhhhhhhz", ".hhhhhh.", "..zssz.."]
+  150: ["..hhhh..", ".hHHhhh.", "hHhhhhhh", "hhhhhhhh", "ahhhhhha", "zhhhhhhz", ".hhhhhh.", "..zssz.."],
+  0: ["..hhhh..", ".hHHhhh.", "hhhhhhhh", "hSSssssh", "aSesseza", "aSsszsza", ".Ssmmsz.", "..zssz.."]   // 1.77: анфас (начальники)
 };
+// анфас: причёски и лица начальников (по рисунку до 1.54)
+function rgHeadFront(o) {
+  const st = o.style;
+  let g = RG_HEAD[0].slice(), top = "........";
+  if (st === "fringe") {                        // как Norbid до 1.54: каштановые до ушей, пряди чёлки на лоб, тёмные брови, голубые глаза
+    top = "..hhhh.."; g = [".hHHhHh.", "hHhhhhhh", "hhShhShh", "hSDssDsh", "hSesseSh", "aSsszsza", ".Ssmmsz.", "..zssz.."];
+  }
+  if (st === "midpart") {                       // ровный пробор посередине, пряди на обе стороны до ушей, лоб «V»
+    top = "..hhhh.."; g = [".hhPghh.", "hHhSShHh", "hhSssShh", "hSesseSh", "hSsszssh", ".Ssmmsz.", "..zssz.."]; g.unshift("..hPgh..");
+  }
+  if (st === "messy") { top = "h.hh.hh."; g[0] = ".hhhhhh."; g[3] = "hShsshSh"; }            // торчащий «ёжик» и чёлка
+  if (st === "bald") { g[0] = "..SSSS.."; g[1] = ".SSSsss."; g[2] = "SSsssssz"; g[3] = "hSSssssh"; }   // лысина, волосы только у ушей
+  if (o.stubble) { g[6] = ".uummuu."; g[7] = "..uuuu.."; }   // щетина
+    if (o.beard) { g[6] = ".SDppDz."; g[7] = "..zDDz.."; }       // усы уголками, губы видны, бородка на подбородке
+  if (o.mustache) g[6] = ".DDDDDD.";                            // пышные усы
+  if (o.braces) g[6] = ".SttBtz.";                              // стиснутые зубы с брекетами
+  return [top, ...g];
+}
 function rgHead(psi, o) {
+  if (psi === 0) return rgHeadFront(o);
   const g = RG_HEAD[psi].map(r => r.split("")), st = o.style, back = psi === 150;
   const each = f => g.forEach((r, y) => r.forEach((ch, x) => { const n = f(ch, x, y); if (n) r[x] = n; }));
   const top = [["........"], ...g];   // запасная строка сверху для пучка и шапки
@@ -286,8 +306,16 @@ function rgHead(psi, o) {
   if (st === "hood") each((ch, x, y) => "hHg".includes(ch) ? ({ h: "c", H: "C", g: "x" })[ch] : (y > 2 && y < 7 && (back ? false : x === 6) ? "x" : 0));
   if (o.beard && !back) each((ch, x, y) => y >= 5 && "sSzm".includes(ch) && x < 5 ? "g" : 0);
   if (o.muffs) each((ch, x, y) => ch === "a" ? "E" : (y === 0 && ch !== "." && (back || x === 5) ? "E" : 0));
+  // 1.77: причёски начальников — пробор посередине с прядями на обе стороны; короткие взлохмаченные
+  if (st === "midpart") {
+    if (psi === 30) { g[1][3] = "g"; g[2][3] = "g"; g[3][0] = "h"; g[4][0] = "h"; g[5][0] = "g"; }
+    else if (psi === 90) { g[4][5] = "h"; g[5][6] = "h"; g[6][5] = "g"; }
+    else { g[1][3] = "g"; g[1][4] = "g"; g[2][4] = "g"; g[6][0] = "h"; g[6][7] = "h"; }
+  }
+  if (o.braces && !back) each(ch => ch === "m" ? "B" : 0);                          // брекеты: синие замочки во рту
   const rows = g.map(r => r.join(""));
   if (st === "bun") rows.unshift(back ? "...hh..." : ".....hh.");
+  else if (st === "messy") rows.unshift(back ? ".h.hh.h." : "..h.hh.h");          // пряди торчат
   else rows.unshift(top[0][0]);
   return rows;
 }
@@ -298,17 +326,17 @@ function rgFrame(psi, P, o, pal, out, ox, oy, stride) {
   const dir = (a, sp, side) => [side * Math.sin(sp * R), Math.sin(a * R) * Math.cos(sp * R), Math.cos(a * R) * Math.cos(sp * R)];
   const add = (p, d, k) => [p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k];
   // кости в координатах тела: [вправо, вперёд, вниз], ноль — таз
-  const pitch = P.pitch * R, L = 13.2;
+  const pitch = P.pitch * R, TL = o.tall || 0, L = 13.2 + TL * 0.8, WS = o.slim ? 0.88 : o.wide ? 1.12 : 1;   // 1.77: рост и худоба
   const spine = t => [0, t * L * Math.sin(pitch), -t * L * Math.cos(pitch) - (t > 0.55 ? P.br * (t - 0.55) / 0.45 : 0)];
   const legs = [-1, 1].map(side => {
     const a = (side < 0 ? P.lh : P.rh), k = (side < 0 ? P.lk : P.rk), spl = side * 0.8 * Math.sin(Math.min(k, 90) * R);
-    const hip = [side * 1.9, 0, 0.6], knee = add(hip, [spl, Math.sin(a * R), Math.cos(a * R)], 9.2), ank = add(knee, [-spl * 0.4, Math.sin((a - k) * R), Math.cos((a - k) * R)], 8.6);
+    const hip = [side * 1.9, 0, 0.6], knee = add(hip, [spl, Math.sin(a * R), Math.cos(a * R)], 9.2 + TL * 0.5), ank = add(knee, [-spl * 0.4, Math.sin((a - k) * R), Math.cos((a - k) * R)], 8.6 + TL * 0.5);
     return { side, hip, knee, ank, toe: add(ank, [0, 1, 0], 2.6) };
   });
   const shift = 44.2 - Math.max(...legs.map(l => l.ank[2] + 0.7));     // ноги стоят на полу: тело само опускается и поднимается
   const arms = [-1, 1].map(side => {
     const a = side < 0 ? P.la : P.ra, e = side < 0 ? P.le : P.re, s = spine(0.9);
-    const sh = [side * 4.4, s[1], s[2] + 0.6], el = add(sh, dir(a, P.sp, side), 7), hand = add(el, dir(a + e, P.sp * 0.5, side), 6.1);
+    const sh = [side * (psi === 0 ? 4.6 : 4.4), s[1], s[2] + 0.6 + (psi === 0 ? 1.8 : 0)], el = add(sh, dir(a, P.sp, side), 7), hand = add(el, dir(a + e, P.sp * 0.5, side), 6.1);
     return { side, sh, el, hand };
   });
   const pj = p => [CX - p[0] * cs - p[1] * sn, p[2] + shift], dp = p => -p[0] * sn + p[1] * cs;
@@ -337,7 +365,7 @@ function rgFrame(psi, P, o, pal, out, ox, oy, stride) {
   };
   // тень на полу
   const fx = (pj(legs[0].ank)[0] + pj(legs[1].ank)[0]) / 2;
-  for (let x = Math.round(fx - 6); x <= Math.round(fx + 5); x++) for (const y of [45, 46]) if (x >= 0 && x < W && (y === 46 || Math.abs(x + 0.5 - fx) < 4.5)) frame.set([12, 10, 16, 70], (y * W + x) * 4);
+  if (!P.only) for (let x = Math.round(fx - 6); x <= Math.round(fx + 5); x++) for (const y of [45, 46]) if (x >= 0 && x < W && (y === 46 || Math.abs(x + 0.5 - fx) < 4.5)) frame.set([12, 10, 16, 70], (y * W + x) * 4);
   const parts = [];
   // ноги
   legs.forEach(l => {
@@ -348,13 +376,25 @@ function rgFrame(psi, P, o, pal, out, ox, oy, stride) {
     if (o.stripe && !far) { const off = Math.abs(sn) > 0.5 ? 0 : l.side * -cs * 1.1; cap(pt, [A[0] + off, A[1] + 1], [An[0] + off, An[1] - 1], 0.35, pal.refl); }
     const b1 = pj(add(l.ank, [0, 0, 1], 0.7)), b2 = pj(add(l.toe, [0, 0, 1], 0.7));
     cap(pt, b1, b2, 1.3, ppSh(pal.boot, k)); cap(pt, [b1[0], b1[1] + 1.1], [b2[0], b2[1] + 1.1], 0.4, ppSh(pal.boot, 1.9));   // подошва
-    parts.push({ d: -100 + dp(l.knee), pt });
+    parts.push({ d: -100 + dp(l.knee), pt, k: l.side < 0 ? "legL" : "legR" });
   });
   // корпус: обходим позвоночник снизу вверх и закрашиваем ширину видимых граней
   const torso = part(), tv = o.vest, jacket = o.top === "jacket", puffer = o.top === "puffer";
   const tcol = (t, face, loc, y) => {
     const side = face === "S" ? 0.84 : 1;
-    if (t < 0.06) return ppSh(pal.pants, side);
+    if (o.belt && t >= 0.02 && t < 0.09) return [Math.abs(loc) < 0.6 && face === "F" ? [196, 200, 204] : [30, 30, 34], true];   // ремень с пряжкой
+    if (t < 0.06 && !o.suit) return ppSh(pal.pants, side);   // у пиджака полы ниже пояса
+    if (o.suit && face === "F") {                                                       // пиджак: белая рубашка у ворота, красный шнурок «V» к пропуску
+      const a = Math.abs(loc), ly = 0.3 + (t - 0.62) / 0.32 * 2.3;
+      if (t > 0.48 && t < 0.62 && a < 1.1) return [t > 0.59 ? hx(o.lanyard || "#c62535") : t < 0.51 ? [190, 196, 196] : [240, 242, 238], true];   // пропуск
+      if (o.lanyard && t >= 0.6 && Math.abs(a - ly) < 0.6) return [hx(o.lanyard), true];                          // шнурок «V»
+      if (t > 0.72 && a < ly - 0.6) return [hx(o.white || "#eef0ee"), true];                                      // белая рубашка
+      if (t > 0.72 && a < ly + 1.3) return [ppSh(pal.shirt, 0.74), true];                                         // лацканы
+      if (t > 0.3 && t < 0.33 && loc < -1.2 && loc > -2.8) return [ppSh(pal.shirt, 0.7), true];                       // карман
+      if (a < 0.35 && t < 0.62) return [ppSh(pal.shirt, 0.86), true];                                                // борт
+    }
+    if (o.collar && face === "F" && t > 0.9) return [hx(o.collar), true];             // красный воротник
+    if (o.pen && face === "F" && t > 0.7 && t < 0.79 && loc < -1.4 && loc > -2.2) return [t > 0.76 ? [230, 232, 228] : [63, 123, 216], true];   // ручка в кармане
     let c = pal.shirt, flat = false;
     if (jacket) c = t > 0.48 ? pal.sleeve : pal.shirt;
     if (puffer && y % 3 === 0) c = ppSh(c, 0.82);
@@ -375,7 +415,7 @@ function rgFrame(psi, P, o, pal, out, ox, oy, stride) {
   };
   const tpx = new Float32Array(W * H).fill(-1);
   for (let t = -0.1; t <= 1.02; t += 0.02) {
-    const p = spine(t), [sx, sy] = pj(p), w = rgLerp(RG_TW, t), d = rgLerp(RG_TD, t), y = Math.floor(sy);
+    const p = spine(t), [sx, sy] = pj(p), w = rgLerp(RG_TW, t) * WS, d = rgLerp(RG_TD, t), y = Math.floor(sy);
     const fA = sx - w * cs - d * sn, fB = sx + w * cs - d * sn;          // перед: r = ±w, f = +d
     const bA = sx - w * cs + d * sn, bB = sx + w * cs + d * sn;          // спина: f = −d
     const lo = Math.min(fA, fB, bA, bB), hi = Math.max(fA, fB, bA, bB);
@@ -390,14 +430,16 @@ function rgFrame(psi, P, o, pal, out, ox, oy, stride) {
       put(torso, x, y, c, flat);
     }
   }
-  parts.push({ d: 0, pt: torso });
+  parts.push({ d: 0, pt: torso, k: "torso" });
   // голова
-  const head = part(), nk = pj(spine(1.0)), hr = P.look ? rgHead(30, o).map(r => r.split("").reverse().join("")) : rgHead(psi, o), hx0 = Math.round(nk[0]) - (psi === 150 ? 4 : psi === 90 ? 5 : 4), hy0 = Math.round(nk[1]) - hr.length + 1;
+  const head = part(), nk = pj(spine(1.0)), hr = P.look ? rgHead(30, o).map(r => r.split("").reverse().join("")) : rgHead(psi, o), hx0 = Math.round(nk[0]) - (psi === 150 ? 4 : psi === 90 ? 5 : 4), hy0 = Math.round(nk[1]) - hr.length + 1 - (psi === 0 ? 1 : 0);   // анфас: видна шея
   const hpal = { h: pal.hair, H: ppSh(pal.hair, 1.45), g: ppSh(pal.hair, 0.72), S: ppSh(pal.skin, 1.12), s: pal.skin, z: ppSh(pal.skin, 0.82), a: ppSh(pal.skin, 0.8),
-    e: [26, 20, 22], m: ppSh(pal.skin, 0.66), E: pal.muff, N: ppSh(pal.beanie, 1.35), n: pal.beanie, O: ppSh(pal.beanie, 0.75), C: ppSh(pal.shirt, 1.2), c: pal.shirt, x: ppSh(pal.shirt, 0.75) };
+    e: o.eye || [26, 20, 22], m: ppSh(pal.skin, 0.66), B: [63, 123, 216], t: [251, 250, 246], P: ppSh(pal.skin, 0.92), D: ppSh(pal.hair, 0.62), p: [201, 138, 120], u: pal.skin.map((v, i) => Math.round(v * 0.68 + pal.hair[i] * 0.32)), E: pal.muff, N: ppSh(pal.beanie, 1.35), n: pal.beanie, O: ppSh(pal.beanie, 0.75), C: ppSh(pal.shirt, 1.2), c: pal.shirt, x: ppSh(pal.shirt, 0.75) };
+  if (psi === 0) for (const dx of [-1, 0]) put(head, Math.round(nk[0]) + dx, Math.round(nk[1]), ppSh(pal.skin, 0.78), true);
   put(head, Math.round(nk[0]) - 1, Math.round(nk[1]) + 1, ppSh(pal.skin, 0.78), true); put(head, Math.round(nk[0]), Math.round(nk[1]) + 1, ppSh(pal.skin, 0.78), true);
   hr.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (hpal[r[i]]) put(head, hx0 + i, hy0 + j, hpal[r[i]], true); });
-  parts.push({ d: 0.1, pt: head });
+  parts.push({ d: 0.1, pt: head, k: "head" });
+  if (P.out) P.out.head = [hx0, hy0, nk[0], nk[1]];
   // коробка в руках
   if (P.box) {
     const bx = part(), f0 = 2.8 + Math.max(0, Math.sin(pitch)) * 6, f1 = f0 + 6.2, hw = 4.7, by = spine(0.62)[2] + shift - 3.6, bh = 7;
@@ -420,6 +462,7 @@ function rgFrame(psi, P, o, pal, out, ox, oy, stride) {
   arms.forEach(a => {
     const far = dp(a.sh) < -1, k = far ? 0.8 : 1, pt = part(), S = pj(a.sh), E = pj(a.el), Hn = pj(a.hand);
     cap(pt, S, E, 1.45, ppSh(sleeve, k)); cap(pt, E, Hn, 1.3, ppSh(sleeve, k));
+    if (o.suit) { const C = [E[0] + (Hn[0] - E[0]) * 0.8, E[1] + (Hn[1] - E[1]) * 0.8]; cap(pt, C, Hn, 1.3, ppSh(sleeve, k * 0.62)); }   // манжета
     if (puffer) cap(pt, [E[0], E[1] - 0.5], [E[0], E[1] + 0.5], 1.2, ppSh(sleeve, k * 0.8));
     const hc = ppSh(o.gloves ? pal.glove : pal.skin, k), tip = add(a.hand, dir((a.side < 0 ? P.la + P.le : P.ra + P.re), P.sp * 0.5, a.side), 1.4);
     cap(pt, Hn, pj(tip), 1.15, hc);
@@ -427,9 +470,11 @@ function rgFrame(psi, P, o, pal, out, ox, oy, stride) {
     if (a.side < 0 && P.hold === "can") { for (let j = -2; j <= 1; j++) { put(pt, T[0] - 1, T[1] + j, [58, 123, 213], true); put(pt, T[0], T[1] + j, [42, 92, 170], true); } put(pt, T[0] - 1, T[1] - 2, [207, 224, 247], true); }
     if (a.side < 0 && (P.hold === "scan" || (o.scanner && !P.box && !P.hold))) { put(pt, T[0] - 1, T[1], [37, 41, 44], true); put(pt, T[0] - 2, T[1], [37, 41, 44], true); put(pt, T[0] - 1, T[1] + 1, [37, 41, 44], true); put(pt, T[0] - 2, T[1] - 1, [229, 43, 60], true); }
     if (a.side > 0 && P.hold === "tool") { put(pt, T[0] - 1, T[1] - 1, [160, 166, 170], true); put(pt, T[0] - 2, T[1] - 2, [200, 205, 208], true); put(pt, T[0] - 2, T[1] - 3, [160, 166, 170], true); }
-    parts.push({ d: dp(a.sh) + (a.side < 0 && P.hold ? 3 : 0) + (P.box ? dp([0, 6, 0]) : 0) + (far ? -0.5 : 0.5) + 0.05 * (a.side < 0 ? 1 : 0), pt });
+    parts.push({ d: dp(a.sh) + (a.side < 0 && P.hold ? 3 : 0) + (P.box ? dp([0, 6, 0]) : 0) + (far ? -0.5 : 0.5) + 0.05 * (a.side < 0 ? 1 : 0), pt, k: a.side < 0 ? "armL" : "armR" });
+    if (P.out) P.out[a.side < 0 ? "armL" : "armR"] = [S[0], S[1], T[0], T[1]];   // плечо и кончик руки на экране
   });
-  parts.sort((a, b) => a.d - b.d).forEach(p => blit(p.pt));
+  parts.sort((a, b) => a.d - b.d).forEach(p => { if (!P.only || P.only.includes(p.k)) blit(p.pt); });   // 1.77: P.only — нарисовать только эти части (слои начальника)
+  if (P.out) P.out.hips = legs.map(l => pj(l.hip));
   for (let y = 0; y < H; y++) out.set(frame.subarray(y * W * 4, (y + 1) * W * 4), ((oy + y) * stride + ox) * 4);
 }
 function rgPalette(o) {
@@ -657,11 +702,84 @@ function bossFace(L) {
   const stache = L.mustache ? bpx(L.mustache, [[19, 32, 4, 1], [20, 31, 2, 1]]) : "";
   return `<g shape-rendering="crispEdges">${stache}${brows}${mouth}${common}${sweat}</g>`;
 }
+// 1.77: начальники на «скелете» (как люди склада, сетка 2×2) и подробный портрет 24×24 из game/00-boss-art.js.
+// Внешность — по описанию: Kacper — высокий, худой, короткие взлохмаченные тёмно-русые, голубые глаза, синие брекеты;
+// Norbid — среднего сложения, каштановые до ушей с пробором посередине, усы и густая бородка. Оба — начальники смены:
+// лаймовый светоотражающий жилет (у работников оранжевый, у тебя жёлтый). Слои и классы прежние (b-body, b-leg-*, b-arm-*,
+// b-hold, b-phone, b-rage, b-headset, m-*) — на них держатся движения в бою и на брифинге (styles.css).
+// 1.77: по рисунку до 1.54 (анфас, по частям), улучшенному: Norbid — тёмный костюм, белая рубашка, красный шнурок с пропуском,
+// пробор посередине, голубые глаза, усы с бородкой; Kacper — оранжевый жилет поверх серой куртки, планшет, стиснутые зубы
+// с брекетами; Marcin — лысый, пышные усы, тёмная куртка с красным воротником, ручка в кармане, ремень, кружка.
+const BOSS_RIG = {
+  norbid: { style: "fringe", hair: "#6a4a2e", skin: "#f2d3bb", eye: [52, 104, 186], stubble: true, top: "suit", suit: true, lanyard: "#c62535",
+    shirt: "#3a4549", sleeve: "#3a4549", pants: "#2b3134", vest: null, hold: null },
+  kacper: { style: "messy", hair: "#4a3426", skin: "#ecc3a2", eye: [46, 98, 170], braces: true, tall: 1, slim: true, top: "hoodie",
+    shirt: "#4a5058", sleeve: "#4a5058", pants: "#24282c", vest: "#f07a1f", hold: "clipboard" },
+  marcin: { style: "bald", hair: "#3e2c22", skin: "#d9a47e", mustache: true, wide: true, top: "suit", collar: "#c62535", pen: true, belt: true,
+    shirt: "#33373d", sleeve: "#33373d", pants: "#24282c", vest: null, hold: "mug" }
+};
+function bossRigParts(id) {
+  const key = "bossrig|" + id;
+  if (HM.url.has(key)) return HM.url.get(key);
+  const o = { ...BOSS_RIG[id] }, pal = rgPalette(o), out = {}, img = {};
+  for (const k of ["legL", "legR", "torso", "head", "armL", "armR"]) {
+    const c = document.createElement("canvas"); c.width = 22; c.height = 47;
+    const x = c.getContext("2d"), d = x.createImageData(22, 47);
+    rgFrame(0, { ...RG_POSES[0], la: 2, ra: -2, le: 6, re: 6, only: [k], out }, o, pal, d.data, 0, 0, 22);   // анфас
+    x.putImageData(d, 0, 0); img[k] = c.toDataURL();
+  }
+  const r = { img, out, o };
+  HM.url.set(key, r);
+  return r;
+}
+const bpix = (fill, list, cls = "") => `<g${cls ? ` class="${cls}"` : ""} fill="${fill}" shape-rendering="crispEdges">${list.map(([x, y, w = 1, h = 1]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`).join("")}</g>`;
+function bossPortrait2(id, cycle) {
+  const A = BOSS_ART[id], P = A.pal, run = (rows, cls = "") => {
+    const by = {};
+    rows.forEach((r, y) => { let x = 0; while (x < r.length) { const ch = r[x]; let n = 1; while (r[x + n] === ch) n++; if (ch !== ".") (by[ch] = by[ch] || []).push([x, y, n, 1]); x += n; } });
+    return Object.entries(by).map(([ch, l]) => bpix(P[ch], l)).join("");
+  };
+  const moods = Object.entries(A.moods).map(([m, cells]) => {
+    const by = {}; cells.forEach(([x, y, ch]) => (by[ch] = by[ch] || []).push([x, y]));
+    return `<g class="m m-${m}">${Object.entries(by).map(([ch, l]) => bpix(P[ch], l)).join("")}</g>`;
+  }).join("");
+  const headset = cycle >= 1 ? bpix("#25292c", [[4, 6, 1, 6], [19, 6, 1, 6], [5, 3, 14, 1], [4, 4, 1, 2], [19, 4, 1, 2], [18, 12, 1, 3], [16, 15, 2, 1]]) + bpix("#4fd37a", [[19, 8]]) : "";
+  return `<svg class="boss-svg boss2" data-mood="angry" viewBox="0 0 24 24" aria-hidden="true">${run(A.rows)}${moods}${headset}</svg>`;
+}
+function bossSVG2(id, portrait, cycle) {
+  if (portrait) return bossPortrait2(id, cycle);
+  const { img, out, o } = bossRigParts(id);
+  // анфас: левая рука персонажа (armL) — справа на экране, в ней предмет; правая (armR) поднимается на «стоп» и с повязкой
+  const MX = x => x, im = k => `<image href="${img[k]}" width="22" height="47" style="image-rendering:pixelated"/>`;
+  const mir = inner => inner;
+  const layer = (cls, px, py, inner) => `<g class="${cls}" style="transform-origin:${MX(px).toFixed(2)}px ${py.toFixed(2)}px">${mir(inner)}</g>`;
+  const [nx, ny, tx, ty] = out.armL, [fx, fy] = out.armR, [hx, hy] = out.head, hips = out.hips;
+  const X = Math.round(tx), Y = Math.round(ty);
+  const mug = bpix("#241a16", [[X, Y - 3, 4, 4]]) + bpix("#f1f1ec", [[X, Y - 3, 3, 3]]) + bpix("#c62535", [[X, Y - 2, 3, 1]]) + bpix("#f1f1ec", [[X + 3, Y - 2]]);
+  const held = o.hold === "clipboard"
+    ? bpix("#241a16", [[X - 1, Y - 5, 6, 8]]) + bpix("#8a6136", [[X, Y - 4, 4, 6]]) + bpix("#f2f2ee", [[X + 1, Y - 3, 2, 4]]) + bpix("#9aa2a4", [[X + 1, Y - 2, 2, 1], [X + 1, Y, 2, 1]]) + bpix("#8d9497", [[X + 1, Y - 5, 2, 1]])
+    : o.hold === "mug" ? mug + bpix("#d9dcd6", [[X + 1, Y - 5], [X + 2, Y - 6]]) : "";   // планшет / кружка с паром
+  const band = cycle >= 2 ? bpix("#c62535", [[fx - 1, fy + 2, 3, 1]]) + bpix("#f2f2ee", [[fx, fy + 2]]) : "";
+  const phone = bpix("#1d2023", [[hx + 8, hy + 3, 1, 4]]) + bpix("#6ec3ff", [[hx + 8, hy + 4, 1, 2]]);                       // телефон у уха
+  const rage = bpix("#d8293a", [[hx + 7, hy], [hx + 8, hy + 1], [hx + 7, hy + 2], [hx + 9, hy - 1], [hx + 9, hy + 1]]);   // злость: красная «жилка»
+  const headset = cycle >= 1 ? bpix("#25292c", [[hx + 1, hy + 1, 6, 1], [hx, hy + 2, 1, 4], [hx + 7, hy + 2, 1, 4], [hx + 7, hy + 6], [hx + 6, hy + 7], [hx + 5, hy + 7]]) + bpix("#4fd37a", [[hx + 7, hy + 3]]) : "";
+  const [hlx, hly] = hips[0], [hrx, hry] = hips[1];
+  return `<svg class="boss-svg boss2" data-mood="angry" viewBox="0 -2 22 49" aria-hidden="true"><g class="b-body" style="transform-origin:11px 46px">
+      ${layer("b-leg b-leg-l", hlx, hly, im("legL"))}
+      ${layer("b-leg b-leg-r", hrx, hry, im("legR"))}
+      ${layer("b-arm b-arm-l", fx, fy, im("armR") + band)}
+      ${mir(im("torso"))}
+      ${mir(im("head") + `<g class="b-rage">${rage}</g>` + `<g class="b-headset">${headset}</g>`)}
+      ${layer("b-arm b-arm-r", nx, ny, im("armL") + `<g class="b-hold">${held}</g><g class="b-mug-extra">${mug}</g>`)}
+      ${mir(`<g class="b-phone">${phone}</g>`)}
+    </g></svg>`;
+}
 let bossUid = 0;
 // cycle: 0 — первая встреча, 1 — «II» (гарнитура), 2+ — «III» и дальше (ещё и красная повязка «контроль»).
 // Слои и классы как раньше: b-body, b-leg-*, b-arm-* (с b-hold), b-rage, b-headset, b-phone и лица .m-* по data-mood —
 // на них держатся движения и реакции в бюро и в бою (styles.css). Человечек смотрит вправо (кадр отзеркален).
 function bossSVG(id, portrait = false, cycle = 0) {
+  if (typeof BOSS_ART !== "undefined" && BOSS_ART[id] && BOSS_RIG[id]) return bossSVG2(id, portrait, cycle);   // 1.77
   const L = BOSS_LOOKS[id] || BOSS_LOOKS.norbid;
   const tall = L.tall || 0, s = (88 + tall) / 129, a = s * (L.kx || 1);
   const P = (x, y) => [+(24 - (x - 28.5) * a).toFixed(2), +(4 + (y - 11) * s).toFixed(2)];
@@ -1075,18 +1193,50 @@ const PARCELS = [
 
 // Порядок первых пяти улучшений менять нельзя: он совпадает с форматом сохранений 1.0–1.1.
 const UPGRADES = [
-  { id: "scanner", name: "Профессиональный сканер", desc: "Увеличивает оплату за ручную сортировку", icon: "scanner", base: 35, growth: 1.62, click: 1, effect: "+0,5 zł за клик", scene: "Табло на воротах сканера" },
-  { id: "belt", name: "Конвейерная лента", desc: "Автоматически обрабатывает посылки", icon: "line", base: 90, growth: 1.62, auto: 1, effect: "+1 посылка / сек", scene: "Лента крутится быстрее" },
-  { id: "worker", name: "Сотрудник на линии", desc: "Нанять ещё одного работника склада", icon: "helmet", base: 190, growth: 1.62, auto: 3, workers: 1, effect: "+3 посылки / сек", scene: "Новый человек на складе" },
-  { id: "energy", name: "Энергетик XXL", desc: "Сомнительная, но эффективная мотивация", icon: "can", base: 350, growth: 1.62, click: 5, effect: "+2,5 zł за клик", scene: "Холодильник, бригада бегает быстрее" },
-  { id: "sorter", name: "Автоматический сортировщик", desc: "Промышленная система сортировки", icon: "sorter", base: 700, growth: 1.62, auto: 8, effect: "+8 посылок / сек", scene: "Машина на ленте" },
-  { id: "forklift", name: "Погрузчик", desc: "Паллеты переезжают сами. Почти.", icon: "forklift", base: 2500, growth: 1.55, auto: 20, req: 5, effect: "+20 посылок / сек", scene: "Ездит по складу" },
-  { id: "ring", name: "Кольцевой сканер", desc: "Сканер на пальце: руки свободны, темп выше", icon: "barcode", base: 3200, growth: 1.6, click: 20, req: 6, effect: "+10 zł за клик", scene: "Двойной луч сканера" },
-  { id: "brigadier", name: "Опытный бригадир", desc: "Раздаёт задачи так, что линия не простаивает", icon: "clipboard", base: 6000, growth: 1.9, autoMult: 0.1, req: 8, effect: "+10% к автоматике", scene: "Командует сменой" },
-  { id: "robot", name: "Робот-паллетайзер", desc: "Не устаёт, не опаздывает, не просит отпуск", icon: "robot", base: 15000, growth: 1.55, auto: 60, req: 12, effect: "+60 посылок / сек", scene: "Грузит паллеты" }
+  { id: "scanner", name: "Профессиональный сканер", desc: "Увеличивает оплату за ручную сортировку", icon: "scanner", base: 50, growth: 1.5, click: 1, effect: "+0,5 zł за клик", scene: "Табло на воротах сканера" },
+  { id: "belt", name: "Конвейерная лента", desc: "Автоматически обрабатывает посылки", icon: "line", base: 130, growth: 1.5, auto: 1, effect: "+1 посылка / сек", scene: "Лента крутится быстрее" },
+  { id: "worker", name: "Сотрудник на линии", desc: "Нанять ещё одного работника склада", icon: "helmet", base: 280, growth: 1.51, auto: 3, workers: 1, effect: "+3 посылки / сек", scene: "Новый человек на складе" },
+  { id: "energy", name: "Энергетик XXL", desc: "Сомнительная, но эффективная мотивация", icon: "can", base: 520, growth: 1.52, click: 5, effect: "+2,5 zł за клик", scene: "Холодильник, бригада бегает быстрее" },
+  { id: "sorter", name: "Автоматический сортировщик", desc: "Промышленная система сортировки", icon: "sorter", base: 1100, growth: 1.52, auto: 8, effect: "+8 посылок / сек", scene: "Машина на ленте" },
+  { id: "forklift", name: "Погрузчик", desc: "Паллеты переезжают сами. Почти.", icon: "forklift", base: 4000, growth: 1.53, auto: 20, req: 5, effect: "+20 посылок / сек", scene: "Ездит по складу" },
+  { id: "ring", name: "Кольцевой сканер", desc: "Сканер на пальце: руки свободны, темп выше", icon: "barcode", base: 5200, growth: 1.53, click: 20, req: 6, effect: "+10 zł за клик", scene: "Двойной луч сканера" },
+  { id: "brigadier", name: "Опытный бригадир", desc: "Раздаёт задачи так, что линия не простаивает", icon: "clipboard", base: 9000, growth: 1.9, autoMult: 0.1, req: 8, effect: "+10% к автоматике", scene: "Командует сменой" },
+  { id: "robot", name: "Робот-паллетайзер", desc: "Не устаёт, не опаздывает, не просит отпуск", icon: "robot", base: 25000, growth: 1.54, auto: 60, req: 12, effect: "+60 посылок / сек", scene: "Грузит паллеты" }
 ];
 const upgradeIndex = id => UPGRADES.findIndex(u => u.id === id);
 const lvlOf = id => state.upgrades[upgradeIndex(id)] || 0;
+
+/* ---- 1.81: прокачка ----
+   • Оборудование линии (EQUIP) покупается по порядку, с нуля: без первой грады посылки кладёшь на пол (½ оплаты),
+     лента без «Включить ленту» стоит, ворота сканера и паллета появляются на складе только после покупки.
+     Каждое улучшение открывается своим оборудованием (UPG_NEED).
+   • Вехи (MILESTONES): на 10, 25, 50, 100… уровне улучшения его эффект удваивается (★ у названия).
+   • Бонусы склада (SYNERGY): набор улучшений на нужном уровне умножает весь доход. */
+const L2 = a => (window.I18N && I18N.lang === "pl" ? a[1] : a[0]);
+const EQUIP = [
+  { id: "cage1", icon: "cage", cost: 60, name: ["Града KRAKÓW", "Grada KRAKÓW"], desc: ["Первая града: посылки не лежат на полу — полная оплата за скан. Открывает сканер", "Pierwsza grada: paczki nie leżą na podłodze — pełna stawka za skan. Odblokowuje skaner"] },
+  { id: "cage2", icon: "cage", cost: 400, name: ["Града KATOWICE", "Grada KATOWICE"], desc: ["Второе направление: +20% за скан. Открывает энергетики", "Drugi kierunek: +20% za skan. Odblokowuje energetyki"] },
+  { id: "belt", icon: "line", cost: 2500, name: ["Включить ленту", "Włącz taśmę"], desc: ["Лента сама возит посылки: +1 посылка/сек. Открывает ленту, сотрудников и бригадира", "Taśma sama wozi paczki: +1 paczka/s. Odblokowuje taśmę, pracowników i brygadzistę"] },
+  { id: "cage3", icon: "cage", cost: 25000, name: ["Града WROCŁAW", "Grada WROCŁAW"], desc: ["Третье направление: +20% за скан и +10% к автоматике", "Trzeci kierunek: +20% za skan i +10% do automatyki"] },
+  { id: "gate", icon: "barcode", cost: 150000, name: ["Ворота сканера", "Bramka skanera"], desc: ["Сканируешь на ходу: ×1,25 за скан. Открывает сортировщик и кольцевой сканер", "Skanujesz w biegu: ×1,25 za skan. Odblokowuje sorter i skaner pierścieniowy"] },
+  { id: "pallet", icon: "pallet", cost: 800000, name: ["Паллета у линии", "Paleta przy linii"], desc: ["Крупные посылки — на паллету: +15% к автоматике. Открывает погрузчик и робота", "Duże paczki na paletę: +15% do automatyki. Odblokowuje wózek i robota"] }
+];
+const eqHas = id => !!(state.equip && state.equip.includes(id));
+const eqNext = () => EQUIP.find(e => !eqHas(e.id)) || null;
+const UPG_NEED = { scanner: "cage1", energy: "cage2", belt: "belt", worker: "belt", brigadier: "belt", sorter: "gate", ring: "gate", forklift: "pallet", robot: "pallet" };
+const MILESTONES = [10, 25, 50, 100, 150, 200, 300, 400, 500];
+const msCount = n => MILESTONES.filter(m => n >= m).length;
+const msMult = n => 2 ** msCount(n);
+const nextMs = n => MILESTONES.find(m => m > n) || null;
+const SYNERGY = [
+  { id: "team", ids: ["scanner", "belt", "worker", "energy", "sorter"], at: 10, mult: 1.5, name: ["Слаженная линия", "Zgrana linia"] },
+  { id: "full", ids: null, at: 10, mult: 1.5, name: ["Полный цикл", "Pełny cykl"] },
+  { id: "machine", ids: null, at: 25, mult: 2, name: ["Склад-машина", "Magazyn-maszyna"] },
+  { id: "legend", ids: null, at: 50, mult: 3, name: ["Легенда DPD", "Legenda DPD"] }
+];
+const synIds = s => s.ids || UPGRADES.map(u => u.id);
+const synHave = s => synIds(s).filter(id => lvlOf(id) >= s.at).length;
+const synOn = s => synHave(s) >= synIds(s).length;
 
 const EVENTS = [
   { id: "truck", title: "Прибыла дополнительная фура!", desc: "Поток заказов вырос. Доход увеличен вдвое.", icon: "truck", duration: 20, multiplier: 2, kind: "good" },
@@ -1114,7 +1264,7 @@ const BOSSES = [
     }
   },
   {
-    id: "kacper", name: "Kacper", title: "Региональный менеджер",
+    id: "kacper", name: "Kacper", title: "Начальник смены",
     trait: "Вечно спешит, и у него всё срочно.",
     lines: {
       intro: ["{name}, держи пачку заданий!", "У меня для тебя кое-что срочное, {name}."],
@@ -1177,6 +1327,7 @@ const ACHIEVEMENTS = [
   { id: "m10k", name: "Маленький бизнес", desc: "Заработать 10 000 zł", icon: "coins", goal: 10000, value: s => s.totalEarned },
   { id: "shift1", name: "Первая смена", desc: "Отработать полную смену", icon: "moon", goal: 1, value: s => s.shiftsDone },
   { id: "boss1", name: "Norbid доволен", desc: "Пройти проверку Norbid", icon: "idcard", goal: 1, value: s => s.bossWins },
+  { id: "spare", name: "Без драки", desc: "Пощадить начальника", icon: "idcard", goal: 1, value: s => s.bossSpares || 0 },
   { id: "boss3", name: "Вся верхушка", desc: "Победить Norbid, Kacper и Marcin", icon: "trophy", goal: 3, value: s => s.bossWins },
   { id: "combo", name: "В потоке", desc: "Набрать комбо 50", icon: "flame", goal: 50, value: s => s.bestCombo },
   { id: "rush10", name: "Ловкие руки", desc: "Поймать 10 срочных посылок", icon: "siren", goal: 10, value: s => s.rushCaught },
@@ -1226,8 +1377,8 @@ const bossReward = () => Math.round(Math.max(200 * Math.pow(state.bossLevel, 1.3
 const fresh = () => ({
   version: SAVE_VERSION,
   money: 0, parcels: 0, level: 1, xp: 0, totalEarned: 0, record: 0,
-  upgrades: UPGRADES.map(() => 0),
-  bossLevel: 1, bossHp: 100, bossWins: 0,
+  upgrades: UPGRADES.map(() => 0), equip: [],
+  bossLevel: 1, bossHp: 100, bossWins: 0, bossSpares: 0,
   eventId: null, eventSeconds: 0, repairLeft: 0, nextEventIn: 40,
   shiftSeconds: 0, shiftsDone: 0, shiftParcels: 0, shiftEarned: 0, bestShift: 0,
   clicks: 0, bestCombo: 0, rushCaught: 0, playSeconds: 0, palletsShipped: 0, safeShifts: 0, sorted: 0, shiftPlan: 0, plansMet: 0, tasksDone: 0, tasks: [],
@@ -1293,13 +1444,21 @@ const rank = () => t(state.level >= 20 ? "rank_dir" : state.level >= 12 ? "rank_
 function recompute() {
   let click = 1, auto = 0, workers = 0, mult = 1;
   UPGRADES.forEach((u, i) => {
-    const n = state.upgrades[i] || 0;
-    click += (u.click || 0) * n;
-    auto += (u.auto || 0) * n;
+    const n = state.upgrades[i] || 0, k = msMult(n);              // 1.81: вехи удваивают эффект
+    click += (u.click || 0) * n * k;
+    auto += (u.auto || 0) * n * k;
     workers += (u.workers || 0) * n;
-    mult += (u.autoMult || 0) * n;
+    mult += (u.autoMult || 0) * n;                                // бригадир — без вех, он и так множитель
   });
-  D = { clickPower: click, auto: auto * mult, autoMult: mult, workers };
+  // оборудование линии
+  let cm = eqHas("cage1") ? 1 : 0.5, am = 1;
+  if (eqHas("cage2")) cm *= 1.2;
+  if (eqHas("cage3")) { cm *= 1.2; am *= 1.1; }
+  if (eqHas("gate")) cm *= 1.25;
+  if (eqHas("pallet")) am *= 1.15;
+  if (eqHas("belt")) auto += 1; else auto = 0;                  // лента не включена — автоматика стоит
+  const syn = SYNERGY.reduce((g, s) => g * (synOn(s) ? s.mult : 1), 1);
+  D = { clickPower: click * cm * syn, auto: auto * mult * am * syn, autoMult: mult, workers, syn };
 }
 
 
@@ -1330,22 +1489,57 @@ function tone(freq, start, dur, type = "square", vol = 0.05, slideTo) {
   o.connect(g).connect(out() || a.destination);
   o.start(t); o.stop(t + dur + 0.03);
 }
+// 1.82: шум с фильтром — для шагов, свистка, шороха бумаги, удара, гула толпы
+let noiseBuf = null;
+function noise(start, dur, vol = 0.05, freq = 1200, q = 1, type = "bandpass", sweepTo) {
+  const a = audio(); if (!a) return;
+  if (!noiseBuf || noiseBuf.sampleRate !== a.sampleRate) {
+    noiseBuf = a.createBuffer(1, a.sampleRate * 1.5, a.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1;
+  }
+  const t0 = a.currentTime + start, src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  src.buffer = noiseBuf; src.loop = true;
+  f.type = type; f.Q.value = q; f.frequency.setValueAtTime(freq, t0);
+  if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + Math.min(0.012, dur / 3)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(f).connect(g).connect(out() || a.destination);
+  src.start(t0, Math.random()); src.stop(t0 + dur + 0.05);
+}
+// колокол: основной тон и негармоничные обертоны, долгий спад
+const bell = (f, at, vol = 0.05, len = 1.1) => { tone(f, at, len, "sine", vol); tone(f * 2.76, at, len * 0.5, "sine", vol * 0.35); tone(f * 5.4, at, len * 0.25, "sine", vol * 0.15); };
+const jit = (f, k = 0.03) => f * (1 + (Math.random() - 0.5) * k);          // чуть разная высота — звук не надоедает
 const SFX = {
-  scan: () => tone(1850, 0, 0.06, "square", 0.025),
-  buy: () => { tone(523, 0, 0.08, "triangle", 0.08); tone(784, 0.07, 0.12, "triangle", 0.08); },
-  level: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.08, 0.14, "triangle", 0.07)),
-  event: () => { tone(660, 0, 0.1, "sine", 0.07); tone(880, 0.11, 0.14, "sine", 0.07); },
-  alarm: () => { tone(220, 0, 0.18, "sawtooth", 0.035); tone(220, 0.25, 0.18, "sawtooth", 0.035); },
-  hit: () => tone(190, 0, 0.09, "triangle", 0.09, 95),
-  win: () => [392, 523, 659, 784].forEach((f, i) => tone(f, i * 0.1, 0.18, "triangle", 0.07)),
-  fail: () => { tone(300, 0, 0.2, "sawtooth", 0.035, 150); tone(200, 0.18, 0.3, "sawtooth", 0.035, 90); },
-  rush: () => { tone(988, 0, 0.07, "square", 0.035); tone(1319, 0.08, 0.09, "square", 0.035); },
-  throw: () => tone(640, 0, 0.08, "triangle", 0.05, 1100),
-  block: () => tone(520, 0, 0.12, "sine", 0.06, 260),
-  achieve: () => { tone(784, 0, 0.1, "triangle", 0.07); tone(1175, 0.09, 0.18, "triangle", 0.07); },
-  horn: () => { tone(415, 0, 0.16, "square", 0.035); tone(415, 0.24, 0.32, "square", 0.035); },
-  door: () => tone(110, 0, 0.14, "square", 0.05, 60),
-  engine: () => tone(60, 0, 1.3, "sawtooth", 0.025, 120)
+  // ручной сканер: короткий чистый «бип», как у настоящего
+  scan: () => { const f = jit(2650, 0.02); tone(f, 0, 0.065, "square", 0.018); tone(f * 2, 0, 0.05, "sine", 0.008); },
+  // покупка: щелчок кассы и звон монет
+  buy: () => { noise(0, 0.04, 0.05, 4200, 0.8, "highpass"); bell(1568, 0.03, 0.035, 0.45); bell(2093, 0.1, 0.03, 0.5); },
+  level: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.075, 0.16, "triangle", 0.06)); bell(1047, 0.3, 0.04, 1); tone(1319, 0.3, 0.6, "sine", 0.025); },
+  // громкая связь склада: «дин-дон»
+  event: () => { bell(659, 0, 0.045, 0.9); bell(523, 0.38, 0.045, 1.1); },
+  // сирена: волна вверх-вниз через «динамик»
+  alarm: () => { [0, 0.42].forEach(at => { tone(520, at, 0.2, "sawtooth", 0.022, 880); tone(880, at + 0.2, 0.2, "sawtooth", 0.022, 520); }); noise(0, 0.84, 0.012, 1800, 4); },
+  // удар: глухой «тук» с телом
+  hit: () => { tone(150, 0, 0.12, "sine", 0.1, 55); noise(0, 0.07, 0.06, 900, 1.2); },
+  win: () => { [392, 523, 659, 784].forEach((f, i) => tone(f, i * 0.09, 0.2, "triangle", 0.06)); [523, 659, 784].forEach(f => tone(f, 0.4, 0.7, "triangle", 0.035)); bell(1568, 0.4, 0.03, 1.2); },
+  fail: () => { tone(330, 0, 0.22, "sawtooth", 0.03, 300); tone(294, 0.22, 0.22, "sawtooth", 0.03, 270); tone(247, 0.44, 0.5, "sawtooth", 0.03, 180); tone(70, 0.44, 0.35, "sine", 0.06, 45); },
+  rush: () => { tone(988, 0, 0.06, "square", 0.03); tone(1319, 0.07, 0.08, "square", 0.03); noise(0.07, 0.12, 0.02, 6000, 2); },
+  // бросок отчёта: «фшух» листа
+  throw: () => { noise(0, 0.13, 0.05, 700, 1.4, "bandpass", 2600); tone(jit(600), 0, 0.06, "triangle", 0.02, 900); },
+  block: () => { tone(320, 0, 0.1, "sine", 0.07, 160); noise(0, 0.05, 0.04, 500, 1); },
+  achieve: () => { [1175, 1568, 2093].forEach((f, i) => bell(f, i * 0.08, 0.03, 0.7)); },
+  // гудок фуры: два расстроенных «рожка»
+  horn: () => { [0, 0.3].forEach((at, k) => { const d = k ? 0.42 : 0.18; tone(233, at, d, "sawtooth", 0.025); tone(277, at, d, "sawtooth", 0.022); tone(117, at, d, "square", 0.012); }); },
+  door: () => { noise(0, 0.25, 0.05, 380, 1, "lowpass"); tone(95, 0, 0.18, "sine", 0.07, 55); noise(0.18, 0.09, 0.03, 2400, 6); },
+  engine: () => { tone(48, 0, 1.3, "sawtooth", 0.02, 72); noise(0, 1.3, 0.02, 220, 1, "lowpass"); },
+  // 1.82: планёрка
+  whistle: () => { [0, 0.42].forEach((at, k) => { const d = k ? 0.5 : 0.28; tone(2350, at, d, "sine", 0.045); tone(2470, at, d, "sine", 0.03); noise(at, d, 0.03, 2400, 10); }); },   // свисток бригадира
+  steps: () => { for (let k = 0; k < 4; k++) noise(k * 0.19 + Math.random() * 0.03, 0.05, 0.035, jit(260, 0.3), 2, "lowpass"); },
+  murmur: () => { for (let k = 0; k < 6; k++) noise(k * 0.22, 0.5, 0.012, jit(520, 0.5), 3); },              // гул собравшейся смены
+  talk: () => (typeof voice === "function" ? voice(0, jit(120, 0.3), jit(100, 0.2), 0.085, jit(720, 0.3), 0.05, -0.2) : tone(jit(170, 0.25), 0, 0.045, "square", 0.012)),   // «бормотание» реплики голосом
+  tick: () => { noise(0, 0.09, 0.04, 3200, 2, "bandpass", 1800); tone(1400, 0.02, 0.03, "sine", 0.012); },       // галочка карандашом
+  count: () => tone(jit(1500, 0.05), 0, 0.025, "square", 0.01),
+  bell: () => { bell(880, 0, 0.05, 1.4); bell(1109, 0.12, 0.035, 1.3); bell(1319, 0.24, 0.03, 1.2); },          // смена началась
+  cheer: () => { for (let k = 0; k < 8; k++) noise(k * 0.05, 0.35, 0.02, jit(900, 0.6), 2); tone(392, 0.1, 0.25, "triangle", 0.02, 440); }
 };
 function sfx(name) { if (!state.sound) return; try { SFX[name] && SFX[name](); } catch (e) { /* audio is optional */ } }
 

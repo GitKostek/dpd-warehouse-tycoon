@@ -283,10 +283,7 @@ def line2_bg():
     for x in range(10, 452, 36): box(d, x, 58, x + 1, 86, STEEL)                          # перила за спиной
     for y in (62, 72): d.line([(0, y), (452, y)], fill=YEL); d.line([(0, y + 1), (452, y + 1)], fill=YELD)
     box(d, 452, 70, 457, 103, STEEL)
-    # пустые клетки у стены
-    for x, city in zip((77, 212, 347), ("KRAKÓW", "KATOWICE", "WROCŁAW")):
-        d.ellipse([x - 1, 163, x + 47, 169], fill="#00000040")
-        o.alpha_composite(cage(city, False), (x, 106))
+    # 1.81: грады у стены больше не рисуются в фоне — они покупаются (оверлей #cages)
     # автомат ENERGY
     d.ellipse([486, 162, 541, 170], fill="#00000040")
     box(d, 488, 88, 538, 166, RED, REDL, REDD); text(d, 513, 92, "ENERGY", WHITE)
@@ -298,11 +295,7 @@ def line2_bg():
     # разметка: проход у кольца и проезд вузеков
     for x in range(0, W2, 12): d.rectangle([x, 172, x + 7, 173], fill=YEL)
     for y in (305, 336): d.rectangle([0, y, W2, y + 1], fill=YEL); d.line([(0, y + 1), (W2, y + 1)], fill=YELD)
-    # паллета линии (евро, 1.2 м = 32 точки) — на неё съезжают крупные посылки
-    d.ellipse([462, 322, 500, 327], fill="#00000040")
-    box(d, 465, 318, 497, 320, "#b37c48", "#cf9a62", "#8a5c34")
-    for x in (465, 480, 494): box(d, x, 320, x + 3, 325, "#9c6a3c")
-    box(d, 465, 324, 497, 325, "#8a5c34")
+    # 1.81: паллета линии тоже покупается — в фоне её нет (её рисует #pallet)
     bg.alpha_composite(big2(o))
     bg.convert("RGB").save(SP / "line-bg.webp", lossless=True)
 def line2_conv():   # передний план: ленты, ножки, спираль, отвод — люди за лентами закрыты ими

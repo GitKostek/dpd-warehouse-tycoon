@@ -11,6 +11,8 @@ const upgradeRows = [];
 let readyCount = 0;   // 1.68.1: сколько улучшений можно купить прямо сейчас (для заголовка вкладки)
 function buildUpgrades() {
   const list = $("upgradeList");
+  if (!$("equipBox")) { list.insertAdjacentHTML("beforebegin", `<div class="equip-box" id="equipBox"></div>`); list.insertAdjacentHTML("afterend", `<div class="syn-box" id="synBox"></div>`); }
+  eqHtml = synHtml = "";
   list.innerHTML = "";
   upgradeRows.length = 0;
   UPGRADES.forEach((u, i) => {
@@ -22,23 +24,54 @@ function buildUpgrades() {
     const btn = row.querySelector(".buy-btn");
     btn.addEventListener("click", () => buyUpgrade(i));
     list.appendChild(row);
-    upgradeRows.push({ row, btn, level: row.querySelector(".upgrade-level"), iconEl: row.querySelector(".upgrade-icon"), lockedShown: null });
+    upgradeRows.push({ row, btn, level: row.querySelector(".upgrade-level"), iconEl: row.querySelector(".upgrade-icon"), nameEl: row.querySelector(".upgrade-info b"), lockedShown: null });
   });
 }
+// 1.81: оборудование линии (по порядку) и бонусы склада — над списком улучшений
+let eqHtml = "", synHtml = "";
+function updateEquip() {
+  const box = $("equipBox");
+  if (!box) return;
+  const next = eqNext(), owned = EQUIP.filter(e => eqHas(e.id));
+  let html = `<div class="eq-head"><b>${escapeHtml(t("eq_head"))}</b><span>${owned.length}/${EQUIP.length}</span></div>`;
+  html += `<div class="eq-owned">${EQUIP.map(e => `<i class="${eqHas(e.id) ? "on" : ""}" title="${escapeHtml(L2(e.name))}">${icon(e.icon)}</i>`).join("")}</div>`;
+  if (next) {
+    const ok = state.money >= next.cost, pct = ok ? 100 : Math.min(99, Math.floor(state.money / next.cost * 100));
+    const after = EQUIP[EQUIP.indexOf(next) + 1];
+    html += `<div class="upgrade eq-row${ok ? " affordable" : ""}"><div class="upgrade-icon">${icon(next.icon)}</div>
+      <div class="upgrade-info"><em class="eq-tag">${escapeHtml(t("eq_next"))}</em><b>${escapeHtml(L2(next.name))}</b><small>${escapeHtml(L2(next.desc))}</small>${after ? `<div class="upgrade-level">${escapeHtml(t("eq_after", { n: L2(after.name) }))}</div>` : ""}</div>
+      <button type="button" class="buy-btn" data-eq="${next.id}" style="--fill:${pct}%"${ok ? "" : " disabled"}>${money(next.cost)}</button></div>`;
+  } else html += `<div class="eq-done">✓ ${escapeHtml(t("eq_done"))}</div>`;
+  if (html !== eqHtml) {
+    eqHtml = html; box.innerHTML = html;
+    box.querySelector("[data-eq]")?.addEventListener("click", ev => buyEquip(ev.currentTarget.dataset.eq));
+  }
+  const sb = $("synBox");
+  // готовые бонусы — значками в строку, следующий — с полоской
+  const done = SYNERGY.filter(synOn), nx = SYNERGY.find(s => !synOn(s));
+  let sh = `<div class="eq-head"><b>${escapeHtml(t("syn_head"))}</b><span>×${String(+(D.syn || 1).toFixed(2)).replace(".", ",")}</span></div>`;
+  if (done.length) sh += `<div class="syn-done">${done.map(s => `<em>✓ ${escapeHtml(L2(s.name))} ×${String(s.mult).replace(".", ",")}</em>`).join("")}</div>`;
+  if (nx) { const have = synHave(nx), all = synIds(nx).length;
+    sh += `<div class="syn"><b>${escapeHtml(L2(nx.name))} ×${String(nx.mult).replace(".", ",")}</b><small>${escapeHtml(t(nx.ids ? "syn_need5" : "syn_need", { a: nx.at }))}</small><i><s style="width:${have / all * 100}%"></s></i><em>${have}/${all}</em></div>`; }
+  if (sh !== synHtml) { synHtml = sh; sb.innerHTML = sh; }
+  sb.hidden = !eqHas("belt");                                    // бонусы — когда уже есть что прокачивать
+}
 function updateUpgrades() {
+  updateEquip();
   UPGRADES.forEach((u, i) => {
     const r = upgradeRows[i];
     const locked = isLocked(i);
     if (locked) {
-      if (r.lockedShown !== true) {
+      const need = upgNeed(i), key = need ? "eq:" + need.id : "lvl";
+      if (r.lockedShown !== key) {
         r.row.classList.add("locked");
         r.iconEl.innerHTML = icon("lock");
-        r.btn.innerHTML = t("lvl_short", { n: u.req });
+        r.btn.innerHTML = need ? icon("lock") : t("lvl_short", { n: u.req });
         r.lastHtml = null;
         r.btn.disabled = true;
-        r.btn.setAttribute("aria-label", t("locked_aria", { n: u.name, l: u.req }));
-        r.level.textContent = t("locked_text", { l: u.req, e: u.effect });
-        r.lockedShown = true;
+        r.btn.setAttribute("aria-label", need ? t("need_eq", { n: L2(need.name) }) : t("locked_aria", { n: u.name, l: u.req }));
+        r.level.textContent = need ? `${t("need_eq", { n: L2(need.name) })} · ${u.effect}` : t("locked_text", { l: u.req, e: u.effect });
+        r.lockedShown = key;
       }
       return;
     }
@@ -55,8 +88,12 @@ function updateUpgrades() {
     if (r.pct !== pct) { r.pct = pct; r.btn.style.setProperty("--fill", pct + "%"); }
     r.btn.setAttribute("aria-label", t("buy_btn_aria", { n: u.name + (plan.n > 1 ? ` ×${plan.n}` : ""), m: money(plan.cost) }));
     r.row.classList.toggle("affordable", plan.afford);
-    const lvlText = t("upg_level", { l: state.upgrades[i], e: u.effect });
+    const lv = state.upgrades[i], k = msMult(lv), nx = nextMs(lv);   // 1.81: вехи
+    const lvlText = lv < 1 ? t("upg_level", { l: lv, e: u.effect }) : nx ? t("upg_ms", { l: lv, k, e: u.effect, k2: k * 2, r: nx - lv }) : t("upg_ms_max", { l: lv, k, e: u.effect });
     if (r.level.textContent !== lvlText) r.level.textContent = lvlText;
+    const nameText = u.name + (msCount(lv) ? " " + "★".repeat(Math.min(5, msCount(lv))) : "");
+    if (r.nameEl.textContent !== nameText) r.nameEl.textContent = nameText;
+    r.row.style.setProperty("--ms", nx ? `${clamp((lv - (MILESTONES[MILESTONES.indexOf(nx) - 1] || 0)) / (nx - (MILESTONES[MILESTONES.indexOf(nx) - 1] || 0)) * 100, 0, 100)}%` : "100%");
   });
 }
 
@@ -169,7 +206,7 @@ function renderBoss() {
   const canStart = bossOpen() && !boss.active && !boss.exiting && !briefing && !brk && now >= boss.cooldownUntil;
   if (boss.active) {
     const left = Math.max(0, (boss.endsAt - now) / 1000);
-    $("bossTimeBar").style.width = `${clamp(left / BOSS_TIME * 100, 0, 100)}%`;
+    $("bossTimeBar").style.width = `${clamp(left / (boss.timeMax || BOSS_TIME) * 100, 0, 100)}%`;
     btn.disabled = false;
     btn.textContent = office.dlg ? t("of_answer_btn") : stopOn(now) ? t("boss_stop_btn") : now < boss.shieldUntil ? t("boss_coffee_btn") : weakOn(now) ? t("boss_weak_btn", { d: fmt(bossDamage() * 3) }) : t("boss_btn_hit", { d: fmt(bossDamage()) });
     btn.classList.toggle("boss-stop-on", stopOn(now));
@@ -320,7 +357,10 @@ function normalize(saved) {
   const s = fresh();
   if (!saved || typeof saved !== "object") return s;
   const num = (v, d = 0) => (typeof v === "number" && isFinite(v) && v >= 0) ? v : d;
-  ["money", "parcels", "xp", "totalEarned", "record", "bossWins", "shiftsDone", "shiftParcels", "shiftEarned",
+  // 1.81: оборудование линии; у старых сохранений с прогрессом — всё уже стоит
+  s.equip = Array.isArray(saved.equip) ? saved.equip.filter(id => EQUIP.some(e => e.id === id))
+    : ((Array.isArray(saved.upgrades) && saved.upgrades.some(n => n > 0)) || num(saved.parcels) > 30 ? EQUIP.map(e => e.id) : []);
+  ["money", "parcels", "xp", "totalEarned", "record", "bossWins", "bossSpares", "shiftsDone", "shiftParcels", "shiftEarned",
     "bestShift", "clicks", "bestCombo", "rushCaught", "playSeconds", "eventSeconds", "repairLeft", "palletsShipped", "safeShifts", "sorted", "shiftPlan", "plansMet", "tasksDone", "fixes", "complaints", "trailers", "deliveries", "bumps", "sortDone", "bestStreak", "goldTrailers", "cleanRun", "bestClean", "shiftSort", "shiftSortBad", "shiftTrailers", "shiftTrips"]
     .forEach(k => { s[k] = num(saved[k], s[k]); });
   s.level = Math.max(1, Math.floor(num(saved.level, 1)));

@@ -243,7 +243,8 @@ function buyPlan(i) {
   for (let k = 0; k < n; k++) total += unitCost(i, lvl + k);
   return { n, cost: total, afford: state.money >= total };
 }
-const isLocked = i => state.level < (UPGRADES[i].req || 0);
+const upgNeed = i => { const n = UPG_NEED[UPGRADES[i].id]; return n && !eqHas(n) ? EQUIP.find(e => e.id === n) : null; };
+const isLocked = i => state.level < (UPGRADES[i].req || 0) || !!upgNeed(i);
 
 function buyUpgrade(i) {
   const u = UPGRADES[i];
@@ -251,8 +252,14 @@ function buyUpgrade(i) {
   const plan = buyPlan(i);
   if (!plan.afford) return;
   state.money -= plan.cost;
+  const before = state.upgrades[i], synBefore = SYNERGY.filter(synOn).length;
   state.upgrades[i] += plan.n;
   recompute();
+  if (msCount(state.upgrades[i]) > msCount(before)) {               // 1.81: веха — эффект ×2
+    setTimeout(() => toast(t("ms_toast", { n: u.name, k: msMult(state.upgrades[i]) })), 900);
+    sfx("level");
+  }
+  SYNERGY.filter(synOn).slice(synBefore).forEach(s => setTimeout(() => toast(t("syn_toast", { n: L2(s.name), k: String(s.mult).replace(".", ",") })), 1600));
   taskEvent("buy", plan.n);
   const label = plan.n > 1 ? `${u.name} ×${plan.n}` : u.name;
   toast(`${label}: ${u.scene.toLowerCase()}`);
@@ -261,6 +268,25 @@ function buyUpgrade(i) {
   restartClass(upgradeRows[i].row, "bought");
   syncScene(true);
   announceUpgrade(u.id, state.upgrades[i]);
+  checkAchievements();
+  requestRender();
+  save(false);
+}
+
+// 1.81: оборудование линии — по порядку
+function buyEquip(id) {
+  const e = eqNext();
+  if (!e || e.id !== id || state.money < e.cost) return;
+  state.money -= e.cost;
+  state.equip = [...(state.equip || []), id];
+  recompute();
+  taskEvent("buy", 1);
+  toast(t("eq_toast", { n: L2(e.name) }));
+  log(t("log_bought", { n: L2(e.name) }), "BUY");
+  sfx("level");
+  syncScene(true);
+  const el = id.startsWith("cage") ? CAGES[+id[4] - 1]?.el : id === "pallet" ? $("pallet") : null;
+  if (el) restartClass(el, "eq-pop");
   checkAchievements();
   requestRender();
   save(false);
@@ -313,7 +339,7 @@ function repair() {
 /* ======================================================================
  * Boss fight: Norbid, Kacper, Marcin
  * ==================================================================== */
-const bossDamage = () => Math.max(1, D.clickPower * 3);
+const bossDamage = () => (boss.v2 ? bfClickDmg() : Math.max(1, D.clickPower * 3));
 let actorBossId = null;
 
 function bossSay(text, ms = 2600) {
@@ -379,7 +405,7 @@ function startBoss() {
   showActor(info);
   // приходит на линию и зовёт к себе в бюро; бой начинается там
   office.timers.push(setTimeout(() => { if (boss.active) bossSay(pick(t("of_call").split("|")), 2200); }, 650));
-  office.timers.push(setTimeout(openOffice, reduceMotion ? 400 : 2500));
+  office.timers.push(setTimeout(() => { openOffice(); if (bfFor(info)) bfStart(); }, reduceMotion ? 400 : 2500));   // 1.79: Norbid — новый бой в бюро
   log(t("log_boss_start", { b: info.fullName }), "EVENT");
   sfx("alarm");
   const r = sceneRect();
@@ -428,10 +454,12 @@ function hitBlocked(now) {
 function attackBoss() {
   if (!boss.active || boss.exiting || boss.calling) return;
   if (office.dlg) { restartClass($("ofDlg"), "nudge"); return; }   // сначала ответь
+  if (boss.dodge) return;                                          // 1.79: идёт испытание — уворачивайся
   playerSwing();
   const now = performance.now();
   if (hitBlocked(now)) return;
-  const weak = weakOn(now), dmg = bossDamage() * (weak ? 3 : 1);
+  const weak = weakOn(now), dmg = boss.v2 ? Math.round(bossDamage() * (weak ? 3 : 1) * bfRhythm(now)) : bossDamage() * (weak ? 3 : 1);
+  if (!dmg) { sfx("block"); return; }
   throwReport(() => hitFx(dmg, weak ? "good" : ""));
   sfx("throw");
   damageBoss(dmg);
@@ -647,10 +675,12 @@ function bossTick(now) {
   const raw = boss.lastTick ? now - boss.lastTick : 0;
   const dt = Math.min(0.25, raw / 1000);
   boss.lastTick = now;
-  if (office.dlg) {                                   // пока идёт разбор записи, часы боя стоят
+  if (office.dlg || boss.dodge) {                     // пока идёт разбор записи или испытание, часы боя стоят
     boss.endsAt += raw; boss.nextMechAt += raw; boss.nextTalkAt += raw;
+    if (boss.v2 && office.dlg) bfTick(now);
     return;
   }
+  if (boss.v2) { bfTick(now); return; }               // 1.79: свой распорядок приёмов
   if (now >= boss.endsAt) { failBoss(); return; }
   if (actor.classList.contains("shielding") && now >= boss.shieldUntil) { actor.classList.remove("shielding"); updateActorHud(); requestRender(); }
   if (boss.weakUntil && now >= boss.weakUntil) { boss.weakUntil = 0; actor.classList.remove("weak"); updateActorHud(); requestRender(); }
@@ -675,6 +705,7 @@ function bossTick(now) {
   }
 }
 function endFightCommon() {
+  bfStop();
   boss.active = false;
   boss.exiting = true;
   boss.tasks.forEach(t => { clearTimeout(t.timer); t.el.remove(); });
@@ -689,9 +720,9 @@ function endFightCommon() {
   actor.classList.remove("shielding", "weak", "stop", "rage");
   scene.classList.remove("boss-mode");
 }
-function winBoss() {
+function winBoss(mult = 1) {
   const info = bossInfo();
-  const reward = bossReward();
+  const reward = Math.round(bossReward() * mult);   // 1.78: пощада — ×1.25
   endFightCommon();
   setMood("beaten");
   bossSay(pick(info.lines.lose), 2300);
@@ -732,6 +763,7 @@ function leaveFight(delay) {
   else hideActor(delay);
 }
 function cancelFight() {
+  bfStop();
   if (boss.active || boss.exiting) endFightCommon();
   closeOffice(true);
   boss = newBossRun();

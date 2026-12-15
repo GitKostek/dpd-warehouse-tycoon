@@ -147,6 +147,16 @@
     locked_text: ["Откроется на {l} уровне · {e}", "Odblokowane na poziomie {l} · {e}"],
     buy_btn_aria: ["Купить {n} за {m}", "Kup {n} za {m}"],
     upg_level: ["Ур. {l} · {e}", "Poz. {l} · {e}"],
+    upg_ms: ["Ур. {l} · ×{k} · {e} · до ×{k2}: ещё {r}", "Poz. {l} · ×{k} · {e} · do ×{k2}: jeszcze {r}"],
+    upg_ms_max: ["Ур. {l} · ×{k} · {e}", "Poz. {l} · ×{k} · {e}"],
+    need_eq: ["Нужно оборудование: {n}", "Potrzebny sprzęt: {n}"],
+    ms_toast: ["Веха! {n}: эффект ×{k}", "Kamień milowy! {n}: efekt ×{k}"],
+    syn_toast: ["Бонус склада «{n}»: весь доход ×{k}", "Bonus magazynu „{n}”: cały dochód ×{k}"],
+    eq_toast: ["Новое оборудование: {n}", "Nowy sprzęt: {n}"],
+    eq_sign_cage: ["КУПИ ПЕРВУЮ ГРАДУ →", "KUP PIERWSZĄ GRADĘ →"], eq_sign_belt: ["ЛЕНТА ВЫКЛЮЧЕНА", "TAŚMA WYŁĄCZONA"],
+    eq_head: ["Оборудование линии", "Sprzęt linii"], eq_next: ["СЛЕДУЮЩЕЕ", "NASTĘPNE"], eq_after: ["Потом: {n}", "Potem: {n}"],
+    eq_done: ["Линия укомплектована", "Linia skompletowana"],
+    syn_head: ["Бонусы склада", "Bonusy magazynu"], syn_need: ["все улучшения до ур. {a}", "wszystkie ulepszenia do poz. {a}"], syn_need5: ["скан, лента, люди, энергетик, сортировщик до ур. {a}", "skan, taśma, ludzie, energetyk, sorter do poz. {a}"],
     ach_done: ["{d} · выполнено", "{d} · wykonano"],
     sec: ["{n} сек", "{n} s"],
     chip_boss: ["{b} · {n} СЕК", "{b} · {n} S"],
@@ -288,6 +298,7 @@
     brief_6: ["Через ленту не перелазим, под вилы не лезем. Тяжёлое поднимаем ногами, не спиной.", "Przez taśmę nie przełazimy, pod widły nie wchodzimy. Ciężkie podnosimy nogami, nie plecami."],
     brief_7: ["Вопросов нет? Тогда разбираем участки, {name}!", "Pytań brak? To rozdzielamy stanowiska, {name}!"],
     brief_board: ["ПЛАН: {plan}", "PLAN: {plan}"],
+    shift_card_n: ["НОЧНАЯ СМЕНА №{n}", "NOCNA ZMIANA NR {n}"],
     brief_i1: ["Длинные штаны", "Długie spodnie"],
     brief_i2: ["Буты охронные", "Buty ochronne"],
     brief_i3: ["Жилетка и перчатки", "Kamizelka i rękawice"],
@@ -694,7 +705,7 @@
         }
       },
       kacper: {
-        title: "Kierownik regionalny",
+        title: "Kierownik zmiany",
         trait: "Wiecznie się spieszy i wszystko ma pilne.",
         lines: {
           intro: ["{name}, masz tu stos zadań!", "Mam dla ciebie coś pilnego, {name}."],
@@ -728,6 +739,7 @@
     },
     achievements: {
       first: { name: "Pierwsze pudełko", desc: "Przetwórz 1 paczkę" },
+      spare: { name: "Bez walki", desc: "Oszczędź szefa" },
       p100: { name: "Pracownik miesiąca", desc: "Przetwórz 100 paczek" },
       p1k: { name: "Nie do zatrzymania", desc: "Przetwórz 1 000 paczek" },
       m10k: { name: "Mały biznes", desc: "Zarób 10 000 zł" },
