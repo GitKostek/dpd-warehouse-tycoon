@@ -1,0 +1,15 @@
+.ny { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 5; }
+.ny b { position: absolute; top: -6px; background: #fff; border-radius: 50%; opacity: .75; animation: nyFall linear infinite; }
+@keyframes nyFall { to { transform: translate(24px, 700px); } }
+.ny-lights { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-around; border-top: 2px solid #1c5b38; }
+.ny-lights i { width: 6px; height: 9px; border-radius: 50%; background: #ff4b5c; box-shadow: 0 0 7px 1px currentColor; color: #ff4b5c; animation: nyBlink 1.6s steps(2) infinite; }
+.ny-lights i:nth-child(4n+2) { background: #ffd54a; color: #ffd54a; animation-delay: -.4s; }
+.ny-lights i:nth-child(4n+3) { background: #5fe08a; color: #5fe08a; animation-delay: -.8s; }
+.ny-lights i:nth-child(4n) { background: #6cc4ff; color: #6cc4ff; animation-delay: -1.2s; }
+@keyframes nyBlink { 50% { opacity: .35; } }
+.ny-tree { position: absolute; bottom: 4px; width: 7%; max-width: 62px; min-width: 30px; }
+.ny-tree.l { left: 4px; } .ny-tree.r { right: 4px; }
+.ny-drift { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; background: radial-gradient(14px 7px at 50% 100%, #eef6ff 98%, transparent) 0 0 / 24px 7px repeat-x; }
+.warehouse-scene { box-shadow: inset 0 0 60px rgba(90, 160, 255, .25); }
+.ny-btn.off { opacity: .45; text-decoration: line-through; }
+@media (prefers-reduced-motion: reduce) { .ny b { display: none; } .ny-lights i { animation: none; } }

@@ -1323,7 +1323,7 @@ html.lite #scene .forklifts { --fkw: 14.733cqw; }
 /* ---------- 1.77: начальники на «скелете» (bossSVG2) — того же роста и масштаба, что люди склада ---------- */
 .boss2 { image-rendering: pixelated; }
 #scene .boss-actor:has(.boss2) { width: 4.05%; }
-#scene .boss-actor:has(.boss2) .boss-body { padding: 0 25%; margin: 0 -25%; }   /* попадать по-прежнему удобно */
+#scene .boss-actor:has(.boss2) .boss-body { width: 150%; padding: 0 25%; margin: 0 -25%; }   /* фигура на всю ширину слота, зона попадания шире */
 #scene .crew-member.briefer:has(.boss2) { width: 4.05%; margin-left: -2.025%; }
 
 /* ===== 1.79: новый бой в бюро (Norbid) ===== */
@@ -1403,8 +1403,8 @@ body.bf2-on #sceneChip, .office.bf2 .boss-hud { display: none !important; }
   .bf-pat small span:first-child, .bf-n small span:first-child { display: none; }
   .bf-warn b { width: 32px; height: 32px; font-size: 20px; }
 }
-.of-bossslot:has(.boss2) { width: 100px; left: 19%; bottom: 13%; }
-@media (max-width: 560px) { .of-bossslot:has(.boss2) { width: 68px; left: 15%; } }
+.of-bossslot:has(.boss2) { width: 74px; left: 20%; bottom: 13%; }
+@media (max-width: 800px) { .of-bossslot:has(.boss2) { width: 55px; left: 16%; } }
 #scene .office .boss-actor.in-office:has(.boss2) { width: 100%; }
 
 /* ===== 1.81: прокачка — оборудование линии, вехи, бонусы склада ===== */
