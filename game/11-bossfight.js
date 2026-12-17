@@ -23,6 +23,32 @@ const BF_ANS = { 3: [300, 0.55, -0.15, 0, false], 2: [220, 0.75, -0.05, 0, false
 const BF_REPORT = [8, 7.5, 7];                                       // секунд на отчёт по кругам
 const BF_TIPS = { stop: "stopTip", belt: "beltTip", tasks: "tasksTip", grin: "grinTip", catch: "catchTip", sort: "sortTip" };
 let BF = null;
+
+// ---------- боевая музыка: синтезируется на лету, играет, пока открыто бюро (office.on) ----------
+// Ля минор, Am – F – C – G, по 16 шагов на аккорд: бас, арпеджио, бочка, малый, хэт. Злится начальник — темп растёт.
+const BFM = { timer: 0, next: 0, step: 0 };
+const BFM_ROOT = [45, 41, 48, 43], BFM_CH = [[0, 3, 7], [0, 4, 7], [0, 4, 7], [0, 4, 7]];   // тоника баса и ступени арпеджио (Am: 0 3 7)
+const bfmHz = m => 440 * 2 ** ((m - 69) / 12);
+function bfmTick() {
+  if (!office.on || !state.sound || document.hidden) return;
+  const a = audio(); if (!a || a.state !== "running") return;
+  if (BFM.next < a.currentTime) BFM.next = a.currentTime + 0.05;
+  while (BFM.next < a.currentTime + 0.4) {
+    const at = BFM.next - a.currentTime, s = BFM.step % 64, bar = s >> 4, k = s & 15;
+    const sd = BF && BF.anger >= 2 ? 0.092 : 0.108, root = BFM_ROOT[bar];
+    if (k % 4 === 0) { tone(150, at, 0.16, "sine", 0.1, 45); }                                  // бочка
+    if (k === 4 || k === 12) { noise(at, 0.14, 0.05, 1900, 0.8, "bandpass"); tone(210, at, 0.08, "triangle", 0.03, 120); }   // малый
+    if (k % 2 === 1) noise(at, 0.04, 0.014, 7000, 0.7, "highpass");                             // хэт
+    if (k % 2 === 0) tone(bfmHz(root), at, sd * 1.8, "sawtooth", 0.028, bfmHz(root) * 0.97);    // бас восьмыми
+    const ch = BFM_CH[bar], m = root + 24 + ch[[0, 1, 2, 1][(k >> 1) & 3]] + (k >= 8 ? 12 * (k & 1) : 0);
+    tone(bfmHz(m), at, sd * 1.3, "square", 0.009);                                              // арпеджио
+    if (k === 0 && bar % 2 === 0) tone(bfmHz(root + 36), at, sd * 7, "triangle", 0.012);        // длинная нота-«тревога»
+    BFM.next += sd; BFM.step++;
+  }
+}
+function bfmStart() { if (!BFM.timer) { BFM.next = 0; BFM.step = 0; BFM.timer = setInterval(bfmTick, 100); } }
+function bfmStop() { clearInterval(BFM.timer); BFM.timer = 0; }
+setInterval(() => { office.on ? bfmStart() : bfmStop(); }, 250);   // следим за бюро: вошли — музыка, вышли — тишина
 // 1.83: игрок для заставки и портрета — тот же склад, что на линии: жёлтый жилет поверх тёмной кофты
 const BF_PLAYER = { style: "short", hair: "#3a2a20", skin: "#d6a37c", top: "hoodie", shirt: "#2e3440", sleeve: "#2e3440", pants: "#23272c", vest: "#f07a1f" };   // жилет оранжевый, как у всех на складе
 function bfFigure(o, key) {
@@ -143,8 +169,8 @@ function bfStop() {
 }
 
 // урон отчёта: зависит от прокачки сканера, но мягко (×1…1,4)
-const bfUp = () => clamp(1 + 0.1 * Math.log2(Math.max(1, D.clickPower)), 1, 1.4);
-const bfTough = () => (BF ? 1 + 0.3 * BF.c : 1);                 // II и III круг — начальник терпеливее
+const bfUp = () => clamp(1 + 0.2 * Math.log2(Math.max(1, D.clickPower)), 1, 3);   // сила игрока: ×1…3 (раньше потолок ×1,4)
+const bfTough = () => (BF ? 1 + 0.3 * Math.min(BF.c, 5) : 1);    // терпение растёт до V круга и дальше не душит урон (раньше росло бесконечно)
 const bfClickDmg = () => Math.max(1, Math.round(22 * bfUp() / bfTough()));   // 1.84: отчёт — короткая фаза раунда, удар сильнее
 function bfHeatNow(now) {
   BF.heat = Math.max(0, BF.heat - (now - BF.heatAt) / 1000 * BF_HEAT_DECAY);
@@ -188,12 +214,12 @@ function bfRoundStart() {
 function bfVerdict(key) {
   if (!BF) return;
   const sp = { 3: 34, 2: 22, 1: 10, 0: 0, "-1": -10, "-2": -20, to: -12 }[key] || 0;
-  BF.spare = clamp(BF.spare + (sp > 0 ? sp / (1 + 0.3 * BF.c) : sp), 0, 100);
+  BF.spare = clamp(BF.spare + (sp > 0 ? sp / bfTough() : sp), 0, 100);
   const [dmg, durK, mAdd, anger, extra] = BF_ANS[key];
   BF.mod = { durK, mAdd, extra, key };
   const p = scenePoint($("bossBody"), 0.12);
   if (dmg) {
-    const d = Math.round(dmg / bfTough());
+    const d = Math.round(dmg * bfUp() / bfTough());
     setMood("worried");
     throwReport(() => hitFx(d, "good"));
     sfx(dmg >= 220 ? "win" : "rush");
@@ -480,7 +506,7 @@ function bfDodgeEnd(d) {
   }
   if (!d.hits) {                                     // чисто: контратака и плюс к «Доволен»
     const dmg = Math.round(220 * bfUp() / bfTough());
-    BF.spare = clamp(BF.spare + 12 / (1 + 0.3 * BF.c), 0, 100);
+    BF.spare = clamp(BF.spare + 12 / bfTough(), 0, 100);
     setMood("worried");
     throwReport(() => hitFx(dmg, "good"));
     sceneNum(bf$("clean", { n: dmg }), p.x, p.y - 34, "good");

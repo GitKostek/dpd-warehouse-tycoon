@@ -195,11 +195,11 @@ const SND = {
 };
 // Звуки обстановки (фон) зависят ещё и от переключателя «Фон склада».
 function asfx(name) {
-  if (!state.sound || !state.ambience || document.hidden) return;
+  if (!state.sound || !state.ambience || document.hidden || office.on) return;   // в бою склад не слышно
   try { SND[name] && SND[name](); } catch (e) { /* audio is optional */ }
 }
 function xsfx(name) {
-  if (!state.sound || document.hidden) return;
+  if (!state.sound || document.hidden || office.on) return;
   try { SND[name] && SND[name](); } catch (e) { /* audio is optional */ }
 }
 let lastDropAt = 0;
@@ -323,14 +323,14 @@ function due(key, now, min, max) {
 function ambTick(now) {
   if (now < amb.t) return;
   amb.t = now + 300;
-  const want = state.sound && state.ambience && !document.hidden && !introActive;
+  const want = state.sound && state.ambience && !document.hidden && !introActive && !office.on;   // в бою фон склада выключен
   if (!want) {
     if (amb.L) {
       ["hall", "belt", "kitchen", "outside"].forEach(k => ambSet(amb.L[k], 0, 0.15));
       if (!amb.off) amb.off = now;
       else if (now - amb.off > 3000) ambDestroy();
     }
-    if (engine && (!state.sound || document.hidden)) engineStop(0.3);
+    if (engine && (!state.sound || document.hidden || office.on)) engineStop(0.3);
     return;
   }
   amb.off = 0;
