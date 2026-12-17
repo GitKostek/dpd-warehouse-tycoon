@@ -300,6 +300,7 @@
     brief_board: ["ПЛАН: {plan}", "PLAN: {plan}"],
     shift_card_n: ["НОЧНАЯ СМЕНА №{n}", "NOCNA ZMIANA NR {n}"],
     // бой с начальником (11-bossfight.js)
+    bf_live: ["ПОЙМАН НА СМЕНЕ", "ZŁAPANY NA ZMIANIE"], bf_slip_log: ["Камеры всё пишут: начальник на проверке это припомнит", "Kamery wszystko nagrywają: szef przypomni to na kontroli"],
     bf_round: ["РАУНД {n}", "RUNDA {n}"], bf_fight: ["НАЧАЛИ!", "ZACZYNAMY!"],
     bf_stage_clip: ["ЗАПИСЬ", "NAGRANIE"], bf_stage_answer: ["ОТВЕТ", "ODPOWIEDŹ"], bf_stage_test: ["ПРОВЕРКА", "SPRAWDZIAN"], bf_stage_report: ["ОТЧЁТ", "RAPORT"],
     bf_report: ["ОТЧЁТ! КЛИКАЙ В РИТМ", "RAPORT! KLIKAJ W RYTMIE"],

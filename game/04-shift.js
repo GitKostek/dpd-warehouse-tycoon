@@ -52,6 +52,12 @@ const ACCUSE = [
     A("fact", ["Упаковка клиента", "Opakowanie klienta"], ["Это упаковка клиента, мы её не вскрываем.", "To opakowanie klienta, nie otwieramy go."]),
     A("data", ["Вес совпадает", "Waga się zgadza"], ["Вес на весах совпадает, ничего не пропало.", "Waga się zgadza, nic nie zginęło."]),
     A("joke", ["Это сюрприз", "To niespodzianka"], ["Это сюрприз для получателя.", "To niespodzianka dla odbiorcy."])] },
+  // 1.92: только по-настоящему — когда ты на вузеке наехал на коллегу (живой склад)
+  { id: "bump", live: 1, kind: "cam", cam: 5, clip: "bump", cap: ["Вузек задел коллегу", "Wózek potrącił kolegę"], q: ["Права где купил, {name}?", "Gdzie kupiłeś prawko, {name}?"], ans: [
+    A("sorry", ["Не заметил", "Nie zauważyłem"], ["Не заметил его за паллетой. Буду сигналить.", "Nie zauważyłem go za paletą. Będę trąbić."]),
+    A("fact", ["Он вышел из-за клетки", "Wyszedł zza klatki"], ["Он вышел из-за клетки прямо под вилы, я тормозил.", "Wyszedł zza klatki prosto pod widły, hamowałem."]),
+    A("data", ["Ноль травм", "Zero urazów"], ["Скорость была минимальная, никто не пострадал, акт составлен.", "Prędkość minimalna, nikt nie ucierpiał, jest protokół."]),
+    A("blame", ["Пусть смотрит", "Niech patrzy"], ["Пусть сам смотрит, куда идёт.", "Niech sam patrzy, gdzie idzie."])] },
   // Записи, которые оправдывают: надо заметить время перерыва или чужую шапку.
   { id: "sleep", kind: "cam", cam: 3, clip: "sleep", time: "04:12:37", cap: ["Спит на паллете", "Śpi na palecie"], q: ["Спим на работе, {name}?", "Śpimy w pracy, {name}?"], ans: [
     A("alibi", ["На записи 04:12", "Nagranie z 04:12"], ["На записи 04:12, это перерыв. Имею право.", "Nagranie z 04:12, to przerwa. Mam prawo."]),
@@ -97,6 +103,11 @@ function clipSVG(a) {
   if (a.clip === "cage") {
     return `<svg viewBox="0 0 160 90">${hall}${cage(70, "KRAKÓW")}${cage(116, "WROCŁAW")}${clipFigure(me, 24, 12, 0.56)}
         <g class="clip-slide">${box(56, 36, 14, 10)}<rect x="58" y="38" width="10" height="4" fill="#f2f2ee" stroke="none"/><text x="63" y="41.3" font-size="3.2" font-weight="800" text-anchor="middle" fill="#1d1a18" font-family="Arial, sans-serif">WRO</text></g></svg>`;
+  }
+  if (a.clip === "bump") {   // 1.92: вузек с паллетой задевает человека
+    const fk = `<g class="clip-slide"><path d="M64 70h30v-3H64z" fill="#9aa0a3" stroke="#1d1a18" stroke-width=".6"/>${box(72, 56, 14, 11)}<path d="M92 46h16v26H92z" fill="#f26a1f" stroke="#1d1a18" stroke-width=".8"/><path d="M95 50h10v8H95z" fill="#2b2e32"/><path d="M104 40v8" stroke="#1d1a18" stroke-width="2.2"/><circle cx="96" cy="74" r="3" fill="#232628"/><circle cx="106" cy="74" r="3" fill="#232628"/></g>`;
+    return `<svg viewBox="0 0 160 90">${hall}${cage(118, "KATOWICE")}${clipFigure(other, 30, 14, 0.56)}${fk}
+        <text x="40" y="14" font-family="Arial, sans-serif" font-size="9" font-weight="900" fill="#c51e2d">!</text></svg>`;
   }
   if (a.clip === "sleep") {
     return `<svg viewBox="0 0 160 90">${hall}${cage(112, "KRAKÓW")}${pallet(40, 72)}${clipFigure(me, 104, 52, 0.48, " rotate(90)")}
@@ -189,8 +200,8 @@ function playerSay(text, ms = 1700) {
   clearTimeout(office.sayTimer);
   office.sayTimer = setTimeout(() => { el.hidden = true; }, ms);
 }
-function startAccuse(info, forced) {
-  const pool = ACCUSE.filter(a => !office.used.includes(a.id));
+function startAccuse(info, forced, when) {
+  const pool = ACCUSE.filter(a => !a.live && !office.used.includes(a.id));   // 1.92: live-записи — только по настоящему промаху
   const a = (forced && ACCUSE.find(x => x.id === forced)) || pick(pool.length ? pool : ACCUSE);   // 1.84: раунд задаёт «случай»
   office.used.push(a.id);
   office.accused++;
@@ -204,8 +215,8 @@ function startAccuse(info, forced) {
   boss.tasks = [];
   office.dlg = { a, answers, time: answerTime(info), phase: "show" };
   const s = $("ofScreen");
-  $("ofsTitle").textContent = a.kind === "cam" ? `● REC  CAM 0${a.cam}` : t("ofs_qc");
-  $("ofsTime").textContent = a.kind === "cam" ? (a.time || camTime()) : `#${Math.floor(rand(1e8, 9e8))}`;
+  $("ofsTitle").textContent = (a.kind === "cam" ? `● REC  CAM 0${a.cam}` : t("ofs_qc")) + (when ? " · " + t("bf_live") : "");   // 1.92: настоящий промах
+  $("ofsTime").textContent = a.kind === "cam" ? (when || a.time || camTime()) : `#${Math.floor(rand(1e8, 9e8))}`;
   $("ofsView").innerHTML = clipSVG(a);
   $("ofsCap").textContent = tl(a.cap);
   s.className = `of-screen k-${a.kind}`;
@@ -329,7 +340,7 @@ function endShift() {
   state.bunBuff = false;
   state.giftDone = false;
   state.bumps = 0;
-  state.shiftSort = 0; state.shiftSortBad = 0; state.shiftTrailers = 0; state.shiftTrips = 0;
+  state.shiftSort = 0; state.shiftSortBad = 0; state.shiftTrailers = 0; state.shiftTrips = 0; state.slips = [];
   clearCouriers();
   state.couriersSent = 0;
   state.shiftParcels = 0;

@@ -236,6 +236,7 @@ function makeTruck(root) {
     }
     if (g.job) g.job.clean = false;
     state.bumps++;
+    slip("bump");
     if (window.DPDVibe) window.DPDVibe.buzz(80);
     state.cleanRun = 0;
     sfx("block");

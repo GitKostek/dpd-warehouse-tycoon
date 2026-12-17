@@ -125,3 +125,24 @@ body.role-play .forklift.near-mine:not(.mine) { opacity: .3; }
 .fridge-glass i { height: 4px; }
 @media (min-width: 801px) { .fridge { min-height: 62px; } }
 .sitter::after { content: ""; position: absolute; left: -8%; right: -8%; bottom: -3px; z-index: -1; height: 8px; border-radius: 50%; background: #1b1f2155; }
+
+/* ---- 1.90: телефон ---- */
+@media (max-width: 800px) {
+  /* шапка: деньги всегда видны — стрелки треков новогодней музыки на телефоне прячем, кнопка 🎵 остаётся */
+  .topbar .ny-arrow { display: none !important; }
+  .topbar .tb-hud { flex: 1 1 auto; min-width: 72px; }
+  .topbar .tb-hud .tb-mon b { white-space: nowrap; }
+  .topbar .tb-level { flex: none; }
+  /* уведомления — узкой плашкой сверху, под шапкой, а не посреди кнопок */
+  .toast, body.mb-on .toast, body.role-play .toast { top: calc(62px + env(safe-area-inset-top)); bottom: auto; transform: translate(-50%, -12px); max-width: calc(100vw - 24px); padding: 7px 12px; font-size: 12.5px; text-align: center; }
+  .toast.show, body.role-play .toast.show { transform: translate(-50%, 0); }
+  /* бой и перерыв: сцена выше, всё лишнее под ней спрятано — на маленьком экране было тесно и кнопки налезали друг на друга */
+  #scene.warehouse-scene.office-on, #scene.warehouse-scene.on-break { aspect-ratio: auto; height: min(64vh, 540px); background-size: cover; }
+  body:has(#scene.office-on) #zoneTabs, body:has(#scene.on-break) #zoneTabs { display: none !important; }
+  /* плашка задания внизу сцены — компактнее, меньше закрывает ленту */
+  #scene .scene-task { font-size: 11px; padding: 3px 7px; max-width: 78%; }
+}
+@media (max-width: 800px) {
+  /* в бою сверху HUD — уведомление уходит к низу сцены */
+  body:has(#scene.office-on) .toast, body:has(#scene.on-break) .toast { top: calc(env(safe-area-inset-top) + 62px + min(64vh, 540px) - 46px); }
+}

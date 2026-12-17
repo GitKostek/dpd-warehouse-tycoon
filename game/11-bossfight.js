@@ -13,9 +13,11 @@ const bf$ = (k, v) => t("bf_" + k, v);
 // потом (живой склад) сюда подставится то, на чём начальник тебя поймал. test — проверка, lie — что добавится за враньё.
 const BF_CASES = {
   norbid: [{ id: "phone", test: "stop", lie: "parcels" }, { id: "sit", test: "badge", lie: "scan" }, { id: "throw", test: "catch", lie: "scan" },
-    { id: "label", test: "scan", lie: "parcels" }, { id: "crush", test: "parcels", lie: "stop" }, { id: "sleep", test: "scan", lie: "badge" }],
+    { id: "label", test: "scan", lie: "parcels" }, { id: "crush", test: "parcels", lie: "stop" }, { id: "sleep", test: "scan", lie: "badge" },
+    { id: "bump", test: "stop", lie: "parcels", live: 1 }, { id: "cage", test: "scan", lie: "badge", live: 1 }],   // live — только если правда было
   kacper: [{ id: "cage", test: "sort", lie: "belt" }, { id: "sit", test: "belt", lie: "tasks" }, { id: "phone", test: "tasks", lie: "grin" },
-    { id: "throw", test: "catch", lie: "belt" }, { id: "tape", test: "grin", lie: "tasks" }, { id: "label", test: "tasks", lie: "belt" }]
+    { id: "throw", test: "catch", lie: "belt" }, { id: "tape", test: "grin", lie: "tasks" }, { id: "label", test: "tasks", lie: "belt" },
+    { id: "bump", test: "belt", lie: "tasks", live: 1 }, { id: "crush", test: "catch", lie: "belt", live: 1 }]
 };
 // ответ → [урон по терпению, длина проверки ×, сложность +, злость +, добавить «вранью» атаку]
 const BF_ANS = { 3: [300, 0.55, -0.15, 0, false], 2: [220, 0.75, -0.05, 0, false], 1: [120, 0.9, 0, 0, false], 0: [40, 1, 0, 0, false],
@@ -248,12 +250,39 @@ function bfRhythm(now) {
 }
 // разбор записи с камер: кроме урона — «Доволен» и нервы
 // ---------- 1.84: раунд = запись с камеры → ответ → проверка → отчёт ----------
+// 1.92: живой склад — сначала разбирается то, что ты реально натворил за смену (state.slips), и время на записи настоящее.
+// Нет промахов — случай из темы начальника, как раньше (кроме live-случаев: их без настоящего промаха не бывает).
 function bfCase(info) {
-  const pool = (BF_CASES[info.id] || BF_CASES.norbid).filter(k => !BF.used.includes(k.id));
-  const k = pick(pool.length ? pool : BF_CASES[info.id] || BF_CASES.norbid);
+  const all = BF_CASES[info.id] || BF_CASES.norbid;
+  const slips = (state.slips || []).filter(s => !s.used && all.some(k => k.id === s.id) && !BF.used.includes(s.id));
+  if (slips.length) {
+    const s = slips[slips.length - 1];       // самый свежий промах
+    s.used = true;
+    BF.used.push(s.id);
+    return { ...all.find(k => k.id === s.id), source: "patrol", time: s.time };
+  }
+  const base = all.filter(k => !k.live), pool = base.filter(k => !BF.used.includes(k.id));
+  const k = pick(pool.length ? pool : base);
   BF.used.push(k.id);
-  return { ...k, source: "random" };          // source: "patrol" — когда начальник сам увидит промах (живой склад)
+  return { ...k, source: "random" };
 }
+// Промах на смене: начальник его запомнит (камеры всё пишут). id — запись из ACCUSE. Не чаще раза в 40 с на один вид.
+const LIVE = { last: {}, lastScan: 0 };
+function slip(id) {
+  if (!state.slips) state.slips = [];
+  const now = performance.now();
+  if (boss.active || now - (LIVE.last[id] || -1e9) < 40000) return;
+  LIVE.last[id] = now;
+  const m = (SHIFT_START + state.shiftSeconds) % 1440;
+  state.slips.push({ id, time: `${pad(Math.floor(m / 60))}:${pad(m % 60)}:${pad(Math.floor(rand(0, 60)))}` });
+  if (state.slips.length > 8) state.slips.shift();
+  if (state.slips.filter(s => !s.used).length === 1) log(t("bf_slip_log"), "EVENT");   // первый промах — подсказка в журнале
+}
+// Долго не сканируешь на своём участке — «телефон на линии»
+setInterval(() => {
+  if (!LIVE.lastScan || state.role !== "scan" || boss.active || brk || briefing || outro || document.hidden) { LIVE.lastScan = LIVE.lastScan && performance.now(); return; }
+  if (performance.now() - LIVE.lastScan > 60000) { slip("phone"); LIVE.lastScan = performance.now(); }
+}, 5000);
 function bfRoundStart() {
   if (!BF || !boss.active) return;
   state.bossHp = BF_MAX;
@@ -265,7 +294,7 @@ function bfRoundStart() {
   boss.weakUntil = 0; actor.classList.remove("weak");
   setMood(BF.anger >= 2 ? "angry" : "smug");
   bfHud(performance.now());
-  office.timers.push(setTimeout(() => { if (BF && boss.active && BF.stage === "clip") startAccuse(BF.info, BF.kase.id); }, 250));
+  office.timers.push(setTimeout(() => { if (BF && boss.active && BF.stage === "clip") startAccuse(BF.info, BF.kase.id, BF.kase.source === "patrol" && BF.kase.time); }, 250));
 }
 // ответ на запись: урон, «Доволен», злость и то, какой будет проверка
 function bfVerdict(key) {

@@ -212,6 +212,7 @@ function scan(e) {
   addXP(p.xp);
   if (p.pay >= 10) log(t("log_parcel", { p: p.name, m: money(reward) }));
   taskEvent("scan");
+  LIVE.lastScan = performance.now();   // 1.92: для «телефона на линии»
   taskEvent("scan_" + p.id);
   if (combo >= 10) taskEvent("combo", combo);
 

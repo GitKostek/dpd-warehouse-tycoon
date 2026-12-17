@@ -14,7 +14,7 @@ const $ = id => document.getElementById(id);
 const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
 const SAVE_KEY = "dpd-warehouse-tycoon-v1";
 const SAVE_VERSION = 4;
-const BUILD = "1.90.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+const BUILD = "1.92.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
 const CODE_PREFIX = "DPDWT2:";
 const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
 const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
@@ -1065,8 +1065,15 @@ function fkLoop(now) {
   if (!FK.list.length) { FK.raf = 0; return; }
   const dt = Math.min(0.1, (now - FK.last) / 1000); FK.last = now;
   if (!(FK.shT > now)) { FK.shT = now + 1000; scene.style.setProperty("--sh", `${scene.clientHeight}px`); }
-  if (!scene.classList.contains("boss-mode")) FK.list.forEach(s => fkStep(s, dt));
+  if (!scene.classList.contains("boss-mode")) { FK.list.forEach(s => fkStep(s, dt)); fkPackers(); }
   FK.raf = requestAnimationFrame(fkLoop);
+}
+// 1.92: фасовщики у паллеты линии стоят в проезде вузека — когда он рядом, отходят на шаг назад (вглубь) и возвращаются
+function fkPackers() {
+  (crew.packers || []).forEach((el, i) => {
+    const x = PACKERS[i].x, near = FK.list.some(s => fkZone(s.wx) === 1 && s.wx - FK_ZW + FK_PCT + 4 > x && s.wx - FK_ZW - 4 < x);
+    if (el.classList.contains("fk-near") !== near) el.classList.toggle("fk-near", near);
+  });
 }
 function fkRelease(s) { FK_SLOTS.forEach(sl => { if (sl.res === s) sl.res = null; }); }
 // действия по очереди: go (едет к wx/b вперёд или задом), turn, lift / lower (паллета на месте), yard (взять/сдать во дворе), wait
@@ -1132,7 +1139,7 @@ function fkBlocked(s, dir) {
   // люди видны только в открытой зоне — их и объезжаем (вузек ждёт, человек проходит)
   if (!hit && FK_LANES[z] && $(FK_LANES[z]).offsetParent) {
     const sr = scene.getBoundingClientRect();
-    if (sr.width) for (const m of $(FK_LANES[z]).parentNode.querySelectorAll(".crew-member")) {
+    if (sr.width) for (const m of $(FK_LANES[z]).parentNode.querySelectorAll(".crew-member:not(.packer)")) {   // фасовщики у паллеты сами отступают (fkPackers)
       const r = m.getBoundingClientRect();
       if (!r.width || r.height > sr.height) continue;
       const px = (r.left + r.width / 2 - sr.left) / sr.width * 100 + z * FK_ZW, pb = (sr.bottom - r.bottom) / sr.height * 100;

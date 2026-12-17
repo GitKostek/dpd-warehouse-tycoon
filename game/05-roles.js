@@ -459,6 +459,7 @@ function makeSorter(root) {
       streakLoss();
       state.complaints++;
       state.shiftSortBad++;
+      slip("cage");                            // 1.92: начальник это увидит
       roleSay(msg, p.bin === 3 ? t("sg_wrong_lost") : t("sg_wrong", { c: CAGES[p.bin].city }), "bad");
       sfx("block");
       bossHeal(2);
@@ -691,6 +692,7 @@ function makeUnloader(root) {
       setTimeout(() => puff((b.col + b.span / 2) / UL_COLS * 100, 0), reduceMotion ? 0 : 420);
     });
     state.complaints += broken;
+    slip("crush");
     roleSay(msg, broken ? t("ul_collapse_glass", { n: tops.length }) : t("ul_collapse", { n: tops.length }), "bad");
     log(t("ul_collapse", { n: tops.length }), "EVENT");
     xsfx("slam");
