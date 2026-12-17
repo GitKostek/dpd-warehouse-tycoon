@@ -14,7 +14,7 @@ const $ = id => document.getElementById(id);
 const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
 const SAVE_KEY = "dpd-warehouse-tycoon-v1";
 const SAVE_VERSION = 4;
-const BUILD = "1.92.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+const BUILD = "1.97.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
 const CODE_PREFIX = "DPDWT2:";
 const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
 const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
@@ -1065,15 +1065,8 @@ function fkLoop(now) {
   if (!FK.list.length) { FK.raf = 0; return; }
   const dt = Math.min(0.1, (now - FK.last) / 1000); FK.last = now;
   if (!(FK.shT > now)) { FK.shT = now + 1000; scene.style.setProperty("--sh", `${scene.clientHeight}px`); }
-  if (!scene.classList.contains("boss-mode")) { FK.list.forEach(s => fkStep(s, dt)); fkPackers(); }
+  if (!scene.classList.contains("boss-mode")) FK.list.forEach(s => fkStep(s, dt));
   FK.raf = requestAnimationFrame(fkLoop);
-}
-// 1.92: фасовщики у паллеты линии стоят в проезде вузека — когда он рядом, отходят на шаг назад (вглубь) и возвращаются
-function fkPackers() {
-  (crew.packers || []).forEach((el, i) => {
-    const x = PACKERS[i].x, near = FK.list.some(s => fkZone(s.wx) === 1 && s.wx - FK_ZW + FK_PCT + 4 > x && s.wx - FK_ZW - 4 < x);
-    if (el.classList.contains("fk-near") !== near) el.classList.toggle("fk-near", near);
-  });
 }
 function fkRelease(s) { FK_SLOTS.forEach(sl => { if (sl.res === s) sl.res = null; }); }
 // действия по очереди: go (едет к wx/b вперёд или задом), turn, lift / lower (паллета на месте), yard (взять/сдать во дворе), wait
@@ -1090,7 +1083,7 @@ function fkStep(s, dt) {
     const vmax = a.slow ? 3 : a.rev ? 3 : 15, acc = 9;
     // 1.90: впереди человек или другой вузек — притормозить и подождать (не дольше 3 с, чтобы никто не застрял)
     let brake = false;
-    if (!a.slow && dist > 1 && fkBlocked(s, a.rev ? -s.face : s.face)) { a.wait = (a.wait || 0) + dt; brake = a.wait < 3; }
+    if (!a.slow && dist > 1 && !fkIsGhost(s, a) && fkBlocked(s, a.rev ? -s.face : s.face)) { a.wait = (a.wait || 0) + dt; brake = a.wait < 3; }
     else if (a.wait) a.wait = Math.max(0, a.wait - dt * 2);
     s.v = brake ? Math.max(0, s.v - acc * 2.5 * dt) : Math.min(vmax, s.v + acc * dt, Math.sqrt(2 * acc * dist) + 0.4);
     const dx = Math.min(dist, s.v * dt);
@@ -1120,6 +1113,7 @@ function fkStep(s, dt) {
     if (a.t > a.dur) { s.cargo = a.take ? 0 : null; done = true; }
   } else if (a.k === "wait") { s.mode = "idle"; done = a.t > a.dur; }
   fkPlace(s.el, s.wx, s.b); fkShow(s.el, s);
+  fkGhost(s, a);
   if (done) s.q.shift();
 }
 // 1.90: кто стоит прямо по ходу. Глубину сравниваем там, где вузек нарисован (на линии — передний проезд).
@@ -1132,7 +1126,7 @@ function fkBlocked(s, dir) {
   let hit = null;
   // другой вузек в той же зоне впереди на той же глубине; уступает тот, кто «моложе», — встречные не стоят вечно
   for (const o of FK.list) {
-    if (o === s || fkZone(o.wx) !== z || Math.abs(fkDrawB(o) - b) > 6) continue;
+    if (o === s || o.ghost || fkZone(o.wx) !== z || Math.abs(fkDrawB(o) - b) > 6) continue;
     const gap = dir > 0 ? o.wx - front : front - (o.wx + FK_PCT);
     if (gap > -2 && gap < 6 && !(o.blocked === s && o.n < s.n)) { hit = o; break; }
   }
@@ -1153,10 +1147,19 @@ function fkBlocked(s, dir) {
 }
 // подъехать к месту: напротив, развернуться вилами к паллете, заехать под углом, поднять/опустить, сдать назад
 function fkVisit(s, sl, act) {
-  const wx = fkWX(sl), pre = wx - sl.face * 13;
-  s.q.push({ k: "go", wx: pre, b: s.travel });
-  s.q.push({ k: "turn", want: sl.face });
-  s.q.push({ k: "go", wx, b: sl.b, slow: 1 }, { k: act, sl }, { k: "go", wx: pre, b: s.travel, rev: 1 }, { k: "wait", dur: rand(0.3, 0.8) });
+  const wx = fkWX(sl), pre = wx - sl.face * 13, l1 = sl.z === 1 ? 1 : 0;
+  // 1.94: к паллете линии — только справа, с проезда у отгрузки; через линию (люди, спуск, ёлка) — «за кадром»
+  if (l1 && s.wx < FK_ZW + 100) s.q.push({ k: "go", wx: FK_ZW + 101, b: s.travel });
+  s.q.push({ k: "go", wx: pre, b: s.travel, l1 });
+  s.q.push({ k: "turn", want: sl.face, l1 });
+  s.q.push({ k: "go", wx, b: sl.b, slow: 1, l1 }, { k: act, sl, l1 }, { k: "go", wx: pre, b: s.travel, rev: 1, l1 }, { k: "wait", dur: rand(0.3, 0.8), l1 });
+}
+// 1.94: на линии под кольцом нет проезда — вузек там виден только у паллеты линии (действия с l1); всё остальное время
+// он едет по заднему проезду за кадром (не сквозь фасовщиков, спуск и ёлку). На карте вузека такой тоже не рисуется.
+const fkIsGhost = (s, a) => fkZone(s.wx) === 1 && !(a && a.l1);
+function fkGhost(s, a) {
+  const g = fkIsGhost(s, a);
+  if (s.ghost !== g) { s.ghost = g; s.el.classList.toggle("fk-ghost", g); }
 }
 function fkYard(s, take) {
   s.q.push({ k: "go", wx: -34, b: s.travel }, { k: "yard", take, dur: rand(1.5, 3) });
@@ -1182,7 +1185,7 @@ function fkPlan(s) {
   let tot = pool.reduce((a, j) => a + j.w, 0), r = Math.random() * tot, job = null;
   for (const j of pool) { r -= j.w; if (r <= 0) { job = j; break; } }
   if (!job) {                                                       // работы нет — короткий перерыв на свободном месте склада
-    const z = Math.floor(rand(0, 3)), x = z === 1 ? rand(4, 60) : rand(0, 70);
+    const z = Math.random() < 0.5 ? 0 : 2, x = rand(0, 70);   // 1.94: на линии не отдыхают — там нет места
     s.q.push({ k: "go", wx: z * FK_ZW + x, b: s.travel }, { k: "wait", dur: rand(2.5, 5.5) });
     s.last = "rest";
     return;

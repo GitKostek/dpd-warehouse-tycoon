@@ -1589,6 +1589,12 @@ body.in-office .belt-off-sign { display: none !important; }
 /* 1.90: на компьютере деньги вверху не переносятся по словам и не вылезают из шапки */
 @media (min-width: 801px) { .topbar .tb-hud { flex: none; } .tb-hud .tb-mon b, .tb-hud .tb-mon small { white-space: nowrap; } }
 @media (min-width: 801px) and (max-width: 1400px) { .topbar .top-status { display: none; } }   /* время смены и так есть в плашке денег */
-/* 1.92: фасовщики отходят, когда мимо едет вузек */
-#scene .crew-member.packer { transition: translate .35s ease-out, scale .35s ease-out; }
-#scene .crew-member.packer.fk-near { translate: 0 calc(var(--sh, 400px) * -0.075); scale: .94; }
+/* 1.93: на планёрке ты стоишь в кругу со всеми, а не остаёшься на месте сканера (на ленте-кольце) */
+#scene .crew-member.player.at-briefing { left: 31% !important; bottom: 37.5% !important; scale: .97 !important; z-index: 30; }
+#scene .crew-member.briefer { bottom: 35.5% !important; z-index: 29; }   /* 1.93: Norbid стоит в кругу, а не на краю ленты-кольца */
+/* 1.94: вузек на линии вне паллеты едет за кадром; ёлка справа ушла с места разворота вузека */
+#scene .forklift.fk-js.fk-ghost { opacity: 0 !important; pointer-events: none; }
+.ny[data-loc="line"] .s-line .ny-tree.r { right: auto; left: 61%; width: 4.5%; max-width: 40px; }
+/* 1.96: фасовщики у спуска — поверх ленты (слой над .pl-conv) */
+#scene .packers-layer { z-index: 3; }
+#scene[data-zone="unload"] .packers-layer, #scene[data-zone="out"] .packers-layer { visibility: hidden; }

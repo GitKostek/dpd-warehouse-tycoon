@@ -966,10 +966,12 @@ function runIntro() {
   });
 }
 
-if (state.introDone && !state.rolesSeen && !brk && openRoles().length > 1) setTimeout(() => { if (!briefing && !brk && !outro && !introActive) showRolePick("new"); }, 1200);
-// каждый новый заход — новая смена, значит участок можно выбрать заново (если открыто больше одного)
-if (state.introDone && state.rolesSeen && !state.tutNew && !KEEP_SHIFT) setTimeout(() => { if (!brk && !briefing && !outro && !introActive) showRolePick("visit"); }, 900);
-if (!state.introDone) runIntro();
+// 1.93: каждый заход — новая смена, и начинается она с планёрки (в конце планёрки — выбор участка и новые роли).
+// Всё, что зовёт файлы 11–12, — через setTimeout: на этой строке они ещё не подключены.
+const bootBriefing = () => setTimeout(() => { if (!brk && !briefing && !outro && !introActive && !rolePick) startBriefing(); }, 700);
+if (!state.introDone) setTimeout(runIntro, 0);
+else if (KEEP_SHIFT) { if (!state.rolesSeen && openRoles().length > 1) setTimeout(() => { if (!briefing && !rolePick) showRolePick("new"); }, 1200); }
+else if (!offline) bootBriefing();
 else if (offline) {
   log(t("log_offline", { m: money(offline.earned) }), "DONE");
   openModal({
@@ -980,7 +982,7 @@ else if (offline) {
           <div class="accent"><small>${t("lbl_earned")}</small><b>+${money(offline.earned)}</b></div>
         </div>
         ${KEEP_SHIFT ? "" : `<p>${t("off_shift")}</p>`}`,
-    actions: [{ label: t("btn_collect"), primary: true }]
+    actions: [{ label: t("btn_collect"), primary: true, onClick: () => { if (!KEEP_SHIFT) bootBriefing(); } }]
   });
 } else if (shiftWasOn && !KEEP_SHIFT) {
   log(t("log_shift_restart", { n: pad(state.shiftsDone + 1) }));
@@ -989,4 +991,4 @@ else if (offline) {
 save(false);
 if (cloudOn()) setTimeout(cloudSync, 400);
 if (LB_LIVE && state.introDone && !state.lbOff) setTimeout(() => lbSend(true), 2500);   // узнать свою строку рейтинга
-if (state.introDone && state.tutNew) setTimeout(() => { if (!briefing && !introActive && state.tutNew) tutCard(() => { if (!briefing && !rolePick && openRoles().length > 1) showRolePick("new"); }); }, 1600);
+if (KEEP_SHIFT && state.introDone && state.tutNew) setTimeout(() => { if (!briefing && !introActive && state.tutNew) tutCard(() => { if (!briefing && !rolePick && openRoles().length > 1) showRolePick("new"); }); }, 1600);   // без планёрки новые роли показываем сразу

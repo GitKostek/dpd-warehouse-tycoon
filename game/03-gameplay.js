@@ -708,7 +708,7 @@ function bossTick(now) {
   }
 }
 function endFightCommon() {
-  bfStop();
+  if (typeof bfStop === "function") bfStop();   // 1.93: при запуске игры файл боя (11) ещё не подключён
   boss.active = false;
   boss.exiting = true;
   boss.tasks.forEach(t => { clearTimeout(t.timer); t.el.remove(); });
@@ -766,7 +766,7 @@ function leaveFight(delay) {
   else hideActor(delay);
 }
 function cancelFight() {
-  bfStop();
+  if (typeof bfStop === "function") bfStop();   // 1.93: при запуске игры файл боя (11) ещё не подключён
   document.querySelector(".vs")?.remove();
   if (boss.active || boss.exiting) endFightCommon();
   closeOffice(true);

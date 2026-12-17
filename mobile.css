@@ -129,7 +129,8 @@ body.role-play .forklift.near-mine:not(.mine) { opacity: .3; }
 /* ---- 1.90: телефон ---- */
 @media (max-width: 800px) {
   /* шапка: деньги всегда видны — стрелки треков новогодней музыки на телефоне прячем, кнопка 🎵 остаётся */
-  .topbar .ny-arrow { display: none !important; }
+  .topbar .ny-arrow { display: none !important; }   /* 1.97: стрелки не влезают — на телефоне трек меняет сама 🎵 (нажатие), долгое нажатие — выкл */
+  .topbar .ny-btn { min-width: 0; padding-inline: 4px; }
   .topbar .tb-hud { flex: 1 1 auto; min-width: 72px; }
   .topbar .tb-hud .tb-mon b { white-space: nowrap; }
   .topbar .tb-level { flex: none; }
@@ -146,3 +147,4 @@ body.role-play .forklift.near-mine:not(.mine) { opacity: .3; }
   /* в бою сверху HUD — уведомление уходит к низу сцены */
   body:has(#scene.office-on) .toast, body:has(#scene.on-break) .toast { top: calc(env(safe-area-inset-top) + 62px + min(64vh, 540px) - 46px); }
 }
+@media (max-width: 800px) { body:has(#scene.briefing) #zoneTabs { display: none !important; } }   /* 1.93: на планёрке вкладки зон не нужны */

@@ -115,6 +115,7 @@ function makeTruck(root) {
     // 1.90: вузеки склада — по их настоящему месту во всех трёх зонах (раньше только те, что на линии), глубина b → y схемы
     const mine = $("myTruck");
     g.forks = FK.list.map(f => {
+      if (f.ghost) return null;                                  // едет за кадром — на схеме его нет
       const z = fkZone(f.wx), lx = f.wx - z * FK_ZW + FK_PCT / 2;
       if (lx < 0 || lx > 100) { f.el.classList.remove("near-mine"); return null; }   // во дворе или у рампы — за краем склада
       const x = z * 100 + lx, y = clamp(57 - fkDrawB(f) * 0.75, 37.5, 56), k = mark(f.el);

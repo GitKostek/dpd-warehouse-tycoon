@@ -129,11 +129,18 @@
   const btn = mk("🎵"), prev = mk(""), nextB = mk("");
   const arrow = d => `<svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="${d}"/></svg>`;
   prev.innerHTML = arrow("M10 1v10L3 6zM1 1h2v10H1z"); nextB.innerHTML = arrow("M2 1v10l7-5zM8 1h2v10H8z");
-  prev.classList.add("ny-arrow"); nextB.classList.add("ny-arrow");
+  prev.classList.add("ny-arrow", "ny-prev"); nextB.classList.add("ny-arrow", "ny-next");
   const paint = () => { btn.classList.toggle("off", !on); btn.setAttribute("aria-pressed", on);
-    btn.title = btn.ariaLabel = on ? "Выключить новогоднюю музыку" : "Включить новогоднюю музыку";
+    btn.title = btn.ariaLabel = phone() ? (on ? "Следующий трек (долгое нажатие — выключить)" : "Включить новогоднюю музыку") : on ? "Выключить новогоднюю музыку" : "Включить новогоднюю музыку";
     prev.title = prev.ariaLabel = "Предыдущий трек"; nextB.title = nextB.ariaLabel = "Следующий трек: " + TRACKS[(trk + 1) % TRACKS.length].name; };
-  btn.addEventListener("click", () => { on = !on; try { localStorage.setItem(K, on ? "1" : "0"); } catch (e) {} on ? start() : stop(); paint(); });
+  const toggle = () => { on = !on; try { localStorage.setItem(K, on ? "1" : "0"); } catch (e) {} on ? start() : stop(); paint(); if (typeof toast === "function") toast(on ? "🎵 " + TRACKS[trk].name : "🎵 ✕"); };
+  // 1.97: на телефоне в шапке нет места для стрелок — 🎵: нажатие = следующий трек, долгое нажатие = выкл/вкл
+  const phone = () => window.matchMedia("(max-width: 800px)").matches;
+  let lp = 0, lpDone = false;
+  btn.addEventListener("pointerdown", () => { lpDone = false; clearTimeout(lp); if (phone()) lp = setTimeout(() => { lpDone = true; toggle(); }, 600); });
+  ["pointerup", "pointerleave", "pointercancel"].forEach(ev => btn.addEventListener(ev, () => clearTimeout(lp)));
+  btn.addEventListener("contextmenu", e => { if (phone()) e.preventDefault(); });
+  btn.addEventListener("click", () => { if (lpDone) { lpDone = false; return; } if (phone() && on) go(1); else toggle(); });
   const go = d => {
     trk = (trk + d + TRACKS.length) % TRACKS.length; i = 0; next = 0;
     try { localStorage.setItem(KT, trk); } catch (e) {}
