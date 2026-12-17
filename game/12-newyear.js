@@ -98,7 +98,7 @@
       n: "67 1.5,69 .5,67 1,64 3,67 1.5,69 .5,67 1,64 3,74 2,74 1,71 3,72 2,72 1,67 3,69 2,69 1,72 1.5,71 .5,69 1,67 1.5,69 .5,67 1,64 3,69 2,69 1,72 1.5,71 .5,69 1,67 1.5,69 .5,67 1,64 3,74 2,74 1,77 1.5,74 .5,71 1,72 3,79 3,72 1,67 1,64 1,67 1,65 1,62 1,60 3" },
   ].map(x => ({ ...x, s: x.n.split(",").map(q => q.split(" ").map(Number)) }));
   const K = "dpd_ny_music", KT = "dpd_ny_track";
-  let on = true, trk = 0, timer = 0, i = 0, next = 0, out = null;
+  let on = true, trk = 0, timer = 0, i = 0, next = 0, bus = null;
   try { on = localStorage.getItem(K) !== "0"; trk = Math.min(TRACKS.length - 1, +localStorage.getItem(KT) || 0); } catch (e) {}
 
   function note(a, midi, t, dur, vol, type) {
@@ -107,10 +107,10 @@
     g.gain.setValueAtTime(.0001, t);
     g.gain.exponentialRampToValueAtTime(vol, t + .015);
     g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-    o.connect(g).connect(out); o.start(t); o.stop(t + dur);
+    o.connect(g).connect(bus); o.start(t); o.stop(t + dur + .05);
   }
   function tick() {
-    const a = audio(); if (!a || a.state !== "running" || document.hidden || office.on) return;   // в бою играет боевая музыка
+    const a = audio(); if (!a || a.state !== "running" || document.hidden || office.on || !state.sound) { next = 0; return; }   // в бою играет боевая музыка; 1.90: звук выключен — тишина
     const T = TRACKS[trk], B = T.beat;
     if (next < a.currentTime) next = a.currentTime + .05;
     while (next < a.currentTime + .4) {
@@ -122,8 +122,8 @@
     }
   }
   function start() { if (!on || timer) return; const a = audio(); if (!a) return;
-    out = a.createGain(); out.connect(a.destination); next = 0; timer = setInterval(tick, 100); }
-  function stop() { clearInterval(timer); timer = 0; if (out) { out.disconnect(); out = null; } }
+    bus = a.createGain(); bus.connect((typeof out === "function" && out()) || a.destination); next = 0; timer = setInterval(tick, 100); }   // 1.90: через общий выход — слушается ползунка громкости
+  function stop() { clearInterval(timer); timer = 0; if (bus) { bus.disconnect(); bus = null; } }
 
   const mk = (txt) => { const b = document.createElement("button"); b.type = "button"; b.className = "icon-btn ny-btn"; b.textContent = txt; return b; };
   const btn = mk("🎵"), prev = mk(""), nextB = mk("");

@@ -112,16 +112,17 @@ function makeTruck(root) {
       p.k = k;
     });
     g.people = people;
-    g.forks = [...document.querySelectorAll("#forklifts .forklift:not(.mine)")].map(el => {
-      const r = el.getBoundingClientRect();
-      const k = mark(el);
-      const x = 100 + toX(r);
-      if (k.px !== null && Math.abs(x - k.px) > 0.02) k.face = x < k.px ? Math.PI : 0;
-      k.px = x;
+    // 1.90: вузеки склада — по их настоящему месту во всех трёх зонах (раньше только те, что на линии), глубина b → y схемы
+    const mine = $("myTruck");
+    g.forks = FK.list.map(f => {
+      const z = fkZone(f.wx), lx = f.wx - z * FK_ZW + FK_PCT / 2;
+      if (lx < 0 || lx > 100) { f.el.classList.remove("near-mine"); return null; }   // во дворе или у рампы — за краем склада
+      const x = z * 100 + lx, y = clamp(57 - fkDrawB(f) * 0.75, 37.5, 56), k = mark(f.el);
+      k.face = f.face < 0 ? Math.PI : 0;
       // чужой вузек рядом с твоим в зале становится полупрозрачным, чтобы не было каши из двух машин
-      el.classList.toggle("near-mine", Math.abs(x - g.x) < 15 && Math.abs(TK.laneY - g.y) < 14);
-      return { el, x, y: TK.laneY, k };
-    });
+      f.el.classList.toggle("near-mine", !!mine && Math.abs(x - g.x) < 15 && Math.abs(y - g.y) < 8);
+      return { el: f.el, x, y, k };
+    }).filter(Boolean);
   }
   function newJob(force) {
     const full = CAGES.map((c, i) => ({ c, i })).filter(o => !o.c.busy && o.c.count >= 2);

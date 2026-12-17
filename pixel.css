@@ -1583,3 +1583,9 @@ body.in-office .belt-off-sign { display: none !important; }
 
 /* 1.89: фасовщики у паллеты — есть только когда куплена паллета */
 #scene:not(.eq-pallet) .crew-member.packer { display: none; }
+
+/* 1.90: карта вузека на компьютере шире (раньше упиралась в 560 px и под ней оставалась пустота) */
+@media (min-width: 801px) { .rg-truck .tk-job, .rg-truck .tk-box, .rg-truck .tk-under { max-width: 860px; } }
+/* 1.90: на компьютере деньги вверху не переносятся по словам и не вылезают из шапки */
+@media (min-width: 801px) { .topbar .tb-hud { flex: none; } .tb-hud .tb-mon b, .tb-hud .tb-mon small { white-space: nowrap; } }
+@media (min-width: 801px) and (max-width: 1400px) { .topbar .top-status { display: none; } }   /* время смены и так есть в плашке денег */

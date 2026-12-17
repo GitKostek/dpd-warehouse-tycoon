@@ -17,6 +17,7 @@ SCENES = {
   "boss":     (OPEN + "boss.cooldownUntil = 0; startBoss()", 5200),
   "kitchen":  (OPEN + "startBreak()", 3800),
   "office":   (OPEN + "openOffice()", 1500),
+  "truck":    (OPEN + "setRole('truck')", 2500),
   "outro":    ("runOutro(() => {})", 4500),
 }
 with sync_playwright() as p:

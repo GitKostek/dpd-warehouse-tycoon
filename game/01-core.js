@@ -14,7 +14,7 @@ const $ = id => document.getElementById(id);
 const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
 const SAVE_KEY = "dpd-warehouse-tycoon-v1";
 const SAVE_VERSION = 4;
-const BUILD = "1.89.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+const BUILD = "1.90.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
 const CODE_PREFIX = "DPDWT2:";
 const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
 const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
@@ -1018,8 +1018,12 @@ const FK_SLOTS = [
 ];
 const fkLeft = sl => sl.cx - (sl.face > 0 ? 56.5 : FK.W - 56.5) * FK_CELL;   // left машины/паллеты: центр паллеты — точка 56.5 рисунка
 const fkWX = sl => sl.z * FK_ZW + fkLeft(sl);
+// 1.90: на линии под кольцевой лентой места нет — вузеки там едут только по переднему проезду (не сквозь ролку снизу)
+const FK_LINE_B = 4.1;
+const fkZone = wx => clamp(Math.floor((wx + FK_PCT) / FK_ZW), 0, 2);
 function fkPlace(el, wx, b, lift) {
-  const z = clamp(Math.floor((wx + FK_PCT) / FK_ZW), 0, 2), x = wx - z * FK_ZW, lane = $(FK_LANES[z]);
+  const z = fkZone(wx), x = wx - z * FK_ZW, lane = $(FK_LANES[z]);
+  if (z === 1 && !el.classList.contains("fk-cargo")) b = Math.min(b, FK_LINE_B);
   if (lane && el.parentNode !== lane) lane.appendChild(el);
   el.style.left = `${x.toFixed(2)}%`;
   el.style.setProperty("--b", b.toFixed(2));
@@ -1077,7 +1081,11 @@ function fkStep(s, dt) {
     if (!a.rev && dir && dir !== s.face && dist > 0.5) { s.q.unshift({ k: "turn" }); return; }
     if (a.b0 === undefined) { a.b0 = s.b; a.d0 = Math.max(dist, 0.01); }
     const vmax = a.slow ? 3 : a.rev ? 3 : 15, acc = 9;
-    s.v = Math.min(vmax, s.v + acc * dt, Math.sqrt(2 * acc * dist) + 0.4);
+    // 1.90: впереди человек или другой вузек — притормозить и подождать (не дольше 3 с, чтобы никто не застрял)
+    let brake = false;
+    if (!a.slow && dist > 1 && fkBlocked(s, a.rev ? -s.face : s.face)) { a.wait = (a.wait || 0) + dt; brake = a.wait < 3; }
+    else if (a.wait) a.wait = Math.max(0, a.wait - dt * 2);
+    s.v = brake ? Math.max(0, s.v - acc * 2.5 * dt) : Math.min(vmax, s.v + acc * dt, Math.sqrt(2 * acc * dist) + 0.4);
     const dx = Math.min(dist, s.v * dt);
     s.wx += dir * dx; s.odo += (a.rev ? -1 : 1) * dx / FK_CELL;
     s.b = a.b0 + (a.b - a.b0) * (1 - Math.max(0, dist - dx) / a.d0);       // глубина меняется вместе с ходом — заезд под углом
@@ -1106,6 +1114,35 @@ function fkStep(s, dt) {
   } else if (a.k === "wait") { s.mode = "idle"; done = a.t > a.dur; }
   fkPlace(s.el, s.wx, s.b); fkShow(s.el, s);
   if (done) s.q.shift();
+}
+// 1.90: кто стоит прямо по ходу. Глубину сравниваем там, где вузек нарисован (на линии — передний проезд).
+const fkDrawB = s => fkZone(s.wx) === 1 ? Math.min(s.b, FK_LINE_B) : s.b;
+function fkBlocked(s, dir) {
+  const now = performance.now();
+  if (s.chkT > now) return s.blocked;
+  s.chkT = now + 180;
+  const z = fkZone(s.wx), b = fkDrawB(s), front = s.wx + (dir > 0 ? FK_PCT : 0);
+  let hit = null;
+  // другой вузек в той же зоне впереди на той же глубине; уступает тот, кто «моложе», — встречные не стоят вечно
+  for (const o of FK.list) {
+    if (o === s || fkZone(o.wx) !== z || Math.abs(fkDrawB(o) - b) > 6) continue;
+    const gap = dir > 0 ? o.wx - front : front - (o.wx + FK_PCT);
+    if (gap > -2 && gap < 6 && !(o.blocked === s && o.n < s.n)) { hit = o; break; }
+  }
+  // люди видны только в открытой зоне — их и объезжаем (вузек ждёт, человек проходит)
+  if (!hit && FK_LANES[z] && $(FK_LANES[z]).offsetParent) {
+    const sr = scene.getBoundingClientRect();
+    if (sr.width) for (const m of $(FK_LANES[z]).parentNode.querySelectorAll(".crew-member")) {
+      const r = m.getBoundingClientRect();
+      if (!r.width || r.height > sr.height) continue;
+      const px = (r.left + r.width / 2 - sr.left) / sr.width * 100 + z * FK_ZW, pb = (sr.bottom - r.bottom) / sr.height * 100;
+      const gap = dir > 0 ? px - front : front - px;
+      if (gap > -1 && gap < 5 && Math.abs(pb - b) < 5) { hit = m; break; }
+    }
+  }
+  if (hit && !s.blocked && hit.nodeType && Math.random() < 0.5) hallSay(s.el, pick(["Uwaga!", "Przepraszam!", "Z drogi!"]));
+  s.blocked = hit;
+  return hit;
 }
 // подъехать к месту: напротив, развернуться вилами к паллете, заехать под углом, поднять/опустить, сдать назад
 function fkVisit(s, sl, act) {
