@@ -8,9 +8,27 @@
 
   // ёлка: 3 яруса, звезда, шары и мигающая гирлянда; cls — размер/позиция
   const COLS = ["#ff4b5c", "#ffd54a", "#5fe08a", "#6cc4ff"];
-  const bulbs = [[15,21],[26,32],[12,42],[24,18],[15,32],[29,43],[20,27],[8,45],[32,45],[18,12]];
-  const tree = cls => `<svg class="ny-tree ${cls}" viewBox="0 0 40 56"><path fill="#6b4226" d="M17 46h6v8h-6z"/><path fill="#1f7a46" stroke="#0e3b22" d="M20 6 31 22h-5l9 13h-6l9 12H2l9-12H5l9-13H9z"/><path class="ny-star" fill="#ffd54a" d="m20 0 2 5h5l-4 3 2 5-5-3-5 3 2-5-4-3h5z"/>` +
-    bulbs.map(([x, y], k) => `<circle class="ny-bulb b${k % 4}" cx="${x}" cy="${y}" r="1.9" fill="${COLS[k % 4]}"/>`).join("") + `</svg>`;
+  // 1.89: ёлка с 3 пушистыми ярусами (светлая левая сторона, тень справа), снег на лапах, золотая гирлянда, шары, звезда и горшок
+  const TIERS = [[6, 20, 7.5], [14, 31, 11], [24, 45, 15.5]];   // верх, низ, полуширина яруса
+  const f = n => +n.toFixed(2);
+  const tierSvg = ([t, b, w]) => {
+    const m = f(t + (b - t) * .6), x = k => f(20 + w * k), l = k => f(20 - w * k);
+    const body = `M20 ${t} L${x(.55)} ${m} L${x(.36)} ${m - .6} L${x(1)} ${b} Q${x(.5)} ${b + 2.4} 20 ${b + 1.2} Q${l(.5)} ${b + 2.4} ${l(1)} ${b} L${l(.36)} ${m - .6} L${l(.55)} ${m} Z`;
+    const lit = `M20 ${t} L${l(.55)} ${m} L${l(.36)} ${m - .6} L${l(1)} ${b} Q${l(.5)} ${b + 2.4} 20 ${b + 1.2} Z`;
+    const shade = `M20 ${t} L${x(.55)} ${m} L${x(.36)} ${m - .6} L${x(1)} ${b} Q${x(.5)} ${b + 2.4} 20 ${b + 1.2} Z`;
+    const twigs = [.25, .5, .75].map(k => `<path d="M${l(k * .7)} ${f(t + (b - t) * k)} l${f(-w * .18)} ${f((b - t) * .09)}M${x(k * .7)} ${f(t + (b - t) * k)} l${f(w * .18)} ${f((b - t) * .09)}" stroke="#0b3320" stroke-width=".5" opacity=".5" fill="none"/>`).join("");
+    const swag = `<path d="M${l(.8)} ${b - 3.2} Q20 ${b + .6} ${x(.8)} ${b - 3.2}" fill="none" stroke="#ffe08a" stroke-width=".9" stroke-linecap="round"/>`;
+    const snow = [[l(1), b], [x(1), b], [l(.55), m], [x(.55), m]].map(([cx, cy]) => `<ellipse cx="${cx}" cy="${cy - .3}" rx="1.6" ry=".9" fill="#f4fbff"/>`).join("");
+    return `<path fill="#17683d" d="${body}"/><path fill="#33a45f" opacity=".75" d="${lit}"/><path fill="#06251a" opacity=".28" d="${shade}"/>` + twigs + swag + snow + `<path fill="none" stroke="#0b3320" stroke-width=".7" stroke-linejoin="round" d="${body}"/>`;
+  };
+  const bulbs = [[15.5,16.6],[20,19],[24.5,16.6],[13.2,27.6],[20,30.2],[26.8,27.6],[9.6,41.6],[14.8,43.4],[20.4,44.2],[25.4,43.4],[30.6,41.6],[17,11],[23,10],[20,25.5]];
+  const star = (() => { const c = [20, 3.6], r1 = 4.8, r2 = 2; return "M" + Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? r2 : r1; return f(c[0] + r * Math.cos(a)) + " " + f(c[1] + r * Math.sin(a)); }).join(" L") + "Z"; })();
+  const tree = cls => `<svg class="ny-tree ${cls}" viewBox="0 -3 40 60">` +
+    `<ellipse cx="20" cy="55" rx="13" ry="1.7" fill="#000" opacity=".25"/>` +
+    `<path fill="#c23b3b" stroke="#5a1414" stroke-width=".6" d="M14.5 50.5h11l-1.3 5H15.8z"/><path fill="#7a4a28" stroke="#3d2412" stroke-width=".5" d="M17.8 46h4.4v5h-4.4z"/>` +
+    TIERS.map(tierSvg).join("") +
+    `<path class="ny-star" fill="#ffd54a" stroke="#b8860b" stroke-width=".4" stroke-linejoin="round" d="${star}"/>` +
+    bulbs.map(([x, y], k) => `<circle class="ny-bulb b${k % 4}" cx="${x}" cy="${y}" r="1.5" fill="${COLS[k % 4]}"/><circle cx="${f(x - .4)}" cy="${f(y - .4)}" r=".4" fill="#fff" opacity=".7"/>`).join("") + `</svg>`;
   const lights = n => `<div class="ny-lights">${"<i></i>".repeat(n)}</div>`;
   const flakes = n => Array.from({ length: n }, () => { const s = 2 + Math.random() * 3 | 0, d = 6 + Math.random() * 8;
     return `<b style="left:${(Math.random() * 100).toFixed(1)}%;width:${s}px;height:${s}px;animation-duration:${d.toFixed(1)}s;animation-delay:-${(Math.random() * d).toFixed(1)}s"></b>`; }).join("");
@@ -39,7 +57,31 @@
     return scene.dataset.zone || "line";
   };
   let cur = "";
-  const sync = () => { const l = loc(); if (l !== cur) { cur = l; deco.dataset.loc = l; } };
+  // подарок: раз за смену лежит в случайной зоне склада; клик — награда как у кухонного подарка, чуть меньше
+  const gift = document.createElement("button");
+  gift.type = "button"; gift.className = "ny-giftbox"; gift.hidden = true; gift.title = "🎁";
+  gift.innerHTML = "<i></i>"; deco.appendChild(gift);
+  const GK = "dpd_ny_gift", ZONES = ["line", "unload", "out"];
+  let gShift = -1, gZone = "line";
+  const claimed = () => { try { return localStorage.getItem(GK) === String(state.shiftsDone); } catch (e) { return false; } };
+  const sync = () => {
+    const l = loc(); if (l !== cur) { cur = l; deco.dataset.loc = l; }
+    if (state.shiftsDone !== gShift) {   // новая смена — новое место подарка
+      gShift = state.shiftsDone; gZone = ZONES[Math.random() * 3 | 0];
+      gift.style.left = (18 + Math.random() * 62).toFixed(0) + "%";
+    }
+    gift.hidden = claimed() || l !== gZone;
+  };
+  gift.addEventListener("click", () => {
+    if (claimed()) return;
+    try { localStorage.setItem(GK, String(state.shiftsDone)); } catch (e) {}
+    const m = Math.max(10, Math.round(taskReward() * 0.5));
+    earn(m); addXP(10); gift.hidden = true;
+    floatText("🎁 +" + money(m), gift, true);
+    if (typeof sfx === "function") sfx("achieve");
+    toast("🎁 Новогодний подарок: " + money(m));
+    save(false); requestRender();
+  });
   setInterval(sync, 500); sync();
 
   // ---------- музыка: короткие нотные строки [MIDI длительность], мелодии народные/в общественном достоянии ----------
@@ -84,19 +126,23 @@
   function stop() { clearInterval(timer); timer = 0; if (out) { out.disconnect(); out = null; } }
 
   const mk = (txt) => { const b = document.createElement("button"); b.type = "button"; b.className = "icon-btn ny-btn"; b.textContent = txt; return b; };
-  const btn = mk("🎵"), pick = mk("🎼");
+  const btn = mk("🎵"), prev = mk(""), nextB = mk("");
+  const arrow = d => `<svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="${d}"/></svg>`;
+  prev.innerHTML = arrow("M10 1v10L3 6zM1 1h2v10H1z"); nextB.innerHTML = arrow("M2 1v10l7-5zM8 1h2v10H8z");
+  prev.classList.add("ny-arrow"); nextB.classList.add("ny-arrow");
   const paint = () => { btn.classList.toggle("off", !on); btn.setAttribute("aria-pressed", on);
     btn.title = btn.ariaLabel = on ? "Выключить новогоднюю музыку" : "Включить новогоднюю музыку";
-    pick.title = pick.ariaLabel = "Трек: " + TRACKS[trk].name + " (нажми — следующий)"; };
+    prev.title = prev.ariaLabel = "Предыдущий трек"; nextB.title = nextB.ariaLabel = "Следующий трек: " + TRACKS[(trk + 1) % TRACKS.length].name; };
   btn.addEventListener("click", () => { on = !on; try { localStorage.setItem(K, on ? "1" : "0"); } catch (e) {} on ? start() : stop(); paint(); });
-  pick.addEventListener("click", () => {
-    trk = (trk + 1) % TRACKS.length; i = 0; next = 0;
+  const go = d => {
+    trk = (trk + d + TRACKS.length) % TRACKS.length; i = 0; next = 0;
     try { localStorage.setItem(KT, trk); } catch (e) {}
     if (!on) { on = true; try { localStorage.setItem(K, "1"); } catch (e) {} }
     start(); paint();
-    if (typeof toast === "function") toast("🎼 " + TRACKS[trk].name);
-  });
+    if (typeof toast === "function") toast("🎵 " + TRACKS[trk].name);
+  };
+  prev.addEventListener("click", () => go(-1)); nextB.addEventListener("click", () => go(1));
   paint();
-  const sb = $("soundBtn"); sb.before(btn); sb.before(pick);
-  ["pointerdown", "keydown"].forEach(ev => addEventListener(ev, e => { if (e.target !== btn && e.target !== pick) start(); }));
+  const sb = $("soundBtn"); sb.before(btn); sb.before(prev); sb.before(nextB);
+  ["pointerdown", "keydown"].forEach(ev => addEventListener(ev, e => { if (![btn, prev, nextB].includes(e.target)) start(); }));
 })();

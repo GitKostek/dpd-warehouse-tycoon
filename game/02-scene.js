@@ -216,7 +216,7 @@ function addPalletBox(type) {
   const b = document.createElement("i");
   b.className = `pbox-${type}`;
   $("palletStack").appendChild(b);
-  ++palletCount; palletDraw();
+  ++palletCount; palletDraw(); packerWork();
   if (palletCount < PALLET_SIZE) return;
   palletShipping = true;
   setTimeout(() => {
@@ -366,6 +366,24 @@ function initCrew() {
   crew.player.appendChild(tag);
   crew.player.dataset.tool = "scanner";
   placePlayer();
+  initPackers();
+}
+// 1.89: двое фасовщиков у паллеты: принимают посылки со спуска и ставят на паллету (только картинка — счётчики не трогают)
+const PACKERS = [{ x: 71.5, b: 1.5, look: 3 }, { x: 78, b: 4, look: 0 }];
+let packerTurn = 0;
+function initPackers() {
+  crew.packers = PACKERS.map((p, i) => {
+    const look = { ...CREW_LOOKS[p.look], vest: "#e9c548", skin: SKINS[(i + 2) % SKINS.length], pose: HM_POSES[i % HM_POSES.length] };
+    const el = makeMember("packer", hallMan(look));
+    el.style.cssText += `;left:${p.x}%;bottom:${p.b}%;width:${look.w + 6}px;margin-left:${-(look.w + 6) / 2}px;z-index:${5 + i}`;
+    return el;
+  });
+}
+function packerWork() {
+  const list = crew.packers || [];
+  if (!list.length || reduceMotion) return;
+  const el = list[packerTurn++ % list.length];
+  if (el.isConnected) { restartClass(el, "bend"); setTimeout(() => el.classList.remove("bend"), 520); }
 }
 function syncCrew(fromDoor) {
   const want = Math.min(D.workers, MAX_BOTS);

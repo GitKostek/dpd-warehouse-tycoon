@@ -1580,3 +1580,6 @@ body.in-office .belt-off-sign { display: none !important; }
 .fg-fin-bar s { position: absolute; inset: 0 auto 0 0; background: #ffd23a; text-decoration: none; animation: fgFinBar 7s linear forwards; }
 @keyframes fgFinBar { from { width: 100%; } to { width: 0; } }
 .fg-boss .bf-sp.full i { background: #5ee07a; animation: bfGlow .8s steps(2) infinite; }
+
+/* 1.89: фасовщики у паллеты — есть только когда куплена паллета */
+#scene:not(.eq-pallet) .crew-member.packer { display: none; }
