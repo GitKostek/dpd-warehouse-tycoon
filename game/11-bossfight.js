@@ -6,66 +6,122 @@
 // Шкала «Доволен» (хорошие ответы и чистые увороты) открывает «Договориться» — пощада с наградой ×1,25.
 const BF_BOSSES = ["norbid", "kacper"];
 const bfFor = info => BF_BOSSES.includes(info.id);
-const BF_MAX = 1000, BF_TIME = 38, BF_HEAT_DECAY = 3;
-const BFL = {
-  patience: ["ТЕРПЕНИЕ", "CIERPLIWOŚĆ"], pleased: ["ДОВОЛЕН", "ZADOWOLONY"], nerves: ["НЕРВЫ", "NERWY"], rhythm: ["РИТМ", "RYTM"],
-  slow: ["ПОМЕДЛЕННЕЕ!", "WOLNIEJ!"], unread: ["НЕ ЧИТАЕТ", "NIE CZYTA"],
-  deal: ["ДОГОВОРИТЬСЯ", "DOGADAJ SIĘ"], dealSay: ["Ладно. Работай.", "Dobra. Pracuj."],
-  ready: ["Готовься!", "Uwaga!"], dodgeTip: ["стрелки / WASD или тяни пальцем", "strzałki / WASD lub przeciągnij palcem"],
-  clean: ["ЧИСТО! −{n}", "CZYSTO! −{n}"], hurt: ["−{n} НЕРВОВ", "−{n} NERWÓW"], calm: ["+{n} ТЕРПЕНИЯ", "+{n} CIERPLIWOŚCI"],
-  phase2: ["ФАЗА II · {b} ЗЛИТСЯ", "FAZA II · {b} SIĘ ZŁOŚCI"], phase3: ["ФАЗА III · ПОСЛЕДНИЙ РЫВОК", "FAZA III · OSTATNI ZRYW"],
-  nervesOut: ["Нервы кончились…", "Nerwy puściły…"], spareToast: ["{b} отпустил тебя по-хорошему: премия ×1,25", "{b} puścił cię po dobroci: premia ×1,25"],
-  stopTip: ["СИНИЕ ЛУЧИ — ЗАМРИ", "NIEBIESKIE — STÓJ"],
-  a_parcels: ["ПОСЫЛКИ С ЛЕНТЫ", "PACZKI Z TAŚMY"], a_scan: ["ЛУЧИ СКАНЕРА", "PROMIENIE SKANERA"], a_phone: ["ЗВОНОК ДИРЕКТОРА", "TELEFON OD DYREKTORA"],
-  a_stop: ["STOP! ПЕРЕСЧЁТ", "STOP! PRZELICZENIE"], a_badge: ["ПРОПУСК НА ШНУРКЕ", "IDENTYFIKATOR NA SMYCZY"],
-  s_parcels: ["Лови пачки, {name}!", "Łap paczki, {name}!"], s_scan: ["Проверим сканером!", "Sprawdzimy skanerem!"], s_phone: ["Alo? Tak, dyrektor…", "Alo? Tak, dyrektor…"],
-  s_stop: ["STOP! Никому не двигаться!", "STOP! Nikt się nie rusza!"], s_badge: ["Смотри сюда, на пропуск!", "Patrz tu, na identyfikator!"],
-  // Kacper (1.80)
-  a_belt: ["КОНВЕЙЕР", "PRZENOŚNIK"], a_tasks: ["ЗАДАНИЯ НА ПЛАНШЕТАХ", "ZADANIA NA TABLETACH"], a_grin: ["УЛЫБКА С БРЕКЕТАМИ", "UŚMIECH Z APARATEM"],
-  s_belt: ["Лента не ждёт, {name}!", "Taśma nie czeka, {name}!"], s_tasks: ["Лови задания! Только нужные!", "Łap zadania! Tylko te dobre!"], s_grin: ["Хе-хе. Улыбнись, {name}!", "He-he. Uśmiechnij się, {name}!"],
-  beltTip: ["ЛЕНТА ТАЩИТ — ПЕРЕСКАКИВАЙ", "TAŚMA CIĄGNIE — PRZESKAKUJ"], tasksTip: ["ЗЕЛЁНЫЕ ЛОВИ · КРАСНЫЕ ОБХОДИ", "ZIELONE ŁAP · CZERWONE OMIJAJ"],
-  grinTip: ["ВСТАНЬ В ПРОСВЕТ МЕЖДУ ЗУБАМИ", "STAŃ W SZPARZE MIĘDZY ZĘBAMI"], caught: ["+{n} ЗАДАН.", "+{n} ZADAŃ"]
+const BF_MAX = 1000, BF_HEAT_DECAY = 3;
+// 1.83: все строки боя — в i18n.js (ключи bf_*)
+const bf$ = (k, v) => t("bf_" + k, v);
+// 1.84: «случай» — что попало на камеру и какая проверка из этого вытекает. Сейчас случай выбирается из темы начальника,
+// потом (живой склад) сюда подставится то, на чём начальник тебя поймал. test — проверка, lie — что добавится за враньё.
+const BF_CASES = {
+  norbid: [{ id: "phone", test: "stop", lie: "parcels" }, { id: "sit", test: "badge", lie: "scan" }, { id: "throw", test: "catch", lie: "scan" },
+    { id: "label", test: "scan", lie: "parcels" }, { id: "crush", test: "parcels", lie: "stop" }, { id: "sleep", test: "scan", lie: "badge" }],
+  kacper: [{ id: "cage", test: "sort", lie: "belt" }, { id: "sit", test: "belt", lie: "tasks" }, { id: "phone", test: "tasks", lie: "grin" },
+    { id: "throw", test: "catch", lie: "belt" }, { id: "tape", test: "grin", lie: "tasks" }, { id: "label", test: "tasks", lie: "belt" }]
 };
-const bf$ = (k, v) => {
-  const e = BFL[k]; let s = e ? (window.I18N && I18N.lang === "pl" ? e[1] : e[0]) : k;
-  if (v) s = s.replace(/\{(\w+)\}/g, (m, n) => (n in v ? v[n] : m));
-  return s;
-};
-const BF_PAT = {
-  norbid: [["parcels", "scan", "phone"], ["parcels", "scan", "stop", "phone"], ["parcels", "scan", "stop", "badge", "phone"]],
-  kacper: [["tasks", "belt", "rush"], ["tasks", "belt", "grin", "rush"], ["tasks", "belt", "grin", "parcels", "rush"]]
-};
-const BF_TIPS = { stop: "stopTip", belt: "beltTip", tasks: "tasksTip", grin: "grinTip" };
+// ответ → [урон по терпению, длина проверки ×, сложность +, злость +, добавить «вранью» атаку]
+const BF_ANS = { 3: [300, 0.55, -0.15, 0, false], 2: [220, 0.75, -0.05, 0, false], 1: [120, 0.9, 0, 0, false], 0: [40, 1, 0, 0, false],
+  "-1": [0, 1.15, 0.15, 1, false], "-2": [0, 1.3, 0.25, 2, true], to: [0, 1.15, 0.1, 1, true] };
+const BF_REPORT = [8, 7.5, 7];                                       // секунд на отчёт по кругам
+const BF_TIPS = { stop: "stopTip", belt: "beltTip", tasks: "tasksTip", grin: "grinTip", catch: "catchTip", sort: "sortTip" };
 let BF = null;
+// 1.83: игрок для заставки и портрета — тот же склад, что на линии: жёлтый жилет поверх тёмной кофты
+const BF_PLAYER = { style: "short", hair: "#3a2a20", skin: "#d6a37c", top: "hoodie", shirt: "#2e3440", sleeve: "#2e3440", pants: "#23272c", vest: "#f07a1f" };   // жилет оранжевый, как у всех на складе
+function bfFigure(o, key) {
+  const k = "bffig|" + key;
+  if (HM.url.has(k)) return HM.url.get(k);
+  const c = document.createElement("canvas"); c.width = 22; c.height = 47;
+  const x = c.getContext("2d"), d = x.createImageData(22, 47), out = {};
+  rgFrame(0, { ...RG_POSES[0], la: 2, ra: -2, le: 6, re: 6, out }, o, rgPalette(o), d.data, 0, 0, 22);
+  x.putImageData(d, 0, 0);
+  const h = out.head || [7, 0], f = document.createElement("canvas"); f.width = 12; f.height = 12;
+  f.getContext("2d").drawImage(c, Math.round(h[0]) - 2, Math.max(0, Math.round(h[1]) - 1), 12, 12, 0, 0, 12, 12);
+  const r = { url: c.toDataURL(), face: f.toDataURL() };
+  HM.url.set(k, r);
+  return r;
+}
+// Заставка VS: экран делится по диагонали, игрок слева, начальник справа, белая вспышка, «VS», наезд в бюро,
+// «РАУНД 1» → «НАЧАЛИ!». Пока она идёт, часы боя стоят (boss.intro), отчёты не летят. Тап или Enter — пропустить.
+function bfIntro(info, open) {
+  boss.intro = true;
+  const fig = bfFigure(BF_PLAYER, "player");
+  const el = document.createElement("div");
+  el.className = "vs";
+  el.innerHTML = `<i class="vs-half vs-l"></i><i class="vs-half vs-r"></i><i class="vs-cut"></i>
+    <div class="vs-fig vs-me"><img src="${fig.url}" alt=""><b>${escapeHtml(nm())}</b></div>
+    <div class="vs-fig vs-boss">${bossSVG(info.id, false, info.cycle)}<b>${escapeHtml(info.fullName)}</b></div>
+    <strong class="vs-vs">VS</strong>`;
+  document.body.appendChild(el);
+  el.querySelector(".vs-boss .boss-svg")?.setAttribute("data-mood", "angry");
+  let done = false;
+  const timers = [], later = (ms, fn) => timers.push(setTimeout(fn, reduceMotion ? Math.min(ms, 250) : ms));
+  const toOffice = () => {
+    if (done) return; done = true;
+    timers.forEach(clearTimeout);
+    window.removeEventListener("keydown", skipKey, true);
+    if (!boss.active) { el.remove(); boss.intro = false; return; }
+    open();
+    el.classList.add("zoom");
+    setTimeout(() => el.remove(), 480);
+    bfRoundCall(1);
+  };
+  const skipKey = e => { if (["Enter", "Space", "Escape", "KeyZ"].includes(e.code)) { e.preventDefault(); e.stopPropagation(); toOffice(); } };
+  el.addEventListener("pointerdown", toOffice);
+  window.addEventListener("keydown", skipKey, true);
+  sfx("whoosh");
+  later(60, () => el.classList.add("in"));
+  later(420, () => { el.classList.add("figs"); sfx("whoosh"); });
+  later(820, () => { el.classList.add("hit"); sfx("vs"); });
+  later(2300, toOffice);
+}
+// «РАУНД N» и «НАЧАЛИ!» поверх бюро; потом бой оживает
+function bfRoundCall(n, then = bfRoundStart) {
+  boss.intro = true;
+  const o = $("office");
+  const show = (text, cls, ms) => {
+    o.querySelector(".fg-call")?.remove();
+    o.insertAdjacentHTML("beforeend", `<b class="fg-call ${cls}">${escapeHtml(text)}</b>`);
+    setTimeout(() => o.querySelector(`.fg-call.${cls}`)?.remove(), ms);
+  };
+  const go = reduceMotion ? 300 : 1350;
+  setTimeout(() => { if (boss.active && office.on) { show(bf$("round", { n }), "round", 1200); sfx("round"); } }, reduceMotion ? 0 : 450);
+  setTimeout(() => { if (boss.active && office.on) { show(bf$("fight"), "go", 750); sfx("go"); } }, go + 200);
+  setTimeout(() => { boss.intro = false; boss.lastTick = performance.now(); if (BF && boss.active) then(); }, go + 400);
+}
 
 function bfStart() {
   if (!boss.active || !office.on) return;
   const info = bossInfo(), now = performance.now(), c = info.cycle;
   boss.v2 = true;
   boss.maxHp = BF_MAX; state.bossHp = BF_MAX;
-  boss.timeMax = BF_TIME; boss.endsAt = now + BF_TIME * 1000;
-  boss.nextMechAt = now + 6500;
+  boss.timeMax = 1e4; boss.endsAt = now + 1e7;                   // 1.84: общего таймера нет — бой идёт раундами
+  boss.nextMechAt = boss.nextAccuseAt = boss.nextTalkAt = Infinity;
   const maxN = 20 + 4 * c;
-  BF = { info, c, nerves: maxN, maxN, spare: 0, phase: 1, heat: 0, heatAt: now, slowAt: 0, turn: 0, raf: 0, keys: new Set(), dodge: null, deal: false };
+  BF = { info, c, nerves: maxN, maxN, spare: 0, anger: 0, heat: 0, heatAt: now, slowAt: 0, raf: 0, keys: new Set(), dodge: null,
+    round: 1, wins: [0, 0], stage: "intro", used: [], mod: null, kase: null };
   const o = $("office");
   o.querySelectorAll(".bf-el").forEach(e => e.remove());
   o.insertAdjacentHTML("beforeend", `
-    <div class="bf-hud bf-el" id="bfHud">
-      <div class="bf-who"><span class="bf-face">${bossSVG(info.id, true, c)}</span><b>${escapeHtml(info.fullName)}</b><em class="bf-pips" id="bfPhase"><i class="on"></i><i></i><i></i></em></div>
-      <div class="bf-bars">
-        <div class="bf-pat"><i id="bfP"></i><u style="left:50%"></u><u style="left:25%"></u><small><span>${bf$("patience")}</span><span id="bfPn"></span></small></div>
-        <div class="bf-sp" id="bfSpW"><i id="bfS"></i><small>${bf$("pleased")}</small></div>
+    <div class="bf-hud fg bf-el" id="bfHud">
+      <div class="fg-side fg-me">
+        <span class="fg-face"><img src="${bfFigure(BF_PLAYER, "player").face}" alt=""></span>
+        <div class="fg-col"><b class="fg-name">${escapeHtml(nm())}</b>
+          <div class="fg-bar"><i class="fg-lag" id="bfNl"></i><i class="fg-fill" id="bfN"></i></div>
+          <div class="fg-sub"><span>${bf$("nerves")}</span><span id="bfNn"></span><span class="fg-rounds"><u></u><u></u></span></div></div>
       </div>
-      <div class="bf-me"><b class="bf-time" id="bfT"></b><div class="bf-n"><i id="bfN"></i><small><span>${bf$("nerves")}</span><span id="bfNn"></span></small></div></div>
+      <div class="fg-mid"><b class="bf-time" id="bfT"></b><small class="fg-stage" id="bfStage"></small><em class="bf-pips" id="bfPhase"><i></i><i></i><i></i></em></div>
+      <div class="fg-side fg-boss">
+        <div class="fg-col"><b class="fg-name">${escapeHtml(info.fullName)}</b>
+          <div class="fg-bar"><i class="fg-lag" id="bfPl"></i><i class="fg-fill" id="bfP"></i><u style="right:50%"></u><u style="right:25%"></u></div>
+          <div class="fg-sub"><span class="fg-rounds"><u></u><u></u></span><span id="bfPn"></span><span>${bf$("patience")}</span></div>
+          <div class="fg-sp"><small>${bf$("pleased")}</small><div class="bf-sp" id="bfSpW"><i id="bfS"></i></div></div></div>
+        <span class="fg-face">${bossSVG(info.id, true, c)}</span>
+      </div>
     </div>
     <div class="bf-rh bf-el" id="bfRh"><span>${bf$("rhythm")}</span><i><s id="bfRhI"></s></i></div>
-    <button type="button" class="bf-deal bf-el" id="bfDeal" hidden><i></i>${bf$("deal")}</button>
     <div class="bf-warn bf-el" id="bfWarn" hidden><b>!</b><span id="bfWarnT"></span></div>
     <div class="bf-arena bf-el" id="bfArena" hidden><div class="bf-cage" id="bfCage"><b class="bf-plate" id="bfPlate"></b><i class="bf-timer"><s id="bfTm"></s></i><canvas id="bfCv"></canvas></div><small class="bf-tip" id="bfTip"></small></div>
     <b class="bf-banner bf-el" id="bfBanner" hidden></b><i class="bf-flash bf-el" id="bfFlash"></i>`);
   o.classList.add("bf2");
   document.body.classList.add("bf2-on");
-  $("bfDeal").addEventListener("click", bfSpare);
   o.addEventListener("pointerdown", bfPointer);
   window.addEventListener("keydown", bfKey, true);
   window.addEventListener("keyup", bfKeyUp, true);
@@ -89,7 +145,7 @@ function bfStop() {
 // урон отчёта: зависит от прокачки сканера, но мягко (×1…1,4)
 const bfUp = () => clamp(1 + 0.1 * Math.log2(Math.max(1, D.clickPower)), 1, 1.4);
 const bfTough = () => (BF ? 1 + 0.3 * BF.c : 1);                 // II и III круг — начальник терпеливее
-const bfClickDmg = () => Math.max(1, Math.round(7 * bfUp() / bfTough()));
+const bfClickDmg = () => Math.max(1, Math.round(22 * bfUp() / bfTough()));   // 1.84: отчёт — короткая фаза раунда, удар сильнее
 function bfHeatNow(now) {
   BF.heat = Math.max(0, BF.heat - (now - BF.heatAt) / 1000 * BF_HEAT_DECAY);
   BF.heatAt = now;
@@ -108,13 +164,149 @@ function bfRhythm(now) {
   return k;
 }
 // разбор записи с камер: кроме урона — «Доволен» и нервы
+// ---------- 1.84: раунд = запись с камеры → ответ → проверка → отчёт ----------
+function bfCase(info) {
+  const pool = (BF_CASES[info.id] || BF_CASES.norbid).filter(k => !BF.used.includes(k.id));
+  const k = pick(pool.length ? pool : BF_CASES[info.id] || BF_CASES.norbid);
+  BF.used.push(k.id);
+  return { ...k, source: "random" };          // source: "patrol" — когда начальник сам увидит промах (живой склад)
+}
+function bfRoundStart() {
+  if (!BF || !boss.active) return;
+  state.bossHp = BF_MAX;
+  BF.nerves = BF.maxN;
+  BF.barP = BF.barN = undefined;            // полоски снова полные, без белого стекания
+  BF.heat = 0; BF.mod = null;
+  BF.stage = "clip";
+  BF.kase = bfCase(BF.info);
+  boss.weakUntil = 0; actor.classList.remove("weak");
+  setMood(BF.anger >= 2 ? "angry" : "smug");
+  bfHud(performance.now());
+  office.timers.push(setTimeout(() => { if (BF && boss.active && BF.stage === "clip") startAccuse(BF.info, BF.kase.id); }, 250));
+}
+// ответ на запись: урон, «Доволен», злость и то, какой будет проверка
 function bfVerdict(key) {
   if (!BF) return;
   const sp = { 3: 34, 2: 22, 1: 10, 0: 0, "-1": -10, "-2": -20, to: -12 }[key] || 0;
-  const nv = { "-1": 2, "-2": 4, to: 3 }[key] || 0;
   BF.spare = clamp(BF.spare + (sp > 0 ? sp / (1 + 0.3 * BF.c) : sp), 0, 100);
-  if (nv) bfHurtN(nv);
+  const [dmg, durK, mAdd, anger, extra] = BF_ANS[key];
+  BF.mod = { durK, mAdd, extra, key };
+  const p = scenePoint($("bossBody"), 0.12);
+  if (dmg) {
+    const d = Math.round(dmg / bfTough());
+    setMood("worried");
+    throwReport(() => hitFx(d, "good"));
+    sfx(dmg >= 220 ? "win" : "rush");
+    damageBoss(d);
+    if (durK < 1) sceneNum(bf$("goodNote"), p.x, p.y + 30, "good");
+  } else {
+    setMood(anger ? "angry" : "smug");
+    sfx(anger ? "fail" : "block");
+    if (extra) sceneNum(bf$("lieNote"), p.x, p.y + 30, "bad");
+  }
+  if (anger) bfAnger(anger);
   bfHud(performance.now());
+  office.timers.push(setTimeout(() => {
+    if (!BF || !boss.active || BF.stage !== "clip") return;
+    $("ofScreen").hidden = true;
+    closeDialog();
+    BF.stage = "test";
+    const k = BF.kase, pats = [k.test];
+    if (BF.mod.extra && k.lie !== k.test) pats.push(k.lie);
+    bfDodge(pats);
+  }, reduceMotion ? 500 : 1500));
+}
+// злость — из-за вранья и тишины, а не из-за полоски: проверки жёстче, лицо злее
+function bfAnger(n) {
+  const was = BF.anger;
+  BF.anger = Math.min(4, BF.anger + n);
+  const o = $("office");
+  o.classList.toggle("bf-p2", BF.anger >= 2);
+  o.classList.toggle("bf-p3", BF.anger >= 4);
+  $("bfPhase").querySelectorAll("i").forEach((e, i) => e.classList.toggle("on", i < Math.min(3, BF.anger)));
+  if (BF.anger >= 2) actor.classList.add("rage");
+  if (was < 2 && BF.anger >= 2) { bfBanner(bf$("angry", { b: BF.info.name })); sfx("alarm"); bossSay(bossLine(BF.info, "rage"), 1800); }
+  else if (was < 4 && BF.anger >= 4) { bfBanner(bf$("furious", { b: BF.info.name })); sfx("alarm"); }
+}
+// отчёт: несколько секунд ритмичных кликов — единственное время, когда отчёты бьют
+function bfReport() {
+  if (!BF || !boss.active || BF.stage !== "test") return;
+  const now = performance.now(), dur = BF_REPORT[Math.min(2, BF.c)] * 1000;
+  BF.stage = "report";
+  BF.reportEnd = now + dur;
+  BF.winAt = now + dur * rand(0.25, 0.5);                 // один раз за отчёт начальник отвлекается — окно ×3
+  BF.heat = 0;
+  $("office").classList.add("bf-reporting");
+  const o = $("office");
+  o.querySelector(".fg-call")?.remove();
+  o.insertAdjacentHTML("beforeend", `<b class="fg-call go rep">${escapeHtml(bf$("report"))}</b>`);
+  setTimeout(() => o.querySelector(".fg-call.rep")?.remove(), 900);
+  sfx("go");
+  bfHud(now);
+}
+const bfCanHit = () => !!(BF && BF.stage === "report" && !BF.over);
+// раунд выигран: терпение кончилось (зовётся из damageBoss)
+function bfRoundWon() {
+  if (!BF || BF.stage === "end" || BF.stage === "finisher" || BF.over) return;
+  BF.stage = "end";
+  BF.wins[0]++;
+  bfRoundEndFx(true);
+  office.timers.push(setTimeout(() => { if (BF && boss.active) (BF.wins[0] >= 2 ? bfFinisher() : bfNextRound()); }, reduceMotion ? 600 : 1800));
+}
+function bfRoundLost(why) {
+  if (!BF || BF.stage === "end" || BF.over) return;
+  BF.stage = "end";
+  BF.lastWhy = why;
+  BF.wins[1]++;
+  bfRoundEndFx(false, why);
+  office.timers.push(setTimeout(() => { if (BF && boss.active) (BF.wins[1] >= 2 ? bfLose(why) : bfNextRound()); }, reduceMotion ? 600 : 2000));
+}
+function bfRoundEndFx(won, why) {
+  const o = $("office");
+  o.classList.remove("bf-reporting");
+  boss.weakUntil = 0; actor.classList.remove("weak");
+  closeDialog(); $("ofScreen").hidden = true;
+  const side = won ? ".fg-me" : ".fg-boss", u = $("bfHud").querySelectorAll(`${side} .fg-rounds u`);
+  const n = BF.wins[won ? 0 : 1] - 1;
+  if (u[n]) { u[n].classList.add("won"); restartClass(u[n], "pop"); }
+  o.querySelector(".fg-call")?.remove();
+  o.insertAdjacentHTML("beforeend", `<b class="fg-call ${won ? "you" : "lost"}">${escapeHtml(won ? bf$("roundYou") : bf$("roundBoss", { b: BF.info.name }))}${!won && why ? `<small>${escapeHtml(bf$(why === "nerves" ? "failNerves" : "failReport"))}</small>` : ""}</b>`);
+  setTimeout(() => o.querySelector(".fg-call.you, .fg-call.lost")?.remove(), 1700);
+  setMood(won ? "beaten" : "smug");
+  if (!won) bossSay(pick(BF.info.lines.win), 1800);
+  sfx(won ? "win" : "ko");
+  bfHud(performance.now());
+}
+function bfNextRound() {
+  BF.round++;
+  BF.stage = "intro";
+  bfRoundCall(BF.round);
+}
+// ---------- 1.84: добивание — «ПОДПИШИ ОТЧЁТ!»: дожать или договориться ----------
+function bfFinisher() {
+  BF.stage = "finisher";
+  boss.intro = true;                                    // часы стоят, отчёты не летят
+  setMood("worried");
+  const ok = BF.spare >= 50, o = $("office");
+  o.insertAdjacentHTML("beforeend", `<div class="fg-fin bf-el" id="bfFin">
+    <b class="fg-fin-t">${escapeHtml(bf$("fin"))}</b>
+    <div class="fg-sheet"><i></i><i></i><i></i><i></i><em id="bfStamp">${escapeHtml(bf$("signed"))}</em></div>
+    <div class="fg-fin-btns"><button type="button" class="fg-push" id="bfPush"><kbd>1</kbd>${escapeHtml(bf$("finPush"))}</button>
+    <button type="button" class="fg-dealb" id="bfDeal"${ok ? "" : " disabled"}><kbd>2</kbd>${escapeHtml(bf$("finDeal"))}${ok ? "" : `<small>${escapeHtml(bf$("finNeed", { n: Math.floor(BF.spare) }))}</small>`}</button></div>
+    <i class="fg-fin-bar"><s></s></i></div>`);
+  $("bfPush").addEventListener("click", bfFinish);
+  $("bfDeal").addEventListener("click", bfSpare);
+  sfx("round");
+  BF.finTimer = setTimeout(bfFinish, reduceMotion ? 4000 : 7000);          // не выбрал — дожимаешь
+}
+function bfFinish() {
+  if (!BF || BF.stage !== "finisher") return;
+  BF.stage = "over"; clearTimeout(BF.finTimer);
+  const fin = $("bfFin");
+  fin.classList.add("signed");
+  setMood("beaten");
+  sfx("vs");
+  setTimeout(() => { if (boss.active) { boss.intro = false; winBoss(1); } }, reduceMotion ? 300 : 1100);
 }
 function bfHurtN(n) {
   BF.nerves = Math.max(0, BF.nerves - n);
@@ -127,70 +319,63 @@ function bfHud(now) {
   if (!BF) return;
   if (now - (BF.visAt || 0) > 1000 && !BF.dodge) { BF.visAt = now; $("office").style.setProperty("--bf-vis", `${bfVis()}px`); }
   const hp = state.bossHp;
-  $("bfP").style.width = `${clamp(hp / BF_MAX * 100, 0, 100)}%`;
+  bfBar("P", clamp(hp / BF_MAX * 100, 0, 100));
   $("bfPn").textContent = `${Math.ceil(hp / 10)}%`;
   $("bfS").style.width = `${BF.spare}%`;
-  $("bfN").style.width = `${BF.nerves / BF.maxN * 100}%`;
+  bfBar("N", BF.nerves / BF.maxN * 100);
   $("bfNn").textContent = `${BF.nerves}/${BF.maxN}`;
-  const left = Math.max(0, Math.ceil((boss.endsAt - now) / 1000));
-  const T = $("bfT"); T.textContent = `${left}`; T.classList.toggle("low", left <= 8);
+  const T = $("bfT"), d = office.dlg;
+  let left = null, stage = BF.stage;
+  if (BF.stage === "report") left = Math.max(0, Math.ceil((BF.reportEnd - now) / 1000));
+  else if (d && d.phase === "choose" && d.t0) { left = Math.max(0, Math.ceil((d.t0 + d.time - now) / 1000)); stage = "answer"; }
+  T.textContent = left === null ? "·" : `${left}`; T.classList.toggle("low", left !== null && left <= 3);
+  const st = $("bfStage"), stT = ["clip", "answer", "test", "report"].includes(stage) ? bf$("stage_" + stage) : `${bf$("round", { n: BF.round })}`;
+  if (st.textContent !== stT) st.textContent = stT;
   const h = bfHeatNow(now);
   $("bfRhI").style.width = `${clamp(h / 7 * 100, 0, 100)}%`;
   $("bfRh").className = `bf-rh bf-el ${h > 5 ? "hot" : h > 3 ? "warm" : ""}`;
-  const ready = BF.spare >= 100;
-  if (ready !== BF.deal) { BF.deal = ready; $("bfDeal").hidden = !ready; $("bfSpW").classList.toggle("full", ready); if (ready) { sfx("event"); bossSay(bf$("dealSay"), 1600); } }
+  $("bfSpW").classList.toggle("full", BF.spare >= 50);
+}
+// 1.83: полоска как в файтинге — урон сначала белеет, потом белый кусок медленно стекает
+function bfBar(k, pct) {
+  const prev = BF["bar" + k];
+  if (prev === pct) return;
+  BF["bar" + k] = pct;
+  const fill = $("bf" + k), lag = $("bf" + k + "l");
+  fill.style.width = `${pct}%`;
+  if (prev === undefined || pct > prev) { lag.classList.remove("drain"); lag.style.width = `${pct}%`; return; }
+  lag.classList.remove("drain"); void lag.offsetWidth; lag.classList.add("drain");
+  lag.style.width = `${pct}%`;
+  if (k === "N") restartClass($("bfHud").querySelector(".fg-me"), "hit");
 }
 function bfBanner(text) {
   const b = $("bfBanner"); b.textContent = text; b.hidden = false; restartClass(b, "pop");
   setTimeout(() => { if (BF) b.hidden = true; }, 1700);
 }
 
-// вызывается из bossTick вместо старых приёмов
+// 1.83: проигрыш — экран темнеет, довольный начальник, «ПРОВЕРКА ПРОВАЛЕНА», потом старый failBoss()
+function bfLose(why) {
+  BF.over = true;
+  boss.intro = true;                                     // часы боя стоят
+  setMood("smug");
+  bossSay(pick(BF.info.lines.win), 2400);
+  const o = $("office");
+  o.insertAdjacentHTML("beforeend", `<div class="fg-lose bf-el"><span class="fg-lose-face">${bossSVG(BF.info.id, true, BF.c)}</span><b>${escapeHtml(bf$("failed"))}</b><small>${escapeHtml(bf$(why === "nerves" ? "failNerves" : "failReport"))}</small></div>`);
+  o.querySelector(".fg-lose .boss-svg")?.setAttribute("data-mood", "smug");
+  sfx("ko");
+  setTimeout(() => { if (boss.active) { boss.intro = false; failBoss(); } }, reduceMotion ? 900 : 2600);
+}
+
+// вызывается из bossTick: следит за отчётом, окном «отвлёкся» и концом раунда
 function bfTick(now) {
   if (!BF) return;
   const info = BF.info;
   bfHud(now);
-  if (BF.dodge) return;
-  if (now >= boss.endsAt) { failBoss(); return; }
-  if (BF.nerves <= 0) { bossSay(pick(info.lines.win), 2000); failBoss(); return; }
+  if (BF.dodge || BF.over || BF.stage !== "report") return;
   if (boss.weakUntil && now >= boss.weakUntil) { boss.weakUntil = 0; actor.classList.remove("weak"); updateActorHud(); requestRender(); }
-  const r = state.bossHp / BF_MAX;
-  if (BF.phase < 2 && r <= 0.5) { BF.phase = 2; bfPhase(bf$("phase2", { b: info.name })); }
-  if (BF.phase < 3 && r <= 0.25) { BF.phase = 3; bfPhase(bf$("phase3")); }
-  if (office.dlg || boss.weakUntil) return;
-  if (office.accused < accuseCount(info) && now >= boss.nextAccuseAt && boss.endsAt - now > 4000) { startAccuse(info); return; }
-  if (now >= boss.nextMechAt && boss.endsAt - now > 3500) {
-    const gap = (BF.phase === 1 ? rand(7000, 8500) : BF.phase === 2 ? rand(5600, 6600) : rand(4600, 5400)) - BF.c * 400;
-    boss.nextMechAt = now + gap;
-    boss.nextAccuseAt = Math.max(boss.nextAccuseAt, now + 3800);
-    bfAttack(info);
-    return;
-  }
-  if (now >= boss.nextTalkAt) {
-    if (now >= boss.bubbleUntil) bossSay(pick(info.lines.idle));
-    boss.nextTalkAt = now + rand(4200, 6500);
-  }
-}
-function bfPhase(text) {
-  const o = $("office");
-  o.classList.add(BF.phase === 2 ? "bf-p2" : "bf-p3");
-  $("bfPhase").querySelectorAll("i").forEach((e, i) => e.classList.toggle("on", i < BF.phase));
-  actor.classList.add("rage");
-  setMood("angry");
-  bfBanner(text);
-  sfx("alarm");
-  bossSay(bossLine(BF.info, "rage"), 1800);
-  boss.nextMechAt = Math.min(boss.nextMechAt, performance.now() + 2200);
-}
-function bfAttack(info) {
-  const list = (BF_PAT[info.id] || BF_PAT.norbid)[Math.min(2, BF.c)];
-  const pat = list[BF.turn % list.length];
-  BF.turn++;
-  // окно для урона, а не уворот: Norbid говорит с директором (через раз), Kacper отвечает в чате — отчёты бьют втрое
-  if (pat === "rush" || (pat === "phone" && BF.turn % 2 === 0)) { bossWeak(info); return; }
-  const pats = [pat];
-  if (BF.phase === 3) { const extra = list[(BF.turn + 1) % list.length]; if (extra !== pat && !["stop", "rush"].includes(extra) && pat !== "stop") pats.push(extra); }
-  bfDodge(pats);
+  if (BF.winAt && now >= BF.winAt) { BF.winAt = 0; bossWeak(info); }
+  if (now >= BF.reportEnd) { bfRoundLost("report"); return; }
+  if (now >= (BF.talkAt || 0) && now >= boss.bubbleUntil && !boss.weakUntil) { bossSay(pick(info.lines.idle), 1500); BF.talkAt = now + rand(3500, 5000); }
 }
 
 // ---------- испытание: уворачиваться коробкой DPD ----------
@@ -230,16 +415,20 @@ function bfDodgeRun() {
   $("bfTip").textContent = bf$(tip || "dodgeTip");
   $("bfArena").hidden = false;
   restartClass($("bfCage"), "pop");
-  const X = { c: BF.c, raged: BF.phase >= 2 };
-  const m = 1 + 0.15 * BF.c + (BF.phase - 1) * 0.12;
-  const dur = 3.8 + 0.4 * BF.c + (BF.phase === 3 ? 0.6 : 0);
+  const mod = BF.mod || { durK: 1, mAdd: 0 };
+  const X = { c: BF.c, raged: BF.anger >= 2 };
+  const m = Math.max(0.75, 1 + 0.15 * BF.c + 0.08 * BF.anger + mod.mAdd);
+  const dur = (4.2 + 0.4 * BF.c) * mod.durK;
   const soul = { x: W / 2 - 4, y: H / 2 - 3, w: 8, h: 7, inv: 0, moved: false, px: 0, py: 0 };
   d.soul = soul; d.S = S; d.phase = "run"; X.soul = soul;
   d.bul = []; d.caught = 0;
   const bul = d.bul, ev = [];
   pats.forEach(p => BF_ATK[p](ev, bul, W, H, m, dur, pats.length > 1, X));
   ev.sort((a, b) => a.at - b.at);
-  const dmgN = 3 + BF.c + (BF.phase === 3 ? 1 : 0);
+  const dmgN = 3 + BF.c + (BF.anger >= 4 ? 1 : 0);
+  X.sorted = () => { d.caught++; sfx("tick"); };
+  X.wrong = () => { if (soul.inv > 0) return; d.hits++; bfHurtN(dmgN); sfx("fail"); soul.inv = 0.9; };
+  X.drop = () => { d.hits++; bfHurtN(Math.max(2, dmgN - 1)); sfx("hit"); };
   let t = 0, last = performance.now();
   const frame = now => {
     if (!BF || BF.dodge !== d) return;
@@ -281,24 +470,25 @@ function bfDodgeEnd(d) {
   boss.dodge = false;
   boss.lastTick = performance.now();
   const p = scenePoint($("bossBody"), 0.12);
-  if (BF.nerves <= 0) { sceneNum(bf$("nervesOut"), p.x, p.y - 14, "bad"); return; }   // поражение — в bfTick
-  if (d.caught) {                                    // пойманные задания бьют в любом случае
-    const bonus = Math.round(9 * d.caught * bfUp() / bfTough());
+  if (BF.nerves <= 0) { sceneNum(bf$("nervesOut"), p.x, p.y - 14, "bad"); bfRoundLost("nerves"); return; }
+  if (d.caught) {                                    // пойманные / разложенные пачки бьют в любом случае
+    const bonus = Math.round(30 * d.caught * bfUp() / bfTough());
     BF.spare = clamp(BF.spare + 1.5 * d.caught, 0, 100);
     sceneNum(bf$("caught", { n: d.caught }), p.x, p.y - 54, "good");
     damageBoss(bonus);
-    if (!boss.active) return;
+    if (!boss.active || BF.stage !== "test") return;
   }
   if (!d.hits) {                                     // чисто: контратака и плюс к «Доволен»
-    const dmg = Math.round(80 * bfUp() / bfTough());
+    const dmg = Math.round(220 * bfUp() / bfTough());
     BF.spare = clamp(BF.spare + 12 / (1 + 0.3 * BF.c), 0, 100);
     setMood("worried");
     throwReport(() => hitFx(dmg, "good"));
     sceneNum(bf$("clean", { n: dmg }), p.x, p.y - 34, "good");
     sfx("win");
     damageBoss(dmg);
+    if (!boss.active || BF.stage !== "test") return;
   } else {                                           // попали: начальник доволен собой и успокаивается
-    const heal = 25 * d.hits;
+    const heal = 50 * d.hits;
     state.bossHp = Math.min(BF_MAX, state.bossHp + heal);
     setMood("smug");
     sceneNum(bf$("calm", { n: Math.round(heal / 10) + "%" }), p.x, p.y - 14, "bad");
@@ -306,6 +496,7 @@ function bfDodgeEnd(d) {
   }
   bfHud(performance.now());
   requestRender();
+  office.timers.push(setTimeout(bfReport, reduceMotion ? 300 : 800));
 }
 function bfDrawSoul(ctx, s) {
   const x = Math.round(s.x), y = Math.round(s.y);
@@ -315,7 +506,9 @@ function bfDrawSoul(ctx, s) {
   ctx.fillStyle = "#f2f2ee"; ctx.fillRect(x + 3, y + 1, 2, 5);
 }
 function bfSpare() {
-  if (!BF || !BF.deal || !boss.active || BF.dodge) return;
+  if (!BF || BF.stage !== "finisher" || BF.spare < 50 || !boss.active) return;
+  BF.stage = "over"; clearTimeout(BF.finTimer);
+  boss.intro = false;
   const name = BF.info.name;
   state.bossSpares = (state.bossSpares || 0) + 1;
   setMood("smug");
@@ -327,6 +520,11 @@ function bfSpare() {
 // ---------- управление в испытании ----------
 const BF_DIR = { ArrowLeft: "l", KeyA: "l", ArrowRight: "r", KeyD: "r", ArrowUp: "u", KeyW: "u", ArrowDown: "d", KeyS: "d" };
 function bfKey(e) {
+  if (BF && BF.stage === "finisher" && !e.repeat) {
+    if (e.code === "Digit1" || e.code === "Numpad1" || e.code === "Enter") { e.preventDefault(); e.stopPropagation(); bfFinish(); }
+    else if (e.code === "Digit2" || e.code === "Numpad2") { e.preventDefault(); e.stopPropagation(); bfSpare(); }
+    return;
+  }
   if (!BF || !BF.dodge) return;
   const dir = BF_DIR[e.code];
   if (!dir && e.code !== "Space" && e.code !== "Enter") return;
@@ -531,6 +729,77 @@ const BF_ATK = {
         },
         danger(s) { const inGap = s.x + 1 >= gx && s.x + s.w - 1 <= gx + gw; return inGap ? 0 : 1 + Math.abs(s.x + 4 - gx - gw / 2) / 20; },   // для тестового бота
         hit(s) { const jh = this.j * half; if (jh < 2) return false; const inGap = s.x + 1 >= gx && s.x + s.w - 1 <= gx + gw; return !inGap && (s.y + 1 < jh || s.y + s.h - 1 > H - jh); } });
+    } });
+  },
+  // 1.84 «бросок посылки»: начальник кидает пачки по дуге — лови все, упавшая на пол = ошибка
+  catch(ev, bul, W, H, m, dur, combo, X) {
+    for (let at = 0.35; at < dur - 1.1; at += (combo ? 0.95 : 0.6) / m) ev.push({ at, fn: t0 => {
+      const left = Math.random() < 0.5, w = 9, h = 7, warn = 0.4;
+      const y0 = 8 + Math.random() * 30, vx0 = (left ? 1 : -1) * (36 + Math.random() * 26) * m, vy0 = -(22 + Math.random() * 24) * m, g = 70 * m;
+      bul.push({ x: left ? -w : W, y: y0, vx: vx0, vy: vy0, good: true, dead: false, tn: t0,
+        upd(t, dt) { this.tn = t; if (t - t0 < warn) return; this.vy += g * dt; this.x += this.vx * dt; this.y += this.vy * dt;
+          if (this.x < -w - 2 || this.x > W + 2) this.dead = true;
+          if (this.y > H - h) { this.dead = true; if (X.drop) X.drop(); } },
+        draw(c, t) {
+          if (t - t0 < warn) { if (blink(t)) { c.fillStyle = "#5ee07a"; c.fillRect(left ? 1 : W - 4, Math.round(y0), 3, 3); } return; }
+          const Xp = Math.round(this.x), Y = Math.round(this.y);
+          c.fillStyle = "#3a2716"; c.fillRect(Xp, Y, w, h); c.fillStyle = "#b8874f"; c.fillRect(Xp + 1, Y + 1, w - 2, h - 2);
+          c.fillStyle = "#d9b07a"; c.fillRect(Xp + 3, Y + 1, 2, h - 2);
+          c.fillStyle = "#dc0032"; c.fillRect(Xp + 1, Y + 1, 2, 2);
+          if (this.y > H - 22 && blink(t)) { c.fillStyle = "#ff3344"; c.fillRect(Xp + 3, H - 2, 3, 2); }   // сейчас упадёт
+        },
+        hit(s) { return this.tn - t0 >= warn && ovl(s, this.x, this.y, w, h); } });
+    } });
+  },
+  // 1.84 «не та града»: возьми пачку (коснись) и отнеси в граду её цвета внизу; не туда — ошибка; летят «срочные» планшеты
+  sort(ev, bul, W, H, m, dur, combo, X) {
+    const cols = ["#dc0032", "#ffd23a", "#3f7bd8"], bw = W / 3, bh = 13;
+    ev.push({ at: 0, fn: () => bul.push({ dead: false, hit: () => false,
+      upd() {
+        const s = X.soul, c = X.carry;
+        if (!c || !s || s.y + s.h < H - bh + 2) return;
+        const zone = clamp(Math.floor((s.x + 4) / bw), 0, 2);
+        c.dead = true; X.carry = null;
+        if (zone === c.col) X.sorted(); else X.wrong();
+        this.flash = { zone, ok: zone === c.col, t: performance.now() };
+      },
+      draw(c) {
+        for (let i = 0; i < 3; i++) {
+          const x = Math.round(i * bw);
+          c.fillStyle = "#2a2f34"; c.fillRect(x + 1, H - bh, Math.round(bw) - 2, bh);
+          c.fillStyle = cols[i]; c.fillRect(x + 1, H - bh, Math.round(bw) - 2, 3);
+          c.fillStyle = "#1a1d20"; for (let k = x + 4; k < x + bw - 2; k += 5) c.fillRect(k, H - bh + 4, 1, bh - 4);   // сетка грады
+        }
+        const f = this.flash;
+        if (f && performance.now() - f.t < 300) { c.fillStyle = f.ok ? "rgba(94,224,122,.5)" : "rgba(255,51,68,.55)"; c.fillRect(Math.round(f.zone * bw) + 1, H - bh, Math.round(bw) - 2, bh); }
+      } }) });
+    for (let at = 0.3; at < dur - 1.2; at += (combo ? 1.2 : 0.75) / m) ev.push({ at, fn: () => {
+      const col = Math.floor(Math.random() * 3), w = 9, h = 7;
+      bul.push({ x: 6 + Math.random() * (W - 20), y: -h, col, dead: false, carried: false, land: 0,
+        upd(t, dt) {
+          const s = X.soul;
+          if (this.carried) { this.x = s.x - 0.5; this.y = s.y - h + 1; return; }
+          if (!X.carry && s && ovl(s, this.x, this.y, w, h)) { this.carried = true; X.carry = this; sfx("count"); return; }
+          if (this.y < H - bh - h - 1) this.y += 14 * m * dt; else if (!this.land) this.land = t; else if (t - this.land > 1.4) this.dead = true;
+        },
+        draw(c, t) {
+          if (this.land && blink(t)) return;
+          const Xp = Math.round(this.x), Y = Math.round(this.y);
+          c.fillStyle = "#3a2716"; c.fillRect(Xp, Y, w, h); c.fillStyle = "#b8874f"; c.fillRect(Xp + 1, Y + 1, w - 2, h - 2);
+          c.fillStyle = cols[col]; c.fillRect(Xp + 2, Y + 2, 5, 3);
+        },
+        hit: () => false });
+    } });
+    for (let at = 1.0; at < dur - 0.8; at += (combo ? 2.2 : 1.5) / m) ev.push({ at, fn: t0 => {   // «срочно!» — красный планшет поперёк
+      const left = Math.random() < 0.5, y = 10 + Math.random() * (H - bh - 26), v = (left ? 1 : -1) * 44 * m, w = 7, h = 9, warn = 0.45;
+      bul.push({ x: left ? -w : W, dead: false, tn: t0,
+        upd(t, dt) { this.tn = t; if (t - t0 < warn) return; this.x += v * dt; if (this.x < -w - 2 || this.x > W + 2) this.dead = true; },
+        draw(c, t) {
+          if (t - t0 < warn) { if (blink(t)) { c.fillStyle = "#ff3344"; c.fillRect(left ? 1 : W - 4, Math.round(y + 3), 3, 3); } return; }
+          const Xp = Math.round(this.x); c.fillStyle = "#3a2716"; c.fillRect(Xp, y, w, h); c.fillStyle = "#8a6136"; c.fillRect(Xp + 1, y + 1, w - 2, h - 2);
+          c.fillStyle = "#e0233b"; c.fillRect(Xp + 2, y + 3, 3, 3);
+        },
+        hit(s) { return this.tn - t0 >= warn && ovl(s, this.x, y, w, h); } });
     } });
   }
 };

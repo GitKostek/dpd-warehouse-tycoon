@@ -14,7 +14,7 @@ const $ = id => document.getElementById(id);
 const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
 const SAVE_KEY = "dpd-warehouse-tycoon-v1";
 const SAVE_VERSION = 4;
-const BUILD = "1.82.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+const BUILD = "1.84.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
 const CODE_PREFIX = "DPDWT2:";
 const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
 const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
@@ -1539,6 +1539,12 @@ const SFX = {
   tick: () => { noise(0, 0.09, 0.04, 3200, 2, "bandpass", 1800); tone(1400, 0.02, 0.03, "sine", 0.012); },       // галочка карандашом
   count: () => tone(jit(1500, 0.05), 0, 0.025, "square", 0.01),
   bell: () => { bell(880, 0, 0.05, 1.4); bell(1109, 0.12, 0.035, 1.3); bell(1319, 0.24, 0.03, 1.2); },          // смена началась
+  // 1.83: бой как в файтинге
+  whoosh: () => noise(0, 0.28, 0.05, 400, 1.2, "bandpass", 3200),
+  vs: () => { tone(55, 0, 0.7, "sine", 0.13, 32); tone(110, 0, 0.22, "square", 0.03, 55); noise(0, 0.55, 0.08, 320, 0.7, "lowpass"); noise(0, 0.22, 0.05, 3200, 0.9, "highpass"); },
+  round: () => { tone(196, 0, 0.32, "square", 0.03); tone(262, 0.16, 0.42, "square", 0.03); bell(523, 0.16, 0.04, 0.9); },
+  go: () => { tone(392, 0, 0.1, "square", 0.04); tone(784, 0.09, 0.34, "square", 0.04); noise(0.09, 0.22, 0.045, 2600, 1); tone(60, 0.09, 0.3, "sine", 0.08, 40); },
+  ko: () => { tone(98, 0, 1, "sawtooth", 0.035, 46); tone(73, 0.15, 0.9, "sine", 0.06, 40); noise(0, 0.7, 0.05, 260, 0.7, "lowpass"); },
   cheer: () => { for (let k = 0; k < 8; k++) noise(k * 0.05, 0.35, 0.02, jit(900, 0.6), 2); tone(392, 0.1, 0.25, "triangle", 0.02, 440); }
 };
 function sfx(name) { if (!state.sound) return; try { SFX[name] && SFX[name](); } catch (e) { /* audio is optional */ } }

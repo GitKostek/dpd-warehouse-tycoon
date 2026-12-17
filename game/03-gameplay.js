@@ -405,7 +405,7 @@ function startBoss() {
   showActor(info);
   // приходит на линию и зовёт к себе в бюро; бой начинается там
   office.timers.push(setTimeout(() => { if (boss.active) bossSay(pick(t("of_call").split("|")), 2200); }, 650));
-  office.timers.push(setTimeout(() => { openOffice(); if (bfFor(info)) bfStart(); }, reduceMotion ? 400 : 2500));   // 1.79: Norbid — новый бой в бюро
+  office.timers.push(setTimeout(() => { if (bfFor(info)) bfIntro(info, () => { openOffice(); bfStart(); }); else openOffice(); }, reduceMotion ? 400 : 2500));   // 1.83: Norbid и Kacper — заставка VS, потом бой в бюро
   log(t("log_boss_start", { b: info.fullName }), "EVENT");
   sfx("alarm");
   const r = sceneRect();
@@ -454,11 +454,12 @@ function hitBlocked(now) {
 function attackBoss() {
   if (!boss.active || boss.exiting || boss.calling) return;
   if (office.dlg) { restartClass($("ofDlg"), "nudge"); return; }   // сначала ответь
-  if (boss.dodge) return;                                          // 1.79: идёт испытание — уворачивайся
+  if (boss.dodge || boss.intro) return;                            // 1.79: идёт испытание — уворачивайся; 1.83: или заставка
+  if (boss.v2 && !bfCanHit()) return;                              // 1.84: отчёты бьют только в своей фазе раунда
   playerSwing();
   const now = performance.now();
   if (hitBlocked(now)) return;
-  const weak = weakOn(now), dmg = boss.v2 ? Math.round(bossDamage() * (weak ? 3 : 1) * bfRhythm(now)) : bossDamage() * (weak ? 3 : 1);
+  const weak = weakOn(now), dmg = boss.v2 ? Math.round(bossDamage() * (weak ? 2 : 1) * bfRhythm(now)) : bossDamage() * (weak ? 3 : 1);   // 1.84: в раунде окно ×2
   if (!dmg) { sfx("block"); return; }
   throwReport(() => hitFx(dmg, weak ? "good" : ""));
   sfx("throw");
@@ -472,7 +473,7 @@ function damageBoss(dmg) {
     boss.saidLow = true;
     bossSay(pick(bossInfo().lines.low));
   }
-  if (state.bossHp <= 0) winBoss();
+  if (state.bossHp <= 0) { if (boss.v2) bfRoundWon(); else winBoss(); }   // 1.84: в новом бою — конец раунда
   requestRender();
 }
 
@@ -675,9 +676,10 @@ function bossTick(now) {
   const raw = boss.lastTick ? now - boss.lastTick : 0;
   const dt = Math.min(0.25, raw / 1000);
   boss.lastTick = now;
-  if (office.dlg || boss.dodge) {                     // пока идёт разбор записи или испытание, часы боя стоят
+  if (office.dlg || boss.dodge || boss.intro) {      // разбор записи, испытание, заставка — часы боя стоят
     boss.endsAt += raw; boss.nextMechAt += raw; boss.nextTalkAt += raw;
-    if (boss.v2 && office.dlg) bfTick(now);
+    if (boss.v2 && office.dlg && !boss.intro) bfTick(now);
+    if (boss.v2 && boss.intro && BF) bfHud(now);
     return;
   }
   if (boss.v2) { bfTick(now); return; }               // 1.79: свой распорядок приёмов
@@ -764,6 +766,7 @@ function leaveFight(delay) {
 }
 function cancelFight() {
   bfStop();
+  document.querySelector(".vs")?.remove();
   if (boss.active || boss.exiting) endFightCommon();
   closeOffice(true);
   boss = newBossRun();

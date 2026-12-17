@@ -189,9 +189,9 @@ function playerSay(text, ms = 1700) {
   clearTimeout(office.sayTimer);
   office.sayTimer = setTimeout(() => { el.hidden = true; }, ms);
 }
-function startAccuse(info) {
+function startAccuse(info, forced) {
   const pool = ACCUSE.filter(a => !office.used.includes(a.id));
-  const a = pick(pool.length ? pool : ACCUSE);
+  const a = (forced && ACCUSE.find(x => x.id === forced)) || pick(pool.length ? pool : ACCUSE);   // 1.84: раунд задаёт «случай»
   office.used.push(a.id);
   office.accused++;
   let answers = a.ans.map(x => ({ ...x, score: x.s ?? (EXCUSE_SCORE[info.id] || EXCUSE_SCORE.norbid)[x.type] ?? 0 }));
@@ -229,6 +229,7 @@ function openChoices() {
   box.hidden = false;
   restartClass(box, "show");
   d.phase = "choose";
+  d.t0 = performance.now();
   d.timer = setTimeout(() => answerPick(-1), d.time);
   requestRender();
 }
@@ -256,8 +257,7 @@ function verdict(ans) {
   if (!boss.active || !office.dlg) return;
   const key = ans ? String(clamp(ans.score, -2, 3)) : "to";
   const [k, kind, vd, rx] = VERDICT[key];
-  const u = boss.v2 ? Math.round(12 / (1 + 0.25 * bossInfo().cycle)) : bossDamage();                 // 1.79: в новом бою разбор бьёт до 19% терпения
-  if (boss.v2) bfVerdict(key);
+  const u = bossDamage();
   const v = $("ofVerdict");
   v.textContent = t(vd);
   v.className = `of-verdict ${kind}`;
@@ -265,6 +265,7 @@ function verdict(ans) {
   restartClass(v, "pop");
   office.timers.push(setTimeout(() => { v.hidden = true; }, 1300));
   bossSay(fillName(pick(t(rx).split("|"))), 1800);
+  if (boss.v2) { bfVerdict(key); requestRender(); return; }   // 1.84: дальше — проверка, её запускает бой
   if (k > 0) {
     setMood("worried");
     throwReport(() => hitFx(k * u, "good"));
