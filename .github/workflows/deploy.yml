@@ -1,11 +1,10 @@
-# Публикует сайт из zip-архива: загрузи zip в корень репозитория — сайт обновится сам.
-# Берётся zip из последнего коммита (или самая свежая версия по имени), распаковывается
-# и выкладывается на GitHub Pages. Распакованные файлы в репозиторий не коммитятся.
-name: Deploy site from zip
+# Публикует игру на GitHub Pages прямо из файлов репозитория (zip больше не нужен).
+# Запускается сам после каждой загрузки файлов в main.
+name: Deploy site
 
 on:
   push:
-    branches: [main, master]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -15,46 +14,49 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.first.outputs.page_url || steps.second.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - uses: actions/checkout@v7
 
-      - name: Unpack the newest zip
+      - name: Collect site files
         run: |
-          ZIP=$(git log -1 --name-only --pretty=format: --diff-filter=AM -- '*.zip' | grep -v '^$' | head -n 1)
-          if [ -z "$ZIP" ] || [ ! -f "$ZIP" ]; then
-            ZIP=$(ls -1 *.zip 2>/dev/null | sort -V | tail -n 1)
-          fi
-          if [ -z "$ZIP" ]; then
-            echo "::error::В корне репозитория нет zip-архива"
-            exit 1
-          fi
-          echo "Публикую: $ZIP"
-          mkdir -p unpacked _site
-          unzip -q -o "$ZIP" -d unpacked
-          INDEX=$(find unpacked -name index.html | awk '{ print length, $0 }' | sort -n | head -n 1 | cut -d' ' -f2-)
-          if [ -z "$INDEX" ]; then
-            echo "::error::В архиве нет index.html"
-            exit 1
-          fi
-          cp -r "$(dirname "$INDEX")"/. _site/
-          touch _site/.nojekyll
-          ls -la _site
+          mkdir -p "$RUNNER_TEMP/site"
+          rsync -a \
+            --exclude='.git' --exclude='.github' --exclude='/tools' \
+            --exclude='*.zip' --exclude='*.py' --exclude='*.sh' --exclude='*.md' \
+            --exclude='firestore.rules' \
+            ./ "$RUNNER_TEMP/site/"
+          test -f "$RUNNER_TEMP/site/index.html"
+          echo "Публикую версию:"
+          cat "$RUNNER_TEMP/site/version.json"
 
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
-          path: _site
+          path: ${{ runner.temp }}/site
 
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      # GitHub иногда не сразу видит только что загруженный архив сайта.
+      - name: Wait for the artifact
+        run: sleep 10
+
+      - name: Deploy
+        id: first
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+
+      - name: Wait before retry
+        if: steps.first.outcome == 'failure'
+        run: sleep 45
+
+      - name: Deploy (second try)
+        id: second
+        if: steps.first.outcome == 'failure'
+        uses: actions/deploy-pages@v5
