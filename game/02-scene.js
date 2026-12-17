@@ -369,7 +369,7 @@ function initCrew() {
   initPackers();
 }
 // 1.89: двое фасовщиков у паллеты: принимают посылки со спуска и ставят на паллету (только картинка — счётчики не трогают)
-const PACKERS = [{ x: 75.5, b: 4.6, look: 3 }, { x: 90.5, b: 11.5, look: 0, back: true }];   // 1.97: второй — за спуском справа, снимает пачки с другой стороны   // 1.95: у нижнего конца спуска, вдоль ленты — принимают посылки и ставят на паллету
+const PACKERS = [{ x: 75.5, b: 4.6, look: 3 }, { x: 80.5, b: 9.5, look: 0, back: true }];   // 1.98: второй — напротив первого, за спуском (ноги закрыты спуском, .behind-chute)   // 1.95: у нижнего конца спуска, вдоль ленты — принимают посылки и ставят на паллету
 let packerTurn = 0;
 function initPackers() {
   $("packers")?.replaceChildren();                    // 1.96: при пересборке бригады (сброс) — без двойников
@@ -378,11 +378,32 @@ function initPackers() {
     // 1.96: свой слой над передним планом лент (.pl-conv), иначе спуск рисуется поверх голов
     let box = $("packers");
     if (!box) { box = document.createElement("div"); box.id = "packers"; box.className = "crew packers-layer"; box.setAttribute("aria-hidden", "true"); scene.querySelector(".pl-conv").after(box); }
-    const el = makeMember("packer" + (p.back ? " face-left" : ""), hallMan(look), p.back ? $("crew") : box);   // за лентой — в общем слое, лента его закрывает
+    // за спуском: в общем слое его голову закрыло бы кольцо — поэтому слой верхний, а ноги «прячет» спуск (обрезка снизу в CSS)
+    const el = makeMember("packer" + (p.back ? " face-left behind-chute" : ""), hallMan(look), box);
     el.style.cssText += `;left:${p.x}%;bottom:${p.b}%;width:${look.w + 6}px;margin-left:${-(look.w + 6) / 2}px;z-index:${30 + i}`;
     return el;
   });
 }
+// 1.99: фасовщик за спуском нарисован поверх лент (иначе голову закрывает кольцо), поэтому серую полосу спуска «вырезаем»
+// из него по диагонали: видно и тело над лентой, и стопы под ней. Линия спуска — в долях сцены (верхний край у x 0.781,
+// наклон 0.765, толщина 0.0205 высоты), пересчёт при смене размера.
+const CHUTE = { x0: 0.781, y0: 0.8432, k: 0.765, t: 0.0205 };
+function packerClip() {
+  const el = scene.querySelector(".crew-member.behind-chute");
+  if (!el) return;
+  const sr = scene.getBoundingClientRect(), er = el.getBoundingClientRect();
+  if (!sr.width || !er.width) return;
+  const key = `${sr.width}|${sr.height}|${er.left - sr.left}|${er.top - sr.top}|${er.width}|${er.height}`;
+  if (el.dataset.ck === key) return;
+  el.dataset.ck = key;
+  const yAt = px => (sr.top + (CHUTE.y0 + CHUTE.k * ((px - sr.left) / sr.width - CHUTE.x0)) * sr.height - er.top) / er.height * 100;
+  const L = er.left - er.width * 0.4, R = er.right + er.width * 0.4, t = CHUTE.t * sr.height / er.height * 100;
+  const tl = yAt(L), tr = yAt(R), f = n => n.toFixed(2) + "%";
+  // контур с «щелью» по левому краю: верх → правый край до ленты → по ленте влево → ниже ленты → вправо → низ
+  el.style.clipPath = `polygon(-40% -30%, 140% -30%, 140% ${f(tr)}, -40% ${f(tl)}, -40% ${f(tl + t)}, 140% ${f(tr + t)}, 140% 130%, -40% 130%)`;
+}
+setInterval(packerClip, 700);
+window.addEventListener("resize", () => setTimeout(packerClip, 50));
 function packerWork() {
   const list = crew.packers || [];
   if (!list.length || reduceMotion) return;

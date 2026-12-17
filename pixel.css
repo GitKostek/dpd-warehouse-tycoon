@@ -1598,3 +1598,5 @@ body.in-office .belt-off-sign { display: none !important; }
 /* 1.96: фасовщики у спуска — поверх ленты (слой над .pl-conv) */
 #scene .packers-layer { z-index: 3; }
 #scene[data-zone="unload"] .packers-layer, #scene[data-zone="out"] .packers-layer { visibility: hidden; }
+/* 1.98: фасовщик за спуском — видна только верхняя половина, ноги за лентой */
+/* 1.99: обрезка по диагонали спуска — packerClip() в game/02-scene.js */
