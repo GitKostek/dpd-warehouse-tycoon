@@ -10,6 +10,22 @@
   // key: [русский, polski]
   const S = {
     // ---- шапка, меню, панели ----
+    news_btn: ["Что нового", "Co nowego"],
+    news_ver: ["Обновление", "Aktualizacja"],
+    news_open: ["Вскрыть посылку", "Otwórz paczkę"],
+    news_go: ["На смену", "Na zmianę"],
+    news_to: ["Получатель", "Odbiorca"],
+    news_from: ["Отправитель", "Nadawca"],
+    news_h: ["Склад переехал", "Magazyn po przeprowadzce"],
+    news_1: ["Склад крупнее, всё нужное рядом", "Większy magazyn, wszystko pod ręką"],
+    news_1s: ["На компьютере больше не надо листать страницу: улучшения, начальство и цели — вкладками справа.", "Na komputerze nie trzeba już przewijać strony: ulepszenia, szefowie i cele są w zakładkach po prawej."],
+    news_2: ["У каждой посылки своя этикетка", "Każda paczka ma własną etykietę"],
+    news_2s: ["Город, вес, штрихкод. Срочные, хрупкие и потерянные видно сразу.", "Miasto, waga, kod kreskowy. Pilne, kruche i zgubione widać od razu."],
+    news_3: ["Ночной свет и порядок в цеху", "Nocne światło i porządek na hali"],
+    news_3s: ["Снег больше не идёт под крышей, лишние ёлки убраны с прохода.", "Śnieg nie pada już pod dachem, zbędne choinki zniknęły z przejścia."],
+    news_4: ["Прогресс на месте", "Postęp został zachowany"],
+    news_4s: ["Деньги, уровень, оборудование и рекорды сохранились.", "Pieniądze, poziom, sprzęt i rekordy zostały."],
+    tag_fragile: ["Хрупкое", "Ostrożnie"], tag_heavy: ["Тяжёлое", "Ciężkie"], tag_express: ["Срочно", "Pilne"], tag_lost: ["Потеряна", "Zgubiona"],
     skip_link: ["К сортировочной линии", "Do linii sortowania"],
     brand_aria: ["DPD Warehouse Tycoon — наверх", "DPD Warehouse Tycoon — do góry"],
     status_active: ["Склад активен", "Magazyn aktywny"],
