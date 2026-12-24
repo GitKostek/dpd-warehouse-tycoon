@@ -14,7 +14,7 @@ const $ = id => document.getElementById(id);
 const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
 const SAVE_KEY = "dpd-warehouse-tycoon-v1";
 const SAVE_VERSION = 4;
-const BUILD = "1.99.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+const BUILD = "2.0.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
 const CODE_PREFIX = "DPDWT2:";
 const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
 const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00

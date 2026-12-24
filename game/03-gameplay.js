@@ -37,6 +37,7 @@ function chooseParcel() {
   restartClass(ic, "pop");
   $("parcelName").textContent = currentParcel.name;
   $("parcelInfo").textContent = currentParcel.info;
+  if (window.DPDLabel) window.DPDLabel(currentParcel.id);   // 2.0: этикетка посылки (13-v2.js)
 }
 
 const clickReward = () => currentParcel.pay * D.clickPower * PAY * eventMult() * comboMult() * (state.energyBuff ? ENERGY_MULT : 1);

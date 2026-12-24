@@ -968,7 +968,8 @@ function runIntro() {
 
 // 1.93: каждый заход — новая смена, и начинается она с планёрки (в конце планёрки — выбор участка и новые роли).
 // Всё, что зовёт файлы 11–12, — через setTimeout: на этой строке они ещё не подключены.
-const bootBriefing = () => setTimeout(() => { if (!brk && !briefing && !outro && !introActive && !rolePick) startBriefing(); }, 700);
+const bootBriefing = () => setTimeout(() => { if (!window.DPDNewsOpen && !brk && !briefing && !outro && !introActive && !rolePick) startBriefing(); }, 700);
+window.DPDReturning = state.introDone;   // 2.0: «Что нового» показываем только тем, кто уже играл
 if (!state.introDone) setTimeout(runIntro, 0);
 else if (KEEP_SHIFT) { if (!state.rolesSeen && openRoles().length > 1) setTimeout(() => { if (!briefing && !rolePick) showRolePick("new"); }, 1200); }
 else if (!offline) bootBriefing();

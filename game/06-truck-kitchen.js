@@ -940,7 +940,6 @@ function placeZoneTabs() {
 const tabsQuery = window.matchMedia ? matchMedia("(max-width: 800px)") : { matches: false };
 const mobileTabs = () => tabsQuery.matches;
 function renderMobileHud() {
-  if (!mobileTabs()) return;
   $("tbMoney").textContent = money(state.money);
   $("tbRate").textContent = $("incomeRate").textContent;
   $("tbClock").textContent = gameClock();
