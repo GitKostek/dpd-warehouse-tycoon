@@ -58,6 +58,11 @@ function updateEquip() {
 }
 function updateUpgrades() {
   updateEquip();
+  // 2.2: из закрытых видны только две ближайшие, остальные — одной строкой
+  let shut = 0; const rest = UPGRADES.filter((u, i) => isLocked(i)).length - 2;
+  UPGRADES.forEach((u, i) => { const far = isLocked(i) && ++shut > 2; if (upgradeRows[i].row.hidden !== far) upgradeRows[i].row.hidden = far; });
+  let more = $("upgMore"); if (!more) { more = document.createElement("p"); more.id = "upgMore"; $("upgradeList").after(more); }
+  const mt = rest > 0 ? t("upg_more", { n: rest }) : ""; if (more.textContent !== mt) more.textContent = mt; more.hidden = !mt;
   UPGRADES.forEach((u, i) => {
     const r = upgradeRows[i];
     const locked = isLocked(i);
@@ -283,7 +288,7 @@ function render() {
   const wb = $("workBtn");
   wb.classList.toggle("attack", boss.active);
   const tired = !outro && !rolePick && !brk && !briefing && handsTired();
-  $("workLabel").textContent = outro ? t("outro_home") : rolePick ? t("rp_keep", { r: t("role_" + state.role) }) : brk ? t("break_btn", { n: breakLeft() }) : tired ? t("hands_btn", { n: Math.max(1, Math.ceil((HANDS.until - performance.now()) / 1000)) }) : t(briefing ? "brief_listen" : boss.active ? bossBtnKey() : "scan_btn");
+  $("workLabel").textContent = outro ? t("outro_home") : rolePick ? t("rp_keep", { r: t("role_" + state.role) }) : brk ? t("break_btn", { n: breakLeft() }) : tired ? t("hands_btn", { n: Math.max(1, Math.ceil((HANDS.until - performance.now()) / 1000)) }) : t(briefing ? "brief_listen" : boss.active ? bossBtnKey() : scanBtnKey(), { n: SC.taps });
   wb.classList.toggle("boss-stop-on", boss.active && stopOn());
   wb.classList.toggle("boss-weak-on", boss.active && weakOn());
   $("mbScan").classList.toggle("boss-stop-on", boss.active && stopOn());
@@ -307,7 +312,7 @@ function render() {
   $("clickReward").textContent = outro ? "08:00" : rolePick ? t("rp_hint") : brk ? t("break_hint") : briefing ? t("brief_board", { plan: fmt(state.shiftPlan) }) : tired ? t("hands_hint") : boss.active ? `−${fmt(bossDamage() * (weakOn() ? 3 : 1))} HP` : `+${money(scanReward())}`;
   $("mbReward").textContent = $("clickReward").textContent;
   $("mobileBar").classList.toggle("long", $("clickReward").textContent.length > 14);   // длинная подсказка вместо суммы — мельче и в две строки
-  $("gateScreen").textContent = `+${fmt(currentParcel.pay * D.clickPower * eventMult() * (state.energyBuff ? ENERGY_MULT : 1) * roleMult("scan"))} zł`;
+  $("gateScreen").textContent = `+${fmt(SCAN_PAY[currentParcel.id] * D.clickPower * PAY * eventMult() * (state.energyBuff ? ENERGY_MULT : 1) * roleMult("scan"))} zł`;
   $("record").textContent = fmt(Math.max(state.record, state.parcels));
   $("totalEarned").textContent = money(state.totalEarned);
   $("upgradeCount").textContent = fmt(state.upgrades.reduce((a, b) => a + b, 0));
@@ -406,6 +411,8 @@ function normalize(saved) {
   // 1.27: новичку склад открывается по смене за раз. Кто уже играл до этого — всё открыто сразу.
   s.tut = typeof saved.tut === "number" ? clamp(Math.floor(saved.tut), 0, TUT_FULL)
     : (s.introDone && ((saved.shiftsDone || 0) >= 1 || saved.rolesSeen === true)) ? TUT_FULL : 0;
+  s.scanSeen = Array.isArray(saved.scanSeen) ? saved.scanSeen.filter(k => k in SCAN_INTRO) : [];   // 2.2: какие посылки уже показаны
+  s.demoDone = saved.demoDone === true || s.tut >= 1 || s.bossWins > 0;                              // первая короткая стычка с Norbid
   s.tutNew = typeof saved.tutNew === "number" ? clamp(Math.floor(saved.tutNew), 0, s.tut) : 0;
   return s;
 }
@@ -774,7 +781,7 @@ if (window.I18N) {
     if (roleGame) { const id = roleGame.id; stopRoleGame(); startRoleGame(id); }
     if (rolePick) { const r = rolePick.reason; closeRolePick(); showRolePick(r); }
     $("parcelName").textContent = currentParcel.name;
-    $("parcelInfo").textContent = currentParcel.info;
+    $("parcelInfo").textContent = t("sc_i_" + currentParcel.id);
     renderSceneInfo();
     render();
     toast(t("toast_lang"));
@@ -840,8 +847,10 @@ document.addEventListener("keydown", e => {
   if (roleGame && roleGame.key && roleLive() && roleGame.key(e, true)) { e.preventDefault(); return; }
   if (e.repeat) return;
   if (officeKey(e) || acKey(e)) { e.preventDefault(); return; }
+  if (scanKind() === "lost") { const c = ["Digit1", "Digit2", "Digit3"].indexOf(e.code.replace("Numpad", "Digit")), a = ["ArrowLeft", "ArrowUp", "ArrowRight"].indexOf(e.code), i = c >= 0 ? c : a; if (i >= 0) { e.preventDefault(); scanCity(i, e); return; } }
   if (e.code === "Space" || e.code === "Enter") {
     e.preventDefault();
+    if (scanKind() === "fragile") { scanHoldStart(e); return; }
     const btn = $("workBtn");
     btn.classList.add("pressed");
     setTimeout(() => btn.classList.remove("pressed"), 90);
@@ -849,7 +858,7 @@ document.addEventListener("keydown", e => {
   }
 });
 
-document.addEventListener("keyup", e => { if (roleGame && roleGame.key) roleGame.key(e, false); });
+document.addEventListener("keyup", e => { if (e.code === "Space" || e.code === "Enter") scanHoldEnd(); if (roleGame && roleGame.key) roleGame.key(e, false); });
 window.addEventListener("blur", () => roleKeys.clear());
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { hiddenAt = Date.now(); save(false); lbSend(true); cloudPush(true); return; }

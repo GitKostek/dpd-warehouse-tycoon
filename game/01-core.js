@@ -14,7 +14,7 @@ const $ = id => document.getElementById(id);
 const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
 const SAVE_KEY = "dpd-warehouse-tycoon-v1";
 const SAVE_VERSION = 4;
-const BUILD = "2.0.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+const BUILD = "2.2.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
 const CODE_PREFIX = "DPDWT2:";
 const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
 const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
@@ -236,6 +236,9 @@ function ppOpts(L, pose) {
   o.stripe = !casual && !courier && ppLum(pl) < 60 && h % 3 !== 0;       // чёрные спортивные штаны с белой полосой
   o.gloves = !casual && !courier && h % 3 === 1;
   if (L.phones) o.muffs = L.phones; else if (!casual && h % 5 === 2) o.muffs = h % 2 ? "#2a2a30" : "#e8e8e4";
+  // 2.1: рабочие штаны и ботинки разных цветов — чёрное сливалось в одно пятно; без лампасов — светоотражающая полоса на голени
+  if (!casual && !courier && !o.stripe && ppLum(pl) < 60) { o.pants = ["#34405c", "#4a4f5c", "#4b443a", "#3a4a63", "#2f3d3a"][h % 5]; o.band = true; }
+  o.boot = ["#5a4433", "#2a2a30", "#6b5236", "#33343c"][(h >> 3) % 4];
   o.scanner = pose === "p1" && !casual;
   return o;
 }
@@ -270,9 +273,9 @@ const RG_POSES = (() => {
 const RG_N = RG_POSES.length;
 // головы 8×8: h волосы (H свет, g тень), S/s/z кожа, e глаз, m рот, a ухо
 const RG_HEAD = {
-  30: ["..hhhh..", ".hHHhhh.", "hHhhhhhh", "hSSSsshh", "SeSesahh", "SSSszahh", ".mSsszh.", "..zsz..."],
-  90: ["..hhhh..", ".hHHhhh.", ".hhhhhhh", ".SSshhhh", ".eSszahh", "SSsszahh", ".mSszhh.", "..zsz..."],
-  150: ["..hhhh..", ".hHHhhh.", "hHhhhhhh", "hhhhhhhh", "ahhhhhha", "zhhhhhhz", ".hhhhhh.", "..zssz.."],
+  30: ["...hhhhh..", ".hhHHhhhh.", ".hHhhhhhhh", "hhhhhhhhhh", "hShSShhhhh", "SSSSSSshah", "SeSSeSszah", "SSSSSSszzh", ".SmmSsszh.", "..sssszz.."],
+  90: ["...hhhh...", "..hHHhhhh.", ".hHhhhhhhh", ".hhhhhhhhh", ".SShhhhhhh", ".SSSSshahh", ".SeSSszahh", "SSSSSszzhh", ".mmSsszzh.", "..ssszzz.."],
+  150: ["...hhhhh..", ".hHHhhhhh.", ".hHhhhhhhh", "hhhhhhhhhh", "hhhhhhhhhh", "hhhhhhhhhh", "ahhhhhhhha", "zhhhhhhhhz", ".ghhhhhhg.", "...zssz..."],   // 2.1: головы 10×10 — лицо читается
   0: ["..hhhh..", ".hHHhhh.", "hhhhhhhh", "hSSssssh", "aSesseza", "aSsszsza", ".Ssmmsz.", "..zssz.."]   // 1.77: анфас (начальники)
 };
 // анфас: причёски и лица начальников (по рисунку до 1.54)
@@ -297,26 +300,17 @@ function rgHead(psi, o) {
   if (psi === 0) return rgHeadFront(o);
   const g = RG_HEAD[psi].map(r => r.split("")), st = o.style, back = psi === 150;
   const each = f => g.forEach((r, y) => r.forEach((ch, x) => { const n = f(ch, x, y); if (n) r[x] = n; }));
-  const top = [["........"], ...g];   // запасная строка сверху для пучка и шапки
-  if (st === "bald") each((ch, x, y) => "hHg".includes(ch) && (y < 3 || x < 5 || back && y < 4) ? (y < 2 ? "S" : "s") : 0);
+  if (st === "bald") each((ch, x, y) => "hHg".includes(ch) && (y < 5 && (x < 8 || back)) ? (y < 2 ? "S" : "s") : 0);
   if (st === "buzz") each((ch, x, y) => "hH".includes(ch) ? (y === 0 ? "." : "g") : 0);
-  if (st === "long" || st === "neck" || st === "mid") { g[6][back ? 1 : 5] = "h"; g[6][6] = "h"; g[7][back ? 1 : 5] = "h"; g[7][6] = "g"; if (back) g[7] = ".hhhhhh.".split(""); }
+  if (st === "long" || st === "neck" || st === "mid") { if (back) { g[8] = "hhhhhhhhhh".split(""); g[9] = ".hhhhhhhh.".split(""); } else { g[7][7] = "h"; g[7][8] = "h"; g[8][7] = "h"; g[8][8] = "h"; g[9][7] = "h"; g[9][8] = "g"; } }
   if (st === "curly") each((ch, x, y) => ch === "h" && (x + y) % 2 ? "H" : 0);
-  if (st === "beanie") each((ch, x, y) => y < 3 && ch !== "." ? (y === 2 ? "O" : x < 3 ? "N" : "n") : 0);
-  if (st === "hood") each((ch, x, y) => "hHg".includes(ch) ? ({ h: "c", H: "C", g: "x" })[ch] : (y > 2 && y < 7 && (back ? false : x === 6) ? "x" : 0));
-  if (o.beard && !back) each((ch, x, y) => y >= 5 && "sSzm".includes(ch) && x < 5 ? "g" : 0);
-  if (o.muffs) each((ch, x, y) => ch === "a" ? "E" : (y === 0 && ch !== "." && (back || x === 5) ? "E" : 0));
-  // 1.77: причёски начальников — пробор посередине с прядями на обе стороны; короткие взлохмаченные
-  if (st === "midpart") {
-    if (psi === 30) { g[1][3] = "g"; g[2][3] = "g"; g[3][0] = "h"; g[4][0] = "h"; g[5][0] = "g"; }
-    else if (psi === 90) { g[4][5] = "h"; g[5][6] = "h"; g[6][5] = "g"; }
-    else { g[1][3] = "g"; g[1][4] = "g"; g[2][4] = "g"; g[6][0] = "h"; g[6][7] = "h"; }
-  }
-  if (o.braces && !back) each(ch => ch === "m" ? "B" : 0);                          // брекеты: синие замочки во рту
+  if (st === "beanie") each((ch, x, y) => y < 4 && ch !== "." ? (y === 3 ? "O" : x < 4 ? "N" : "n") : 0);
+  if (st === "hood") each((ch, x, y) => "hHg".includes(ch) ? ({ h: "c", H: "C", g: "x" })[ch] : (y > 3 && y < 9 && !back && x === 8 ? "x" : 0));
+  if (o.beard && !back) each((ch, x, y) => y >= 7 && "sSzm".includes(ch) && x < 7 ? "g" : 0);
+  if (o.muffs) { each((ch, x, y) => ch === "a" ? "E" : (y === 0 && ch !== "." ? "E" : 0)); if (!back) { const x = psi === 30 ? 8 : 7; g[5][x] = "E"; g[6][x] = "E"; g[7][x] = "E"; } }
+  if (o.braces && !back) each(ch => ch === "m" ? "B" : 0);
   const rows = g.map(r => r.join(""));
-  if (st === "bun") rows.unshift(back ? "...hh..." : ".....hh.");
-  else if (st === "messy") rows.unshift(back ? ".h.hh.h." : "..h.hh.h");          // пряди торчат
-  else rows.unshift(top[0][0]);
+  if (st === "bun") rows.unshift(back ? "....hhh..." : "......hhh."); else if (st === "messy") rows.unshift("..h.hh.h..");
   return rows;
 }
 const rgLerp = (pts, t) => { for (let i = 1; i < pts.length; i++) if (t <= pts[i][0]) { const [a, va] = pts[i - 1], [b, vb] = pts[i]; return va + (vb - va) * (t - a) / (b - a); } return pts[pts.length - 1][1]; };
@@ -330,7 +324,7 @@ function rgFrame(psi, P, o, pal, out, ox, oy, stride) {
   const spine = t => [0, t * L * Math.sin(pitch), -t * L * Math.cos(pitch) - (t > 0.55 ? P.br * (t - 0.55) / 0.45 : 0)];
   const legs = [-1, 1].map(side => {
     const a = (side < 0 ? P.lh : P.rh), k = (side < 0 ? P.lk : P.rk), spl = side * 0.8 * Math.sin(Math.min(k, 90) * R);
-    const hip = [side * 1.9, 0, 0.6], knee = add(hip, [spl, Math.sin(a * R), Math.cos(a * R)], 9.2 + TL * 0.5), ank = add(knee, [-spl * 0.4, Math.sin((a - k) * R), Math.cos((a - k) * R)], 8.6 + TL * 0.5);
+    const hip = [side * 1.9, 0, 0.6], knee = add(hip, [spl, Math.sin(a * R), Math.cos(a * R)], 8.1 + TL * 0.5), ank = add(knee, [-spl * 0.4, Math.sin((a - k) * R), Math.cos((a - k) * R)], 7.5 + TL * 0.5);
     return { side, hip, knee, ank, toe: add(ank, [0, 1, 0], 2.6) };
   });
   const shift = 44.2 - Math.max(...legs.map(l => l.ank[2] + 0.7));     // ноги стоят на полу: тело само опускается и поднимается
@@ -371,7 +365,8 @@ function rgFrame(psi, P, o, pal, out, ox, oy, stride) {
   legs.forEach(l => {
     const far = dp(l.hip) < 0 && Math.abs(sn) > 0.5, pt = part(), k = far ? 0.8 : 1;
     const pc = ppSh(pal.pants, k), A = pj(l.hip), Kn = pj(l.knee), An = pj(l.ank);
-    cap(pt, A, Kn, 1.8, pc); cap(pt, Kn, An, 1.6, pc);
+    cap(pt, A, Kn, 2.1, pc); cap(pt, Kn, An, 1.75, pc);
+    if (o.band) { const q = [Kn[0] + (An[0] - Kn[0]) * 0.5, Kn[1] + (An[1] - Kn[1]) * 0.5]; cap(pt, [q[0] - 0.6, q[1]], [q[0] + 0.6, q[1]], 0.9, ppSh(pal.refl, k)); }
     cap(pt, [Kn[0] - 0.2, Kn[1] - 0.6], [Kn[0], Kn[1] + 0.8], 0.7, ppSh(pal.pants, k * 0.85));       // складка на колене
     if (o.stripe && !far) { const off = Math.abs(sn) > 0.5 ? 0 : l.side * -cs * 1.1; cap(pt, [A[0] + off, A[1] + 1], [An[0] + off, An[1] - 1], 0.35, pal.refl); }
     const b1 = pj(add(l.ank, [0, 0, 1], 0.7)), b2 = pj(add(l.toe, [0, 0, 1], 0.7));
@@ -415,7 +410,7 @@ function rgFrame(psi, P, o, pal, out, ox, oy, stride) {
   };
   const tpx = new Float32Array(W * H).fill(-1);
   for (let t = -0.1; t <= 1.02; t += 0.02) {
-    const p = spine(t), [sx, sy] = pj(p), w = rgLerp(RG_TW, t) * WS, d = rgLerp(RG_TD, t), y = Math.floor(sy);
+    const p = spine(t), [sx, sy] = pj(p), w = rgLerp(RG_TW, t) * WS * 1.08, d = rgLerp(RG_TD, t), y = Math.floor(sy);
     const fA = sx - w * cs - d * sn, fB = sx + w * cs - d * sn;          // перед: r = ±w, f = +d
     const bA = sx - w * cs + d * sn, bB = sx + w * cs + d * sn;          // спина: f = −d
     const lo = Math.min(fA, fB, bA, bB), hi = Math.max(fA, fB, bA, bB);
@@ -432,7 +427,7 @@ function rgFrame(psi, P, o, pal, out, ox, oy, stride) {
   }
   parts.push({ d: 0, pt: torso, k: "torso" });
   // голова
-  const head = part(), nk = pj(spine(1.0)), hr = P.look ? rgHead(30, o).map(r => r.split("").reverse().join("")) : rgHead(psi, o), hx0 = Math.round(nk[0]) - (psi === 150 ? 4 : psi === 90 ? 5 : 4), hy0 = Math.round(nk[1]) - hr.length + 1 - (psi === 0 ? 1 : 0);   // анфас: видна шея
+  const head = part(), nk = pj(spine(1.0)), hr = P.look ? rgHead(30, o).map(r => r.split("").reverse().join("")) : rgHead(psi, o), hx0 = Math.round(nk[0]) - (P.look ? 5 : psi === 150 ? 5 : psi === 90 ? 6 : psi === 0 ? 4 : 5), hy0 = Math.round(nk[1]) - hr.length + 1 - (psi === 0 ? 1 : 0);   // анфас: видна шея
   const hpal = { h: pal.hair, H: ppSh(pal.hair, 1.45), g: ppSh(pal.hair, 0.72), S: ppSh(pal.skin, 1.12), s: pal.skin, z: ppSh(pal.skin, 0.82), a: ppSh(pal.skin, 0.8),
     e: o.eye || [26, 20, 22], m: ppSh(pal.skin, 0.66), B: [63, 123, 216], t: [251, 250, 246], P: ppSh(pal.skin, 0.92), D: ppSh(pal.hair, 0.62), p: [201, 138, 120], u: pal.skin.map((v, i) => Math.round(v * 0.68 + pal.hair[i] * 0.32)), E: pal.muff, N: ppSh(pal.beanie, 1.35), n: pal.beanie, O: ppSh(pal.beanie, 0.75), C: ppSh(pal.shirt, 1.2), c: pal.shirt, x: ppSh(pal.shirt, 0.75) };
   if (psi === 0) for (const dx of [-1, 0]) put(head, Math.round(nk[0]) + dx, Math.round(nk[1]), ppSh(pal.skin, 0.78), true);
@@ -480,7 +475,7 @@ function rgFrame(psi, P, o, pal, out, ox, oy, stride) {
 function rgPalette(o) {
   const c = (k, d) => hx(k) || d;
   return { hair: c(o.hair, [58, 42, 32]), skin: c(o.skin, [214, 163, 124]), shirt: c(o.shirt, [59, 61, 66]), sleeve: c(o.sleeve, [59, 61, 66]), pants: c(o.pants, [30, 32, 35]),
-    vest: o.vest ? c(o.vest, [240, 122, 31]) : null, refl: [198, 201, 196], boot: [29, 30, 34], glove: [168, 171, 164], muff: c(o.muffs || "#2a2a30", [42, 42, 48]),
+    vest: o.vest ? c(o.vest, [240, 122, 31]) : null, refl: [206, 210, 204], boot: c(o.boot, [29, 30, 34]), glove: [168, 171, 164], muff: c(o.muffs || "#2a2a30", [42, 42, 48]),
     beanie: [36, 38, 44], box: [170, 126, 88] };
 }
 // лист: столбцы — позы, строки — вид ¾ спереди, боком (смотрит влево), со спины
@@ -1261,7 +1256,7 @@ const lvlOf = id => state.upgrades[upgradeIndex(id)] || 0;
    • Бонусы склада (SYNERGY): набор улучшений на нужном уровне умножает весь доход. */
 const L2 = a => (window.I18N && I18N.lang === "pl" ? a[1] : a[0]);
 const EQUIP = [
-  { id: "cage1", icon: "cage", cost: 60, name: ["Града KRAKÓW", "Grada KRAKÓW"], desc: ["Первая града: посылки не лежат на полу — полная оплата за скан. Открывает сканер", "Pierwsza grada: paczki nie leżą na podłodze — pełna stawka za skan. Odblokowuje skaner"] },
+  { id: "cage1", icon: "cage", cost: 45, name: ["Града KRAKÓW", "Grada KRAKÓW"], desc: ["Первая града: посылки не лежат на полу — полная оплата за скан. Открывает сканер", "Pierwsza grada: paczki nie leżą na podłodze — pełna stawka za skan. Odblokowuje skaner"] },
   { id: "cage2", icon: "cage", cost: 400, name: ["Града KATOWICE", "Grada KATOWICE"], desc: ["Второе направление: +20% за скан. Открывает энергетики", "Drugi kierunek: +20% za skan. Odblokowuje energetyki"] },
   { id: "belt", icon: "line", cost: 2500, name: ["Включить ленту", "Włącz taśmę"], desc: ["Лента сама возит посылки: +1 посылка/сек. Открывает ленту, сотрудников и бригадира", "Taśma sama wozi paczki: +1 paczka/s. Odblokowuje taśmę, pracowników i brygadzistę"] },
   { id: "cage3", icon: "cage", cost: 25000, name: ["Града WROCŁAW", "Grada WROCŁAW"], desc: ["Третье направление: +20% за скан и +10% к автоматике", "Trzeci kierunek: +20% za skan i +10% do automatyki"] },
@@ -1360,11 +1355,8 @@ function bossInfo(level = state.bossLevel) {
   return { ...b, idx, cycle, mechs, rageAt, fullName: b.name + (ROMAN[cycle] ?? ` ${cycle + 1}`) };
 }
 const bossBtnKey = () => office.dlg ? "of_answer_btn" : stopOn() ? "boss_stop_btn" : performance.now() < boss.shieldUntil ? "boss_coffee_btn" : weakOn() ? "boss_weak_short" : "report_btn";
-function bossTraitHtml(info) {
-  const li = info.mechs.map(m => `<li><b>${escapeHtml(t("mech_" + m))}</b> — ${escapeHtml(t("mech_" + m + "_d"))}</li>`);
-  li.unshift(`<li class="accuse"><b>${escapeHtml(t("mech_accuse"))}</b> — ${escapeHtml(t("mech_accuse_d", { n: accuseCount(info), taste: t("taste_" + info.id) }))}</li>`);
-  if (info.rageAt) li.push(`<li class="rage"><b>${escapeHtml(t("mech_rage"))}</b> — ${escapeHtml(t("mech_rage_d", { p: Math.round(info.rageAt * 100) }))}</li>`);
-  return `<p>${escapeHtml(info.trait)}</p><ul class="boss-moves">${li.join("")}</ul>`;
+function bossTraitHtml(info) {                          // 2.1: коротко — что ценит в ответах и как дерётся
+  return `<p>${escapeHtml(info.trait)}</p><ul class="boss-moves"><li class="accuse"><b>${escapeHtml(t("mech_accuse"))}</b> — ${escapeHtml(t("ft_taste", { taste: t("taste_" + info.id) }))}</li><li><b>${escapeHtml(t("ft_moves"))}</b> — ${escapeHtml(t("ft_vs_" + info.id))}</li></ul>`;
 }
 
 const ACHIEVEMENTS = [
@@ -1432,7 +1424,7 @@ const fresh = () => ({
   breakDone: false, rested: false, couriersSent: 0, energyBuff: false, bunBuff: false, giftDone: false, fixes: 0, complaints: 0, ambience: true, volume: 0.8,
   ach: [], sound: false, buyMode: "1", lastSaved: Date.now(),
   playerName: "", introDone: false, lbOff: false,
-  role: "scan", shortRole: "", rolesSeen: false, tut: 0, tutNew: 0, roleXp: { scan: 0, sort: 0, unload: 0, truck: 0 }, trailers: 0, deliveries: 0, bumps: 0,
+  role: "scan", shortRole: "", rolesSeen: false, scanSeen: [], demoDone: false, tut: 0, tutNew: 0, roleXp: { scan: 0, sort: 0, unload: 0, truck: 0 }, trailers: 0, deliveries: 0, bumps: 0,
   roleHelp: {}, sortDone: 0, bestStreak: 0, goldTrailers: 0, cleanRun: 0, bestClean: 0, shiftSort: 0, shiftSortBad: 0, shiftTrailers: 0, shiftTrips: 0
 });
 

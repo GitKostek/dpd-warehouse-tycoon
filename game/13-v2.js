@@ -42,7 +42,7 @@
   if (window.I18N) window.I18N.onChange(() => { if (kind !== "standard") el("cpTag").textContent = t("tag_" + kind); });
 
   /* ---- «Что нового»: посылка падает, вскрывается, из неё выезжает накладная ---- */
-  const SEEN = "dpd-news", VER = "2.0";
+  const SEEN = "dpd-news", VER = "2.2";
   const dlg = document.createElement("dialog");
   dlg.className = "news"; dlg.setAttribute("aria-labelledby", "newsH");
   dlg.innerHTML = `
@@ -98,4 +98,31 @@
     if (window.DPDReturning) show(true);                  // вернувшийся игрок
     else { try { localStorage.setItem(SEEN, VER); } catch (e) { /* ignore */ } }   // новичку рассказывать не о чем
   }
+})();
+
+/* ---- 2.1: телефон — сцена крупнее экрана, её можно двигать пальцем; камера сама показывает твоё место ---- */
+(() => {
+  const cam = document.getElementById("sceneCam"), sc = document.getElementById("scene");
+  if (!cam || !sc) return;
+  const FULL = ["on-break", "outro-on", "office-on", "picking", "briefing"];      // эти экраны рисуются на всю ширину, без камеры
+  const zoomed = () => cam.scrollWidth - cam.clientWidth > 4;
+  const pan = () => sc.style.setProperty("--pan", `${zoomed() ? Math.round(cam.scrollLeft) : 0}px`);
+  cam.addEventListener("scroll", pan, { passive: true });
+  let touched = 0;
+  cam.addEventListener("touchstart", () => { touched = Date.now(); }, { passive: true });
+  const target = () => {
+    const z = sc.dataset.zone || "line", me = z === "line" && crew.player && crew.player.offsetParent ? crew.player : null;
+    if (me) return me.offsetLeft + me.offsetWidth / 2 + sc.clientWidth * 0.06;
+    return sc.clientWidth * (z === "unload" ? 0.5 : z === "out" ? 0.62 : 0.4);
+  };
+  const look = smooth => { if (!zoomed()) { pan(); return; } cam.scrollTo({ left: Math.max(0, target() - cam.clientWidth / 2), behavior: smooth && !reduceMotion ? "smooth" : "instant" }); pan(); };
+  let zone = "", full = false;
+  const check = () => {
+    const f = FULL.some(c => sc.classList.contains(c)), z = sc.dataset.zone;
+    if (f !== full) { full = f; cam.classList.toggle("full", f); requestAnimationFrame(() => look(false)); }
+    if (z !== zone) { zone = z; requestAnimationFrame(() => look(false)); }
+  };
+  new MutationObserver(check).observe(sc, { attributes: true, attributeFilter: ["class", "data-zone"] });
+  if (window.ResizeObserver) new ResizeObserver(() => { if (Date.now() - touched > 1500) look(false); }).observe(cam);
+  check(); requestAnimationFrame(() => look(false)); setTimeout(() => look(false), 900);
 })();

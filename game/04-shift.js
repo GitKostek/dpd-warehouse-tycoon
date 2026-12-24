@@ -276,7 +276,6 @@ function verdict(ans) {
   restartClass(v, "pop");
   office.timers.push(setTimeout(() => { v.hidden = true; }, 1300));
   bossSay(fillName(pick(t(rx).split("|"))), 1800);
-  if (boss.v2) { bfVerdict(key); requestRender(); return; }   // 1.84: дальше — проверка, её запускает бой
   if (k > 0) {
     setMood("worried");
     throwReport(() => hitFx(k * u, "good"));

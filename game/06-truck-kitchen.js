@@ -933,7 +933,7 @@ const phoneMQ = window.matchMedia ? matchMedia("(max-width: 800px)") : { matches
 function placeZoneTabs() {
   const zt = $("zoneTabs"); if (!zt) return;
   // 1.50: и на компьютере кнопки зон под сценой — сверху слева теперь карточка задачи, как на макете
-  if (zt.parentNode === scene) scene.after(zt);
+  if (zt.parentNode === scene) (scene.closest(".scene-cam") || scene).after(zt);   // 2.1: сцена лежит в «камере» .scene-cam
   zt.classList.add("zt-under");
 }
 /* ---- Phones: tabs at the bottom, balance and level in the top bar ---- */

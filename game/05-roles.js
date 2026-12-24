@@ -12,7 +12,7 @@ const ROLE_IDS = ["scan", "sort", "unload", "truck"];
 /* ---- 1.27: постепенное обучение. Смена 1 — только сканер; 2 — фасовщик и отгрузка; 3 — выгрузка; 4 — вузек и отчёты Norbid. ---- */
 const TUT_ROLE = { scan: 0, sort: 1, unload: 2, truck: 3 };
 const TUT_ZONE = { line: 0, out: 1, unload: 2 };
-const TUT_BOSS = 3;
+const TUT_BOSS = 1;   // 2.2: начальник зовёт на проверку уже со 2-й смены; в 1-й — короткая стычка (15-first-fight.js)
 const tutNow = () => (state.tutNew ? state.tutNew - 1 : state.tut || 0);   // новое открывается, когда о нём рассказали
 const roleOpen = id => tutNow() >= (TUT_ROLE[id] || 0);
 const zoneOpen = z => true;   // 1.38: смотреть любую зону можно с самого начала (роли по-прежнему открываются по сменам)

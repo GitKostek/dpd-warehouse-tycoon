@@ -29,18 +29,44 @@ function addXP(amount) {
   if (leveled) sfx("level");
 }
 
+/* ---- 2.2: скан — это решение ----
+   Кнопка одна, но сначала смотришь на этикетку:
+   обычная — нажать; хрупкая — держать, пока полоска не заполнится (два раза ткнул — разбил); тяжёлая — три нажатия;
+   срочная — успеть, пока горит полоска; потерянная — по индексу выбрать город.
+   Ошибка: комбо сгорает, рекламация и запись на камеру (slip) — начальник припомнит её перед боем.
+   Дальше видно три следующие посылки — можно готовиться. Новичку виды открываются по одному (SCAN_INTRO — после скольких сканов). */
+const SCAN_PAY = { standard: 4, fragile: 10, heavy: 17, express: 24, lost: 42 };
+const SCAN_ODDS = { standard: 50, fragile: 15, heavy: 13, express: 13, lost: 9 };
+const SCAN_INTRO = { fragile: 10, express: 22, heavy: 36, lost: 52 };
+const SCAN_HOLD = 550, SCAN_LIFE = 2600, SCAN_LIFTS = 3;
+const SCAN_CITY = [["KRAKÓW", "KRK", ["30", "31"]], ["KATOWICE", "KTW", ["40"]], ["WROCŁAW", "WRO", ["50", "51", "52", "53", "54"]]];
+const SC = { queue: [], hold: 0, taps: 0, crack: 0, life: SCAN_LIFE, late: false, city: 0, index: "", swallow: -1e9 };
+const scanFree = () => state.role === "scan" && !boss.active && !boss.exiting && !brk && !briefing && !rolePick && !outro && !introActive && !modal.open && !window.DPDNewsOpen;
+const scanKind = () => (scanFree() ? currentParcel.id : "");
+function scanNext() {
+  const seen = state.scanSeen || (state.scanSeen = []), last = SC.queue[SC.queue.length - 1];
+  const fresh = Object.keys(SCAN_INTRO).find(k => !seen.includes(k) && !SC.queue.includes(k) && state.clicks + SC.queue.length >= SCAN_INTRO[k]);
+  if (fresh && !SC.queue.some(k => k !== "standard" && !seen.includes(k))) return fresh;      // новый вид — по одному
+  const open = Object.keys(SCAN_ODDS).filter(k => k === "standard" || seen.includes(k)).filter(k => k === "standard" || k !== last);
+  let x = Math.random() * open.reduce((a, k) => a + SCAN_ODDS[k], 0);
+  return open.find(k => (x -= SCAN_ODDS[k]) < 0) || "standard";
+}
 function chooseParcel() {
-  currentParcel = pick(PARCELS);
+  while (SC.queue.length < 4) SC.queue.push(scanNext());
+  currentParcel = PARCELS.find(p => p.id === SC.queue[0]) || PARCELS[0];
+  SC.queue.shift(); SC.queue.push(scanNext());
+  SC.hold = 0; SC.taps = 0; SC.crack = 0; SC.life = SCAN_LIFE; SC.late = false;
+  SC.city = Math.floor(Math.random() * 3); SC.index = `${pick(SCAN_CITY[SC.city][2])}-${100 + Math.floor(Math.random() * 899)}`;
   const ic = $("parcelIcon");
   ic.innerHTML = icon(currentParcel.icon);
   ic.dataset.type = currentParcel.id;
   restartClass(ic, "pop");
   $("parcelName").textContent = currentParcel.name;
-  $("parcelInfo").textContent = currentParcel.info;
+  $("parcelInfo").textContent = t("sc_i_" + currentParcel.id);
   if (window.DPDLabel) window.DPDLabel(currentParcel.id);   // 2.0: этикетка посылки (13-v2.js)
 }
 
-const clickReward = () => currentParcel.pay * D.clickPower * PAY * eventMult() * comboMult() * (state.energyBuff ? ENERGY_MULT : 1);
+const clickReward = () => SCAN_PAY[currentParcel.id] * (SC.late ? 0.3 : 1) * D.clickPower * PAY * eventMult() * comboMult() * (state.energyBuff ? ENERGY_MULT : 1);
 
 /* ---- 1.32: защита от автокликера ----
    • нажатия, сделанные скриптом (не человеком), не считаются;
@@ -193,12 +219,21 @@ function scan(e) {
   if (rolePick) { chooseRole(state.role); return; }          // «Остаться на своём участке»
   if (briefing) return;                                       // планёрку не пропустить: Norbid говорит
   if (brk) { restartClass($("breakSkip"), "nudge"); return; }   // на перерыве сканер лежит; вернуться можно кнопкой
+  if (e && e.type === "click" && performance.now() - SC.swallow < 400) return;   // 2.2: это отпустили кнопку после удержания
   if (!acGate(e)) return;                                     // автокликер, скрипт или проверка Норбида
   if (boss.active) { if (state.role === "scan" || office.on) attackBoss(); else if (roleGame) restartClass(roleGame.root, "nudge"); return; }
   if (boss.exiting) return;
   if (state.role !== "scan") { if (roleGame) restartClass(roleGame.root, "nudge"); return; }   // руки заняты на другом участке
+  // 2.2: вид посылки решает, что делать
+  const kind = currentParcel.id;
+  if (kind === "fragile") { scanBump(); return; }                               // хрупкую не тычут, а держат
+  if (kind === "lost") { restartClass(document.body, "sc-ask"); sfx("block"); return; }   // сначала выбери город
+  if (kind === "heavy" && ++SC.taps < SCAN_LIFTS) { lastClickAt = performance.now(); sfx("throw"); scanUi("lift"); requestRender(); return; }
+  scanDone();
+}
+function scanDone() {
   const now = performance.now();
-  combo = (now - lastClickAt < comboWindow()) ? combo + 1 : 1;
+  combo = (now - lastClickAt < comboWindow() + ({ fragile: 900, lost: 2600, heavy: 400 }[currentParcel.id] || 0)) ? combo + 1 : 1;
   lastClickAt = now;
   if (combo > state.bestCombo) state.bestCombo = combo;
 
@@ -211,7 +246,8 @@ function scan(e) {
   state.clicks++;
   state.record = Math.max(state.record, state.parcels);
   addXP(p.xp);
-  if (p.pay >= 10) log(t("log_parcel", { p: p.name, m: money(reward) }));
+  if (p.id !== "standard" && !state.scanSeen.includes(p.id)) state.scanSeen.push(p.id);
+  if (p.id === "lost") log(t("log_parcel", { p: p.name, m: money(reward) }));
   taskEvent("scan");
   LIVE.lastScan = performance.now();   // 1.92: для «телефона на линии»
   taskEvent("scan_" + p.id);
@@ -220,12 +256,42 @@ function scan(e) {
   spawnBox(p.id, true);
   flashScanner();
   playerSwing();
-  floatText(`+${money(reward)}`, mobileBarOn ? $("mbScan") : $("workBtn"), p.pay >= 10);
+  floatText(`+${money(reward)}`, mobileBarOn ? $("mbScan") : $("workBtn"), p.id !== "standard" && !SC.late);
   sfx("scan");
   chooseParcel();
   checkAchievements();
   requestRender();
 }
+
+const scanSpot = () => (mobileBarOn ? $("mobileBar") : document.querySelector(".work-wrap"));
+// ошибка: посылка испорчена или уехала не туда
+function scanFail(key, slipId) {
+  combo = 0; state.complaints++;
+  const had = (state.slips || []).length;
+  if (typeof slip === "function") slip(slipId);
+  floatText(t(key), scanSpot(), true);
+  if ((state.slips || []).length > had) setTimeout(() => toast(t("sc_rec", { b: bossInfo().name })), 500);
+  sfx("fail"); scanUi("fail"); LIVE.lastScan = performance.now();
+  if (window.DPDVibe) window.DPDVibe.buzz(60);
+  if (!state.scanSeen.includes(currentParcel.id)) state.scanSeen.push(currentParcel.id);
+  chooseParcel(); requestRender();
+}
+function scanBump() {
+  SC.hold = 0; SC.crack++; scanUi("crack");
+  if (SC.crack >= 2) { scanFail("sc_broke", "crush"); return; }
+  floatText(t("sc_hold"), scanSpot()); sfx("drop");
+}
+function scanHoldStart(e) {
+  if (scanKind() !== "fragile" || SC.hold || !acGate(e)) return;
+  const my = SC.hold = performance.now(); scanUi("hold"); sfx("tick");
+  setTimeout(() => { if (SC.hold !== my) return; SC.hold = 0; if (scanKind() === "fragile") { scanUi(""); scanDone(); } else scanUi(""); }, SCAN_HOLD);
+}
+function scanHoldEnd() { if (!SC.hold) return; if (scanKind() === "fragile") scanBump(); else { SC.hold = 0; scanUi(""); } }
+function scanCity(i, e) {
+  if (scanKind() !== "lost" || !acGate(e)) return;
+  if (i === SC.city) scanDone(); else scanFail("sc_wrong", "cage");
+}
+const scanBtnKey = () => ({ fragile: "sc_b_fragile", heavy: "sc_b_heavy", express: SC.late ? "sc_b_late" : "sc_b_express", lost: "sc_b_lost" })[currentParcel.id] || "scan_btn";
 
 /* ---- Upgrades ---- */
 const unitCost = (i, lvl) => Math.floor(UPGRADES[i].base * Math.pow(UPGRADES[i].growth, lvl));
@@ -341,7 +407,7 @@ function repair() {
 /* ======================================================================
  * Boss fight: Norbid, Kacper, Marcin
  * ==================================================================== */
-const bossDamage = () => (boss.v2 ? bfClickDmg() : Math.max(1, D.clickPower * 3));
+const bossDamage = () => Math.max(1, D.clickPower * 3);
 let actorBossId = null;
 
 function bossSay(text, ms = 2600) {
@@ -407,7 +473,7 @@ function startBoss() {
   showActor(info);
   // приходит на линию и зовёт к себе в бюро; бой начинается там
   office.timers.push(setTimeout(() => { if (boss.active) bossSay(pick(t("of_call").split("|")), 2200); }, 650));
-  office.timers.push(setTimeout(() => { if (bfFor(info)) bfIntro(info, () => { openOffice(); bfStart(); }); else openOffice(); }, reduceMotion ? 400 : 2500));   // 1.83: Norbid и Kacper — заставка VS, потом бой в бюро
+  office.timers.push(setTimeout(() => ftStart(info), reduceMotion ? 400 : 1500));   // 2.1: бой — отдельный экран, game/14-fight.js
   log(t("log_boss_start", { b: info.fullName }), "EVENT");
   sfx("alarm");
   const r = sceneRect();
@@ -457,11 +523,10 @@ function attackBoss() {
   if (!boss.active || boss.exiting || boss.calling) return;
   if (office.dlg) { restartClass($("ofDlg"), "nudge"); return; }   // сначала ответь
   if (boss.dodge || boss.intro) return;                            // 1.79: идёт испытание — уворачивайся; 1.83: или заставка
-  if (boss.v2 && !bfCanHit()) return;                              // 1.84: отчёты бьют только в своей фазе раунда
   playerSwing();
   const now = performance.now();
   if (hitBlocked(now)) return;
-  const weak = weakOn(now), dmg = boss.v2 ? Math.round(bossDamage() * (weak ? 2 : 1) * bfRhythm(now)) : bossDamage() * (weak ? 3 : 1);   // 1.84: в раунде окно ×2
+  const weak = weakOn(now), dmg = bossDamage() * (weak ? 3 : 1);
   if (!dmg) { sfx("block"); return; }
   throwReport(() => hitFx(dmg, weak ? "good" : ""));
   sfx("throw");
@@ -475,7 +540,7 @@ function damageBoss(dmg) {
     boss.saidLow = true;
     bossSay(pick(bossInfo().lines.low));
   }
-  if (state.bossHp <= 0) { if (boss.v2) bfRoundWon(); else winBoss(); }   // 1.84: в новом бою — конец раунда
+  if (state.bossHp <= 0) winBoss();
   requestRender();
 }
 
@@ -680,11 +745,8 @@ function bossTick(now) {
   boss.lastTick = now;
   if (office.dlg || boss.dodge || boss.intro) {      // разбор записи, испытание, заставка — часы боя стоят
     boss.endsAt += raw; boss.nextMechAt += raw; boss.nextTalkAt += raw;
-    if (boss.v2 && office.dlg && !boss.intro) bfTick(now);
-    if (boss.v2 && boss.intro && BF) bfHud(now);
     return;
   }
-  if (boss.v2) { bfTick(now); return; }               // 1.79: свой распорядок приёмов
   if (now >= boss.endsAt) { failBoss(); return; }
   if (actor.classList.contains("shielding") && now >= boss.shieldUntil) { actor.classList.remove("shielding"); updateActorHud(); requestRender(); }
   if (boss.weakUntil && now >= boss.weakUntil) { boss.weakUntil = 0; actor.classList.remove("weak"); updateActorHud(); requestRender(); }
@@ -709,7 +771,7 @@ function bossTick(now) {
   }
 }
 function endFightCommon() {
-  if (typeof bfStop === "function") bfStop();   // 1.93: при запуске игры файл боя (11) ещё не подключён
+  if (typeof ftStop === "function") ftStop();   // при запуске игры файл боя (14) ещё не подключён
   boss.active = false;
   boss.exiting = true;
   boss.tasks.forEach(t => { clearTimeout(t.timer); t.el.remove(); });
@@ -767,8 +829,7 @@ function leaveFight(delay) {
   else hideActor(delay);
 }
 function cancelFight() {
-  if (typeof bfStop === "function") bfStop();   // 1.93: при запуске игры файл боя (11) ещё не подключён
-  document.querySelector(".vs")?.remove();
+  if (typeof ftStop === "function") ftStop();   // при запуске игры файл боя (14) ещё не подключён
   if (boss.active || boss.exiting) endFightCommon();
   closeOffice(true);
   boss = newBossRun();
