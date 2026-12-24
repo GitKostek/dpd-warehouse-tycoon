@@ -365,3 +365,83 @@ footer button, .ver-btn { border: 0 !important; box-shadow: none !important; bac
   body.role-on:not(:has(.rg-truck)) #scene:not(.office-on, .on-break, .outro-on) { width: min(100%, max(440px, calc((100dvh - var(--top) - 470px) * 1.5877))); margin-inline: auto; }
   #production .work-wrap { position: relative; z-index: 5; }
 }
+
+/* ================= 2.1: телефон ================= */
+.scene-cam { position: relative; } #production .scene-cam > .warehouse-scene { margin-top: 0; }
+@media (max-width: 800px) {
+  /* сцена крупнее экрана — двигается пальцем; высота зависит от того, сколько места на экране */
+  .scene-cam { --sh: clamp(245px, calc(100dvh - 506px), 372px); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  .scene-cam::-webkit-scrollbar { display: none; }
+  .scene-cam:not(.full) > #scene.warehouse-scene { width: max(100%, calc(var(--sh) * 1.5877)); height: auto; }
+  .scene-cam:not(.full), .scene-cam:not(.full) * { touch-action: pan-x pan-y; } .scene-cam.full { overflow: hidden; }
+  body.role-on .scene-cam { --sh: 245px; }
+  /* плашки держатся за экран, а не за сцену */
+  .scene-cam:not(.full) #scene .scene-task { left: calc(6px + var(--pan, 0px)) !important; max-width: calc(100vw - 12px) !important; }
+  .scene-cam:not(.full) #scene .scene-chips { left: auto !important; right: auto !important; transform: none !important; left: calc(var(--pan, 0px) + 100vw - 8px) !important; translate: -100% 0; top: 8px !important; }
+  .scene-cam:not(.full) #scene .ny-lights { right: 0; }
+  #scene .scene-task { font-size: 12px; } #scene .scene-task small, #scene .scene-task b { font-size: 12px !important; } #scene .scene-task em { font-size: 13.5px !important; }
+  /* перерыв и дорога домой: посылка и «пульт» не нужны — сцена занимает всё место */
+  body:has(#scene:is(.on-break, .outro-on)) :is(.work-controls, .shift-footer, #eventPanel) { display: none !important; }
+  #scene.warehouse-scene:is(.on-break, .outro-on) { height: calc(100dvh - 246px - env(safe-area-inset-bottom)) !important; max-height: 620px; aspect-ratio: auto; }
+  #scene.warehouse-scene:is(.picking, .briefing) { height: 372px !important; }
+  body:has(#scene:is(.picking, .briefing)) #production .work-controls > .current-parcel { min-height: 0; }
+  .toast, body.mb-on .toast, body.role-play .toast { font-size: 14px; padding: 9px 14px; width: max-content; }
+  .right-column .upgrade { grid-template-columns: 40px minmax(0, 1fr) 88px; gap: 10px; } .right-column .upgrade-icon { width: 40px; height: 40px; }
+}
+@media (max-width: 800px) and (max-height: 720px) {
+  .mobile-bar button { min-height: 58px; padding: 6px 14px 18px; } .shell { padding-bottom: calc(158px + env(safe-area-inset-bottom)); }
+  #production .work-controls { margin-top: 10px; } #production .work-controls > .current-parcel { min-height: 132px; } #production .cp-route { padding: 5px 12px; } #production .current-parcel .parcel-icon { margin-block: 7px; } #production .current-parcel > div:not([class]) { padding-block: 6px; }
+  #production .cp-code { min-height: 30px; padding-bottom: 9px; } #production .shift-footer { margin-top: 10px; }
+  body:not(.role-on):has(#eventPanel[data-kind="ok"]) #production { min-height: calc(100dvh - 232px - env(safe-area-inset-bottom)); }
+}
+@media (max-width: 370px) { #production .current-parcel > div:not([class]) { padding-right: 92px; } #production .work-controls > .combo { width: 80px; } .mobile-bar button span { font-size: 22px; } }
+@media (display-mode: standalone) { .topbar { padding-top: env(safe-area-inset-top); height: calc(62px + env(safe-area-inset-top)); } }
+body.ft-on .rotate-note { display: none !important; }
+#scene .shift-card.out { animation: none; opacity: 0; transition: opacity .35s steps(5); }
+@media (max-width: 800px) {
+  body:has(#scene:is(.on-break, .outro-on)) #production#production :is(.work-controls, .shift-footer), body:has(#scene.outro-on) #production#production .zone-tabs { display: none !important; }
+}
+@media (max-width: 800px) and (max-height: 720px) {
+  .topbar { height: 54px; } .topbar .tb-hud b { font-size: 26px !important; }
+  #production .current-parcel > div:not([class]) span { display: none; } #production .work-controls > .current-parcel { min-height: 112px; grid-template-rows: auto auto minmax(24px, 1fr); }
+  #production .current-parcel .parcel-icon { width: 34px; height: 34px; } #production .work-controls > .combo { top: 34px; } #production .combo small { display: none; } #production .combo b { font-size: 27px; } #production .cp-tag { padding: 4px 11px 5px; font-size: 18px; }
+  #zoneTabs.zt-under button { min-height: 42px; } #production .shift-footer { margin-top: 8px; }
+  body:not(.role-on):has(#eventPanel[data-kind="ok"]) #production { min-height: calc(100dvh - 222px - env(safe-area-inset-bottom)); }
+}
+
+/* ================= 2.2: скан — это решение ================= */
+#mbScan, #workBtn { touch-action: none; }
+#cpKg { display: none; }
+.cp-next { margin-left: auto; display: flex; align-items: center; gap: 5px; } .cp-route .cp-next i { width: 27px; height: 27px; display: grid; place-items: center; background: #363d54; color: #fff; } .cp-next i svg { width: 17px; height: 17px; }
+.cp-route .cp-next i + i { opacity: .72; } .cp-route .cp-next i + i + i { opacity: .5; }
+.cp-route .cp-next i[data-t="fragile"] { background: #1c7fb8; } .cp-route .cp-next i[data-t="heavy"] { background: #7a4f2e; } .cp-route .cp-next i[data-t="express"] { background: var(--vest); color: var(--inkk); } .cp-route .cp-next i[data-t="lost"] { background: #5b3fa8; }
+/* у каждого вида свой цвет — и на этикетке, и на кнопке */
+#production .current-parcel[data-type="fragile"] .parcel-icon { background: #1c7fb8 !important; } #production .current-parcel[data-type="heavy"] .parcel-icon { background: #7a4f2e !important; } #production .current-parcel[data-type="express"] .parcel-icon { background: var(--vest) !important; color: var(--inkk) !important; } #production .current-parcel[data-type="lost"] .parcel-icon { background: #5b3fa8 !important; }
+#production .current-parcel:not([data-type="standard"]) > div:not([class]) span { color: var(--inkk); font-weight: 700; }
+.current-parcel[data-type="fragile"] .cp-tag { background: #1c7fb8; } .current-parcel[data-type="heavy"] .cp-tag { background: #7a4f2e; }
+.cp-life { position: absolute; left: 0; bottom: 0; height: 7px; width: 0; background: var(--vest); z-index: 2; } .current-parcel:not([data-type="express"]) .cp-life, .cp-ghost .cp-life { display: none; }
+#production .current-parcel.crack::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(118deg, transparent 47%, #15161b 47% 47.8%, transparent 47.8%), linear-gradient(64deg, transparent 58%, #15161b 58% 58.7%, transparent 58.7%), linear-gradient(150deg, transparent 38%, #15161b 38% 38.6%, transparent 38.6%); }
+.sc-shake { animation: scShake .28s steps(6); } @keyframes scShake { 20% { translate: -9px 0; } 45% { translate: 8px 0; } 70% { translate: -5px 0; } }
+.sc-lift { animation: scLift .2s steps(4); } @keyframes scLift { 50% { translate: 0 -9px; } }
+/* кнопка */
+body[data-parcel="fragile"] :is(#workBtn, #mbScan) { background: linear-gradient(90deg, #bfe6ff var(--hold, 0%), #1c7fb8 var(--hold, 0%)); color: #fff; box-shadow: 0 6px 0 #0e4d73; } @property --hold { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
+body[data-parcel="fragile"].sc-hold :is(#workBtn, #mbScan) { --hold: 100%; transition: --hold .55s linear; color: var(--inkk); }
+body[data-parcel="heavy"] :is(#workBtn, #mbScan) { background: #7a4f2e; color: #fff; box-shadow: 0 6px 0 #4a2e1a; }
+body[data-parcel="express"] :is(#workBtn, #mbScan) { background: #ffd23a; box-shadow: 0 6px 0 #a87d08; animation: scHurry .3s steps(2) infinite; } @keyframes scHurry { 50% { background: #fff0a8; } }
+/* потерянная: вместо кнопки — индекс и три города */
+.city-row { display: none; } body[data-parcel="lost"] #workBtn, body[data-parcel="lost"] #mbScan { display: none; }
+body[data-parcel="lost"] .city-row { display: grid; grid-template: "i i i" auto "a b c" 1fr / 1fr 1fr 1fr; gap: 6px; width: 100%; }
+.city-row .ci { grid-area: i; padding: 5px 12px 6px; background: #5b3fa8; color: #fff; font: 700 24px/1 var(--px-display) !important; text-align: center; }
+.mobile-bar .city-row button, .city-row button { display: grid; place-content: center; justify-items: center; gap: 3px; min-width: 0; width: auto; min-height: 48px; padding: 6px 2px 8px; margin: 0; border: 0; background: var(--paper); color: var(--inkk); box-shadow: 0 5px 0 #9aa0ab; cursor: pointer; }
+.city-row button:nth-of-type(1) { border-top: 6px solid #d9122f; } .city-row button:nth-of-type(2) { border-top: 6px solid #2f7fd6; } .city-row button:nth-of-type(3) { border-top: 6px solid #2f9a55; }
+.city-row button b, .mobile-bar .city-row button b { font: 700 20px/1 var(--px-display) !important; } .city-row small, .mobile-bar .city-row small { display: block; font: 600 12.5px/1 var(--sans); color: var(--inkk-2); }
+.city-row button:active { transform: translateY(4px); box-shadow: 0 1px 0 #9aa0ab; } body.sc-ask .city-row { animation: scShake .28s steps(6); }
+@media (min-width: 801px) { body[data-parcel="lost"] #production .work-wrap { flex-direction: column; } }
+#upgMore { margin: 12px 0 0; color: var(--inkk-2); font: 500 13.5px/1.4 var(--sans); }
+.tabbar .rec-badge { left: 6px !important; right: auto !important; background: var(--px-red); color: #fff; font-style: normal; font-size: 11px; padding: 2px 5px; }
+@media (prefers-reduced-motion: reduce) { .sc-shake, .sc-lift, body.sc-ask .city-row, body[data-parcel="express"] :is(#workBtn, #mbScan) { animation: none; } }
+#production .cp-route .cp-next { display: flex !important; }
+body:is([data-parcel="fragile"], [data-parcel="heavy"], [data-parcel="express"]) #mbScan { padding: 10px 16px; }
+@media (max-width: 800px) { body[data-tab="floor"] .mobile-bar .city-row .ci { display: none; } .mobile-bar .city-row button { min-height: 66px; } }
+@media (max-width: 800px) and (max-height: 720px) { .mobile-bar .city-row button { min-height: 56px; } }
+.tabbar button .rec-badge { background: var(--px-red) !important; color: #fff !important; }
