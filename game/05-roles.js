@@ -9,14 +9,15 @@
  * The role is picked at the briefing and can be changed after the break.
  * ==================================================================== */
 const ROLE_IDS = ["scan", "sort", "unload", "truck"];
-/* ---- 1.27: постепенное обучение. Смена 1 — только сканер; 2 — фасовщик и отгрузка; 3 — выгрузка; 4 — вузек и отчёты Norbid. ---- */
-const TUT_ROLE = { scan: 0, sort: 1, unload: 2, truck: 3 };
+/* ---- 1.27: постепенное обучение. Смена 1 — только сканер; 2 — фасовщик и отгрузка; 3 — выгрузка; 4 — вузек и отчёты Norbert. ---- */
+const TUT_ROLE = { scan: 0, sort: 1, unload: 1, truck: 1 }   /* 2.7: со второй смены открыто всё */;
 const TUT_ZONE = { line: 0, out: 1, unload: 2 };
 const TUT_BOSS = 1;   // 2.2: начальник зовёт на проверку уже со 2-й смены; в 1-й — короткая стычка (15-first-fight.js)
 const tutNow = () => (state.tutNew ? state.tutNew - 1 : state.tut || 0);   // новое открывается, когда о нём рассказали
 const roleOpen = id => tutNow() >= (TUT_ROLE[id] || 0);
 const zoneOpen = z => true;   // 1.38: смотреть любую зону можно с самого начала (роли по-прежнему открываются по сменам)
-const bossOpen = () => tutNow() >= TUT_BOSS;
+const bossAway = () => !boss.active && state.shiftSeconds < BREAK_AT && bossInfo().id === "kacper";   // 2.11: Kacper приходит к 04:00
+const bossOpen = () => tutNow() >= TUT_BOSS && !bossAway();
 const openRoles = () => ROLE_IDS.filter(roleOpen);
 function tutSync() {
   const tabs = $("zoneTabs");
@@ -62,7 +63,7 @@ let roleHelp = false;         // открыта карточка «как раб
 let roleRaf = 0, roleLast = 0;
 const roleKeys = new Set();
 
-const rolePlaying = () => state.role !== "scan" && !rolePick && !briefing && !brk && !outro && !introActive && !office.on;
+const rolePlaying = () => !document.body.classList.contains("room-on") && state.role !== "scan" && !rolePick && !briefing && !brk && !outro && !introActive && !office.on;
 const roleLive = () => rolePlaying() && !roleHelp && !document.hidden && !modal.open && !(mobileTabs() && document.body.dataset.tab !== "floor");
 
 function roleXpAdd(id, n) {
@@ -168,8 +169,10 @@ function nextPerk(id) {
 }
 function showRolePick(reason) {
   if (rolePick || introActive) return;
+  if (reason === "break" && (WK || wkResume)) return;       // 2.7: с перерыва — сразу на свой участок живого склада
   if (openRoles().length < 2) {                     // первая смена: выбирать пока не из чего
     if (reason === "shift") finishBriefing();
+    wkGo(tourOn() && state.tour < 3 ? TOUR_JOB[state.tour] : "line");
     return;
   }
   if (!state.shortRole || !roleOpen(state.shortRole)) state.shortRole = pick(openRoles().filter(r => r !== "scan")) || "";
@@ -208,7 +211,7 @@ function closeRolePick() {
   $("rolePick").hidden = true;
   scene.classList.remove("picking");
 }
-function chooseRole(id) {
+function chooseRole(id, office) {
   if (!rolePick || !ROLE_IDS.includes(id) || !roleOpen(id)) return;
   const reason = rolePick.reason;
   closeRolePick();
@@ -220,8 +223,9 @@ function chooseRole(id) {
     log(t("log_role", { r }), "EVENT");
     toast(t(state.shortRole === id ? "toast_role_short" : "toast_role", { r }));
   }
-  if (roleGame && !state.roleHelp[roleGame.id]) openHelp();
+  if (roleGame && !state.roleHelp[roleGame.id] && office) openHelp();
   setTimeout(fitStage, 450);
+  wkResume = ""; if (!office) setTimeout(() => { if (state.role === id) wkGo(ROLE_AT[id]); }, 500);   // 2.7: любой участок начинается на живом складе
   if (reason === "shift") finishBriefing();
   else {
     if (changed) retargetTasks();
@@ -299,7 +303,7 @@ function helpBody(id) {
       <ul class="rh-perks">${perks}</ul>`;
 }
 function stageHead(id) {
-  return `<div class="rs-head"><span class="rs-ic">${icon(ROLE_ICON[id])}</span><b class="rs-name">${t("role_" + id)}</b><small class="rs-lvl"></small><i class="rs-xp"><span></span></i><em class="rs-short" hidden>×1,5</em><span class="rs-info"></span><button type="button" class="rs-q" title="${t("rh_btn")}" aria-label="${t("rh_btn")}">?</button></div>
+  return `<div class="rs-head"><span class="rs-ic">${icon(ROLE_ICON[id])}</span><b class="rs-name">${t("role_" + id)}</b><small class="rs-lvl"></small><i class="rs-xp"><span></span></i><em class="rs-short" hidden>×1,5</em><span class="rs-info"></span><button type="button" class="rs-walk">${t("wk_tab")}</button><button type="button" class="rs-q" title="${t("rh_btn")}" aria-label="${t("rh_btn")}">?</button></div>
       <div class="rs-fight" hidden><b class="rf-name"></b><i class="rf-bar"><span></span></i><span class="rf-time"></span><small>${t("rf_hint_" + id)}</small></div>
       <div class="rs-help" hidden><div class="rh-body">${helpBody(id)}</div><button type="button" class="btn btn-primary rh-ok">${t("rh_ok")}</button></div>`;
 }
@@ -347,10 +351,10 @@ const ratio = m => m.toFixed(2).replace(".", ",");
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 /* ---- Sorter: parcels slide down the chute, swipe each one into its city's cage ---- */
-const POSTCODES = [["30", "31"], ["40"], ["50", "51", "52", "53", "54"]];
+const POSTCODES = [["43-3"], ["43-4"], ["43-2"]];
 const STREETS = ["ul. Długa", "ul. Krótka", "ul. Polna", "ul. Leśna", "ul. Słoneczna", "ul. Kwiatowa", "ul. Ogrodowa", "ul. Szkolna", "ul. Lipowa", "ul. Brzozowa", "ul. Mickiewicza", "ul. Kościuszki"];
 const SORT_TYPES = ["standard", "standard", "standard", "standard", "fragile", "fragile", "heavy", "heavy", "express"];
-const WAVE_FROM = ["Katowice", "Kraków", "Wrocław", "Gliwice", "Tychy", "Opole"];
+const WAVE_FROM = ["Czechowice-Dz.", "Żywiec", "Skoczów", "Oświęcim", "Ustroń", "Tychy"];
 // Какая пачка на вид: фолиопак (мягкий пакет, бывает чёрный), маленькая коробка, огромная или обычная.
 function sgForm(p) {
   if (!p.form) {
@@ -374,7 +378,7 @@ function makeSorter(root) {
           <span class="rg-msg"></span>
         </div>
         <div class="sg-bins">
-          ${CAGES.map((c, i) => `<button type="button" class="sg-bin" data-bin="${i}" style="--c:${c.color}"><span class="sg-key">${["←", "↑", "→"][i]}</span><b>${c.city}</b><small>${range(POSTCODES[i])}<span class="sg-x">-xxx</span></small></button>`).join("")}
+          ${CAGES.map((c, i) => `<button type="button" class="sg-bin" data-bin="${i}" style="--c:${c.color}"><span class="sg-key">${["←", "↑", "→"][i]}</span><b>${c.city}</b><small>${range(POSTCODES[i])}<span class="sg-x">xx</span></small></button>`).join("")}
           <button type="button" class="sg-bin prob" data-bin="3"><span class="sg-key">↓</span><b>${t("sg_problem")}</b><small>???</small></button>
         </div>
       </div>`;
@@ -396,7 +400,7 @@ function makeSorter(root) {
     const bin = lost ? 3 : Math.floor(Math.random() * 3);
     // с 3-го уровня часть этикеток без названия города — только индекс
     const hard = !lost && lvl >= 3 && Math.random() < Math.min(0.6, 0.15 + (lvl - 3) * 0.07 + g.streak * 0.01);
-    const code = `${pick(POSTCODES[bin] || ["00"])}-${String(Math.floor(rand(0, 999))).padStart(3, "0")}`;
+    const code = `${pick(POSTCODES[bin] || ["00-0"])}${String(Math.floor(rand(0, 99))).padStart(2, "0")}`;
     return { type, bin, hard, lost, code, street: `${pick(STREETS)} ${Math.floor(rand(1, 120))}` };
   }
   function labelHtml(p) {

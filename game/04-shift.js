@@ -32,7 +32,7 @@ const ACCUSE = [
     A("fact", ["Писал бригадиру", "Pisałem do brygadzisty"], ["Писал бригадиру, что сканер зависает.", "Pisałem do brygadzisty, że skaner się zawiesza."]),
     A("data", ["Темп не упал", "Tempo nie spadło"], ["Посмотрите график: темп за это время не упал.", "Proszę spojrzeć na wykres: tempo nie spadło."]),
     A("joke", ["Это калькулятор", "To kalkulator"], ["Это не телефон, это калькулятор. Считал посылки.", "To nie telefon, to kalkulator. Liczyłem paczki."])] },
-  { id: "cage", kind: "cam", cam: 2, clip: "cage", cap: ["Посылка во Вроцлав в клетке «Краков»", "Paczka do Wrocławia w klatce „Kraków”"], q: ["География не твоё, {name}?", "Geografia to nie twoje, {name}?"], ans: [
+  { id: "cage", kind: "cam", cam: 2, clip: "cage", cap: ["Посылка в Пщину в клетке «Бельско»", "Paczka do Pszczyny w klatce „Bielsko”"], q: ["География не твоё, {name}?", "Geografia to nie twoje, {name}?"], ans: [
     A("sorry", ["Моя ошибка", "Mój błąd"], ["Моя ошибка, сейчас переложу.", "Mój błąd, zaraz przełożę."]),
     A("fact", ["Смазанная наклейка", "Rozmazana etykieta"], ["Наклейка была смазана, я сортировал по коду.", "Etykieta była rozmazana, sortowałem po kodzie."]),
     A("data", ["99% точность", "99% trafności"], ["У меня 99% правильной сортировки за смену.", "Mam 99% poprawnego sortowania na zmianie."]),
@@ -89,28 +89,28 @@ function clipSVG(a) {
   const pallet = (x, y) => `<path d="M${x} ${y}h40v3h-40zM${x} ${y + 5}h40v3h-40z" fill="#9c8462" stroke="#3a2f24" stroke-width=".6"/><path d="M${x + 2} ${y + 3}h4v2h-4zM${x + 18} ${y + 3}h4v2h-4zM${x + 34} ${y + 3}h4v2h-4z" fill="#7d6a4e"/>`;
   if (a.clip === "throw" || a.clip === "beanie") {
     const who = a.clip === "beanie" ? other : me;
-    return `<svg viewBox="0 0 160 90">${hall}${cage(104, "KRAKÓW")}${clipFigure(who, 46, 12, 0.56)}${box(80, 30, 12, 9, ' class="clip-fly"')}${box(110, 50)}${box(122, 51)}</svg>`;
+    return `<svg viewBox="0 0 160 90">${hall}${cage(104, "BIELSKO")}${clipFigure(who, 46, 12, 0.56)}${box(80, 30, 12, 9, ' class="clip-fly"')}${box(110, 50)}${box(122, 51)}</svg>`;
   }
   if (a.clip === "sit") {
     // видно только до пояса: сидит на паллете, ноги свесил за неё
     const inner = workerSVG({ ...me, tool: "" }).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
-    return `<svg viewBox="0 0 160 90">${hall}${cage(110, "WROCŁAW")}${box(28, 62, 14, 11)}
+    return `<svg viewBox="0 0 160 90">${hall}${cage(110, "PSZCZYNA")}${box(28, 62, 14, 11)}
         <svg x="46" y="36.5" width="37.3" height="36.5" viewBox="-3.33 0 66.67 65">${inner}</svg>${pallet(42, 73)}<path d="M58 73q4 4 3 12M66 73q3 5 2 12" stroke="#2b302c" stroke-width="3.4" fill="none" stroke-linecap="round"/></svg>`;
   }
   if (a.clip === "phone") {
-    return `<svg viewBox="0 0 160 90">${hall}${cage(112, "KATOWICE")}${clipFigure(me, 56, 12, 0.56)}<rect class="clip-glow" x="79.5" y="24" width="4" height="6.5" rx=".8" fill="#fff"/>${box(20, 42)}${box(36, 43)}</svg>`;
+    return `<svg viewBox="0 0 160 90">${hall}${cage(112, "CIESZYN")}${clipFigure(me, 56, 12, 0.56)}<rect class="clip-glow" x="79.5" y="24" width="4" height="6.5" rx=".8" fill="#fff"/>${box(20, 42)}${box(36, 43)}</svg>`;
   }
   if (a.clip === "cage") {
-    return `<svg viewBox="0 0 160 90">${hall}${cage(70, "KRAKÓW")}${cage(116, "WROCŁAW")}${clipFigure(me, 24, 12, 0.56)}
-        <g class="clip-slide">${box(56, 36, 14, 10)}<rect x="58" y="38" width="10" height="4" fill="#f2f2ee" stroke="none"/><text x="63" y="41.3" font-size="3.2" font-weight="800" text-anchor="middle" fill="#1d1a18" font-family="Arial, sans-serif">WRO</text></g></svg>`;
+    return `<svg viewBox="0 0 160 90">${hall}${cage(70, "BIELSKO")}${cage(116, "PSZCZYNA")}${clipFigure(me, 24, 12, 0.56)}
+        <g class="clip-slide">${box(56, 36, 14, 10)}<rect x="58" y="38" width="10" height="4" fill="#f2f2ee" stroke="none"/><text x="63" y="41.3" font-size="3.2" font-weight="800" text-anchor="middle" fill="#1d1a18" font-family="Arial, sans-serif">PSZ</text></g></svg>`;
   }
   if (a.clip === "bump") {   // 1.92: вузек с паллетой задевает человека
     const fk = `<g class="clip-slide"><path d="M64 70h30v-3H64z" fill="#9aa0a3" stroke="#1d1a18" stroke-width=".6"/>${box(72, 56, 14, 11)}<path d="M92 46h16v26H92z" fill="#f26a1f" stroke="#1d1a18" stroke-width=".8"/><path d="M95 50h10v8H95z" fill="#2b2e32"/><path d="M104 40v8" stroke="#1d1a18" stroke-width="2.2"/><circle cx="96" cy="74" r="3" fill="#232628"/><circle cx="106" cy="74" r="3" fill="#232628"/></g>`;
-    return `<svg viewBox="0 0 160 90">${hall}${cage(118, "KATOWICE")}${clipFigure(other, 30, 14, 0.56)}${fk}
+    return `<svg viewBox="0 0 160 90">${hall}${cage(118, "CIESZYN")}${clipFigure(other, 30, 14, 0.56)}${fk}
         <text x="40" y="14" font-family="Arial, sans-serif" font-size="9" font-weight="900" fill="#c51e2d">!</text></svg>`;
   }
   if (a.clip === "sleep") {
-    return `<svg viewBox="0 0 160 90">${hall}${cage(112, "KRAKÓW")}${pallet(40, 72)}${clipFigure(me, 104, 52, 0.48, " rotate(90)")}
+    return `<svg viewBox="0 0 160 90">${hall}${cage(112, "BIELSKO")}${pallet(40, 72)}${clipFigure(me, 104, 52, 0.48, " rotate(90)")}
         <g class="clip-z" font-family="Arial, sans-serif" font-weight="800" fill="#f2f2ee"><text x="64" y="46" font-size="7">Z</text><text x="71" y="38" font-size="9">Z</text></g></svg>`;
   }
   // крупный план пачки
@@ -317,7 +317,7 @@ function endShift() {
   xsfx("buzzer");
   const bonus = Math.round(state.shiftEarned * SHIFT_BONUS);
   const planMet = state.shiftPlan > 0 && state.shiftParcels >= state.shiftPlan;
-  const planBonus = planMet ? Math.round(state.shiftEarned * PLAN_BONUS) : 0;
+  const planBonus = planMet ? Math.round(state.shiftEarned * PLAN_BONUS * (state.career >= 4 ? 2 : 1)) : 0;
   const report = { no: state.shiftsDone + 1, parcels: state.shiftParcels, earned: state.shiftEarned, bonus, plan: state.shiftPlan, planMet, planBonus };
   const sortAll = state.shiftSort + state.shiftSortBad;
   report.roles = [
@@ -329,6 +329,7 @@ function endShift() {
   if (planMet) { state.plansMet++; log(t("log_plan_ok", { m: money(planBonus) }), "DONE"); }
   state.bestShift = Math.max(state.bestShift, Math.floor(state.shiftParcels));
   state.shiftsDone++;
+  careerShiftEnd();                 // 2.3: печать в табель, приказ на смену сгорает
   if (state.tut < TUT_FULL) { state.tut++; state.tutNew = state.tut; }
   setTimeout(() => lbSend(true), 1500);
   state.safeShifts++;
@@ -366,14 +367,15 @@ function endShift() {
         <p>${t("report_next")}</p>`,
     actions: [
       { label: t("btn_share"), onClick: () => { shareShift(report); return false; } },
-      { label: t("btn_new_shift"), primary: true, onClick: () => { setTimeout(startBriefing, 350); } }
-    ]
+      { label: t("btn_new_shift"), primary: true, onClick: () => {} }
+    ],
+    onClose: () => setTimeout(startBriefing, 350)          // 2.9: и кнопкой, и крестиком, и Esc
   });
   if (!document.hidden && !reduceMotion && !introActive) runOutro(showReport);
   else showReport();
 }
 
-/* ---- Shift briefing: the crew gathers, Norbid announces the plan and safety rules ---- */
+/* ---- Shift briefing: the crew gathers, Norbert announces the plan and safety rules ---- */
 const PLAN_BONUS = 0.15;
 function computePlan() {
   const raw = Math.max(80, (D.auto * SHIFT_LEN + 160) * 0.85);
@@ -383,7 +385,7 @@ function computePlan() {
 let briefing = null;
 const BRIEF_X = 24;                                   // планёрка у зоны приёма, а не у сканера
 const BRIEF_SPOTS = [13, 36, 18, 41, 8, 46];
-// Места вокруг Norbid: задний ряд у клеток, по бокам и спереди у ленты.
+// Места вокруг Norbert: задний ряд у клеток, по бокам и спереди у ленты.
 const BRIEF_RING = [[18, 0.86], [28, 0.9], [13, 0.8], [33, 0.84], [23, 0.97], [8, 0.7], [38, 0.74], [43, 0.58], [5, 0.46], [12, 0.22], [37, 0.2],
   [42, 0.38], [16, 0.06], [46, 0.12], [3, 0.9], [48, 0.88]];
 const BRIEF_DEPTH = [0.12, 0.18, 0.88, 0.82, 0.5, 0.5];
@@ -431,7 +433,7 @@ if (!state.tasks || !state.tasks.length) newTasks();
     pl.classList.add("at-briefing", "face-left", "walking");
     setTimeout(() => pl.classList.remove("walking"), 1250);
   }
-  // Norbid выходит в центр
+  // Norbert выходит в центр
   const el = document.createElement("div");
   el.className = "crew-member briefer walking";
   el.innerHTML = `<div class="cm-inner">${bossSVG("norbid")}</div>`;
@@ -442,7 +444,7 @@ if (!state.tasks || !state.tasks.length) newTasks();
   const later = (ms, fn) => briefing.timers.push(setTimeout(fn, reduceMotion ? Math.min(ms, 300) : ms));
   later(1100, () => { el.classList.remove("walking"); sfx("whistle"); restartClass(el, "whistle"); });   // свисток — все в круг
   sfx("steps"); later(450, () => sfx("steps")); later(300, () => sfx("murmur"));
-  // Первая смена — полная планёрка; дальше Norbid говорит коротко, все и так всё знают.
+  // Первая смена — полная планёрка; дальше Norbert говорит коротко, все и так всё знают.
   const lines = state.shiftsDone < 1 ? [
     ["brief_1"], ["brief_2", { plan: fmt(state.shiftPlan) }], ["brief_3", null, 0], ["brief_4", null, 1],
     ["brief_5", null, 2], ["brief_6", null, 3], ["brief_8"], ["brief_7", { name: nm() }]
@@ -492,7 +494,7 @@ function briefCount() {
   };
   requestAnimationFrame(step);
 }
-// Конец речи или «Пропустить»: Norbid раздаёт участки, смена начнётся после выбора.
+// Конец речи или «Пропустить»: Norbert раздаёт участки, смена начнётся после выбора.
 function endBriefing() {
   if (!briefing || rolePick) return;
   briefing.timers.forEach(clearTimeout);
@@ -565,7 +567,7 @@ function startBreak() {
   crew.extras.forEach(e => { clearTimeout(e.timer); e.el.classList.remove("bend"); if (!reduceMotion) botGo(e, -8, () => {}); });
   if (crew.player) crew.player.classList.add("to-kitchen", "walking");
   if (crew.foreman) crew.foreman.classList.add("to-kitchen");
-  brk.timers.push(setTimeout(showKitchen, reduceMotion ? 50 : 1400));
+  roomBreak();                                                 // 2.11: перерыв — на новой кухне (22-rooms.js)
   log(t("log_break"), "EVENT");
   toast(t("toast_break"));
   xsfx("buzzer");

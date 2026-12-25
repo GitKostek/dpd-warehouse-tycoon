@@ -216,6 +216,8 @@ function renderBoss() {
     btn.textContent = office.dlg ? t("of_answer_btn") : stopOn(now) ? t("boss_stop_btn") : now < boss.shieldUntil ? t("boss_coffee_btn") : weakOn(now) ? t("boss_weak_btn", { d: fmt(bossDamage() * 3) }) : t("boss_btn_hit", { d: fmt(bossDamage()) });
     btn.classList.toggle("boss-stop-on", stopOn(now));
     hint.textContent = boss.calling ? t("of_going") : t("boss_hint_active", { n: Math.ceil(left) });
+  } else if (bossAway()) {
+    btn.disabled = true; btn.textContent = t("boss_away"); hint.textContent = t("boss_away_hint");
   } else if (!bossOpen()) {
     btn.disabled = true;
     btn.textContent = t("tut_boss_btn");
@@ -412,7 +414,18 @@ function normalize(saved) {
   s.tut = typeof saved.tut === "number" ? clamp(Math.floor(saved.tut), 0, TUT_FULL)
     : (s.introDone && ((saved.shiftsDone || 0) >= 1 || saved.rolesSeen === true)) ? TUT_FULL : 0;
   s.scanSeen = Array.isArray(saved.scanSeen) ? saved.scanSeen.filter(k => k in SCAN_INTRO) : [];   // 2.2: какие посылки уже показаны
-  s.demoDone = saved.demoDone === true || s.tut >= 1 || s.bossWins > 0;                              // первая короткая стычка с Norbid
+  ["stamps", "walkParcels", "walkGradas", "walkBest"].forEach(k => { s[k] = Math.floor(num(saved[k], 0)); });      // 2.3: карьера, табель, живой склад
+  if (Array.isArray(saved.crew)) s.crew = s.crew.map((c, i) => { const q = saved.crew[i] || {}; return { t: clamp(Math.floor(Number(q.t) || 0), -3, 10), l: clamp(Math.floor(Number(q.l) || 0), 0, 60), n: typeof q.n === "string" ? q.n.slice(0, 12) : "" }; });
+  { const all = ["yur", "bog", "and", "vol", "amir", "misha", "vit", "rud", "san", "ign"]; s.hired = saved.crewV === 3 && Array.isArray(saved.hired) ? all.filter(q => saved.hired.includes(q)) : all.slice(0, 4).filter((q, i) => s.crew[i].l > 0); }   // 2.13: кого обучал за деньги, тот остаётся
+  s.frAt = Number.isFinite(saved.frAt) ? Math.floor(saved.frAt) : -1; if (saved.frTalk && typeof saved.frTalk === "object") s.hired.forEach(q => { const v = saved.frTalk[q]; if (v) s.frTalk[q] = { n: clamp(Math.floor(Number(v.n) || 1), 1, 3), s: Number.isFinite(v.s) ? v.s : -1 }; }); s.selfie = saved.selfie === true; if (!(saved.crewV >= 2)) s.crew.forEach(c => { c.n = ""; });   // 2.12: в бригаде другие люди, старые клички сбрасываем один раз
+  if (saved.fin && typeof saved.fin === "object") { ["line", "truck", "unload"].forEach(k => { s.fin[k] = clamp(Math.floor(Number(saved.fin[k]) || 0), 0, 999); }); s.fin.on = saved.fin.on === true; s.fin.done = saved.fin.done === true; }
+  s.tour = typeof saved.tour === "number" ? clamp(Math.floor(saved.tour), 0, 9) : (saved.shiftsDone > 0 || saved.walkParcels > 0) ? 9 : 0;
+  s.career = clamp(Math.floor(num(saved.career, 0)), 0, 5);
+  s.careerShift = typeof saved.careerShift === "number" ? saved.careerShift : -1;
+  s.orderShift = typeof saved.orderShift === "number" ? saved.orderShift : -1;
+  s.order = ["speed", "belt", "calm"].includes(saved.order) ? saved.order : "";
+  s.stampDay = typeof saved.stampDay === "string" ? saved.stampDay.slice(0, 10) : "";
+  s.demoDone = saved.demoDone === true || s.tut >= 1 || s.bossWins > 0;                              // первая короткая стычка с Norbert
   s.tutNew = typeof saved.tutNew === "number" ? clamp(Math.floor(saved.tutNew), 0, s.tut) : 0;
   return s;
 }
@@ -589,8 +602,10 @@ function openSettings() {
           const next = decodeSave(input);
           next.lastSaved = Date.now();
           applyState(next);
+          restartShift(state);
           save(false);
           modal.close();
+          bootBriefing();
           log(t("log_loaded"), "DONE");
           toast(t("toast_loaded"));
         } catch (e) {
@@ -630,6 +645,7 @@ function confirmReset() {
         chooseParcel();
         save(false);
         toast(t("toast_reset"));
+        setTimeout(runIntro, 400);
         setTimeout(runIntro, 250);
       } }
     ]
@@ -698,7 +714,7 @@ function loop() {
 }
 function loopBody() {
   if (document.hidden) { lastWall = Date.now(); acc = 0; return; }     // свёрнутая вкладка = пауза, а не ферма
-  if (introActive || briefing || outro || rolePick) { lastWall = Date.now(); acc = 0; if (briefing) renderCombo(); return; }
+  if (window.DPDTitle || window.DPDFinal || introActive || briefing || outro || rolePick) { lastWall = Date.now(); acc = 0; if (briefing) renderCombo(); return; }
   const wall = Date.now();
   acc += clamp(wall - lastWall, 0, 24 * 3600 * 1000);
   lastWall = wall;
@@ -728,7 +744,7 @@ function loopBody() {
     spawnBox(randomBoxType());
     nextAutoBoxAt = now + clamp(2600 / Math.sqrt(D.auto), 380, 2600) * rand(0.7, 1.3);
   }
-  if (brk) kitchenChat(now); else chatter(now);
+  if (brk) { /* 2.11: болтают в новых комнатах, roomChat */ } else chatter(now);
   if (combo > 0 && now - lastClickAt >= comboWindow()) { combo = 0; renderCombo(); }
   else if (combo >= 3) renderCombo();
   const wasTired = !!HANDS.until;
@@ -951,7 +967,7 @@ if (window.DPDAudio) window.DPDAudio.wanted = () => introActive || state.sound;
 { const bl = $("buildLabel"); if (bl) bl.textContent = "v" + BUILD; }   // 1.68: номер версии в шапке берём из BUILD
 function runIntro() {
   if (introActive) return;
-  if (!window.DPDIntro) { state.introDone = true; save(false); return; }
+  if (!window.DPDIntro) { state.introDone = true; save(false); setTimeout(() => firstNight(), document.readyState === "complete" ? 0 : 900); return; }
   introActive = true;
   cancelFight();
   window.DPDIntro.play({
@@ -971,14 +987,23 @@ function runIntro() {
     toast(t("toast_welcome", { n: name }));
     save(false);
     requestRender();
-    if (first) setTimeout(startBriefing, 900);
+    if (first) setTimeout(() => (tourOn() ? firstNight() : startBriefing()), 500);
   });
 }
 
 // 1.93: каждый заход — новая смена, и начинается она с планёрки (в конце планёрки — выбор участка и новые роли).
 // Всё, что зовёт файлы 11–12, — через setTimeout: на этой строке они ещё не подключены.
-const bootBriefing = () => setTimeout(() => { if (!window.DPDNewsOpen && !brk && !briefing && !outro && !introActive && !rolePick) startBriefing(); }, 700);
+const bootBriefing = () => setTimeout(() => {
+  if (window.DPDTitle) return;
+  if (document.hidden) { if (!bootWait) { bootWait = true; document.addEventListener("visibilitychange", () => { bootWait = false; bootBriefing(); }, { once: true }); } return; }
+  if (modal.open) { modal.addEventListener("close", () => bootBriefing(), { once: true }); return; }   // сначала окно (например, вопрос про облако)
+  if (!window.DPDTitle && !window.DPDNewsOpen && !brk && !briefing && !outro && !introActive && !rolePick && state.introDone) startBriefing();
+}, 700);
+// 2.2.1: вкладку открыли в фоне — планёрка начнётся, когда на неё посмотрят (раньше не начиналась вовсе, и участок было не выбрать)
+let bootWait = false;
+window.DPDTitle = true;
 window.DPDReturning = state.introDone;   // 2.0: «Что нового» показываем только тем, кто уже играл
+const bootStart = () => {                // 2.8: зовёт титульный экран (23-title.js), когда нажали «Играть»
 if (!state.introDone) setTimeout(runIntro, 0);
 else if (KEEP_SHIFT) { if (!state.rolesSeen && openRoles().length > 1) setTimeout(() => { if (!briefing && !rolePick) showRolePick("new"); }, 1200); }
 else if (!offline) bootBriefing();
@@ -992,12 +1017,14 @@ else if (offline) {
           <div class="accent"><small>${t("lbl_earned")}</small><b>+${money(offline.earned)}</b></div>
         </div>
         ${KEEP_SHIFT ? "" : `<p>${t("off_shift")}</p>`}`,
-    actions: [{ label: t("btn_collect"), primary: true, onClick: () => { if (!KEEP_SHIFT) bootBriefing(); } }]
+    actions: [{ label: t("btn_collect"), primary: true }],
+    onClose: () => { if (!KEEP_SHIFT) bootBriefing(); }      // 2.2.1: и крестиком, и Esc, и мимо окна
   });
 } else if (shiftWasOn && !KEEP_SHIFT) {
   log(t("log_shift_restart", { n: pad(state.shiftsDone + 1) }));
   setTimeout(() => toast(t("toast_shift_restart")), 900);
 }
+};
 save(false);
 if (cloudOn()) setTimeout(cloudSync, 400);
 if (LB_LIVE && state.introDone && !state.lbOff) setTimeout(() => lbSend(true), 2500);   // узнать свою строку рейтинга

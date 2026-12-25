@@ -197,7 +197,7 @@ function plTake(p, toEl) {
 function fitCurve() {}                                      // 1.75: изгиба ленты больше нет
 function setBeltPaused(paused) {
   scene.classList.toggle("stopped", paused);
-  boxes.forEach(b => paused ? b.anim.pause() : b.anim.play());
+  // 2.2.1: посылки на ленте едут без анимаций браузера (plV сам смотрит autoPaused) — раньше здесь был вызов b.anim, и загрузка сохранения падала на полпути
 }
 function randomBoxType() {
   const r = Math.random();
@@ -255,9 +255,9 @@ function clearPallet() {
 
 /* ---- Roll cages: the crew sorts parcels by destination ---- */
 const CAGES = [
-  { city: "KRAKÓW", color: "#e52b3c", x: 18.42, xm: 18.42 },     // 1.75: клетки у стены под мостом (центры, % ширины)
-  { city: "KATOWICE", color: "#4f8fd6", x: 43.28, xm: 43.28 },
-  { city: "WROCŁAW", color: "#3fa36b", x: 68.14, xm: 68.14 }
+  { city: "BIELSKO", color: "#e52b3c", x: 18.42, xm: 18.42 },     // 1.75: клетки у стены под мостом (центры, % ширины)
+  { city: "CIESZYN", color: "#4f8fd6", x: 43.28, xm: 43.28 },
+  { city: "PSZCZYNA", color: "#3fa36b", x: 68.14, xm: 68.14 }
 ];
 const CAGE_SIZE = 9;
 // На телефоне клетки стоят левее, чтобы не закрывать холодильник с энергетиками.
@@ -331,16 +331,16 @@ const CREW_LOOKS = [
 const SKINS = ["#d6a37c", "#c08a64", "#e3b48f", "#a8714e", "#d9a47e", "#e8bd98"];
 // Друзья с работы: едут с тобой на автобусе после смены (уже в своей одежде).
 const FRIEND_LOOKS = [
-  { hair: "#e6c56e", style: "short", skin: "#f1d2b8", eye: "#4f7fb8", top: "#2b3a55", pants: "#2e3a4f", coat: "puffer" },                     // блондин
-  { hair: "#16171a", style: "neck", skin: "#ecc9a6", eye: "#3b2416", top: "#1d1f22", pants: "#4a5a78", coat: "zip" },                        // волосы по шею
-  { hair: "#b4492a", style: "short", skin: "#f3d6c2", eye: "#3c8c4e", freckles: true, top: "#5b6b3a", pants: "#2c3036", coat: "zip" },      // рыжий, зелёные глаза
-  { hair: "#1b1a1c", style: "mid", skin: "#e2b894", eye: "#6a4426", nose: "big", top: "#6b7075", pants: "#1f2226" }                          // большой нос, карие глаза
+  { fr: "yur", hair: "#8a6a48", style: "neck", skin: "#ecc4a4", eye: "#4a3a26", beard: true, top: "#6a6b43", pants: "#3f5680" },                        // Юрчик
+  { fr: "bog", hair: "#5a3f2c", style: "mid", skin: "#f0c6aa", eye: "#5a4433", top: "#1f2233", pants: "#2c2f33", coat: "zip" },                       // Богдан
+  { fr: "and", hair: "#2a211c", style: "buzz", skin: "#d8a27e", eye: "#2b1c14", beard: true, broad: true, top: "#26262b", pants: "#1d1e22", coat: "zip" },   // Андропов
+  { fr: "vol", hair: "#b99a68", style: "buzz", skin: "#edbfa2", eye: "#5a5136", broad: true, phones: "#1d1e22", top: "#a9abae", pants: "#1d1e22" }      // Володя
 ];
 const CASUAL_TOPS = ["#3a3f45", "#7a2f2f", "#2f4a3a", "#43383a", "#1f3a5c", "#5a5148", "#2b2e32"];
 // Та же внешность, но без жилетки, перчаток и сканера: смена кончилась.
 const casualLook = (look, i) => ({ ...look, vest: null, tool: "", stripe: false, lower: "", glove: look.skin || "#d6a37c",
   top: look.vest ? CASUAL_TOPS[i % CASUAL_TOPS.length] : look.top, coat: look.coat || (i % 3 === 0 ? "puffer" : i % 3 === 1 ? "zip" : "") });
-const PLAYER_LOOK = { hair: "#3a2a20", style: "short", phones: "#e52b3c", top: "#2e3440", pants: "#23272c", vest: "#e9c548", tool: "scanner" };
+const PLAYER_LOOK = { hair: "#94784f", style: "curly", phones: "#1d1e22", top: "#1d1e24", pants: "#23272c", vest: "#e9c548", tool: "scanner" };
 const FOREMAN_LOOK = { hair: "#8d9397", style: "buzz", top: "#21407e", lower: "#15171a", pants: "#1d1f22", vest: null, broad: true, tool: "clipboard" };   // бригадир: куртка как у курьеров, но чёрно-синяя
 function makeMember(cls, svg, parent) {
   const m = document.createElement("div");
@@ -760,11 +760,11 @@ function sortPickFloor(bot, p, then) {
   sortGrab(bot, p, then);
 }
 // 1.73: коробка видимо переходит из одного места в другое (с ленты в руки, с паллеты в руки, из рук на паллету)
-function flyParcel(type, from, to, ms, done) {
+function flyParcel(type, from, to, ms, done, z = "line") {   // z — зона, где это происходит: в других зонах полёт не виден
   const sr = scene.getBoundingClientRect();
   if (!sr.width || !from || !from.width || !to || !to.width || reduceMotion) { if (done) done(); return; }
   const el = document.createElement("i");
-  el.className = `fly-parcel t-${type || "standard"}`;
+  el.className = `fly-parcel t-${type || "standard"}`; el.dataset.z = z;
   Object.assign(el.style, { left: `${from.left - sr.left}px`, top: `${from.top - sr.top}px`, width: `${from.width}px`, height: `${from.height}px` });
   scene.appendChild(el);
   const a = el.animate([{ transform: "none" }, { transform: `translate(${(to.left - from.left).toFixed(1)}px, ${(to.top - from.top).toFixed(1)}px) scale(${(to.width / from.width).toFixed(3)})` }],

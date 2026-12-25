@@ -9,7 +9,7 @@ const FT_SKULL = ["....hhhhhhh.....", "..hhHHHHhhhh....", ".hhHHhhhhhhhh...", ".
   "gghzzSSSSSSSSSs.", ".gszzSSSSSSSSSs.", ".gzszsSSSSSSSSss", "..zzssSSSSSSSss.", "..zzsssSSSSSss..", "...zzsssssssss..", "...zzzssssssss..", "....zzzzsssss...", ".....zzzzzzz...."];
 const ftHead = o => { const g = FT_SKULL.slice(); Object.entries(o).forEach(([y, r]) => { g[y] = r; }); return g; };
 const FT_LOOK = {
-  player: { hair: "#3a2a20", skin: "#dba981", eye: "#1d1a20", shirt: "#343b4d", sleeve: "#343b4d", pants: "#2b3142", boot: "#5a4433", vest: "#f47b20", glove: "#b9bdb8", legRefl: true, wide: 1, tall: 0, head: FT_SKULL },
+  player: { hair: "#94784f", skin: "#e6b796", eye: "#5f7d92", shirt: "#1d1e24", sleeve: "#1d1e24", pants: "#2b3142", boot: "#5a4433", vest: "#f47b20", phones: "neck", legRefl: true, wide: 1, tall: 0, head: FT_SKULL },
   norbid: { hair: "#6a4a2e", skin: "#f0cdb2", eye: "#2f68b8", shirt: "#414d55", sleeve: "#414d55", pants: "#2d343a", boot: "#1b1b20", suit: true, lanyard: "#d0273a", stubble: true, wide: 1, tall: 1, item: "clip",
     head: ftHead({ 4: "ghhhhhhhhhhhhhh.", 5: "ghhhhhhhHhhHhhh.", 6: "ghhhhhhShhSShhS.", 7: "gghhhhSSShSSShS.", 8: "gghhhSSSSSSSSSs.", 9: "gghhzSSSSSSSSSs.", 10: ".ghzzsSSSSSSSSss", 11: ".ghzssSSSSSSSss." }) },
   kacper: { hair: "#4a3426", skin: "#ecc3a2", eye: "#2e6aaa", shirt: "#59616b", sleeve: "#59616b", pants: "#272c33", boot: "#2a2a30", vest: "#f47b20", braces: true, wide: 0.88, tall: 4, item: "tab",
@@ -17,6 +17,18 @@ const FT_LOOK = {
   marcin: { hair: "#3e2c22", skin: "#d9a47e", eye: "#1d1a18", shirt: "#363b45", sleeve: "#363b45", pants: "#272b33", boot: "#1b1b20", collar: "#d0273a", belt: true, mustache: true, wide: 1.2, tall: -1, item: "mug",
     head: ftHead({ 0: "....sSSSSSs.....", 1: "..sSSSSSSSSs....", 2: ".sSSSSSSSSSSs...", 3: ".sSSSSSSSSSSSs..", 4: "zsSSSSSSSSSSSs..", 5: "gsSSSSSSSSSSSS..", 6: "gggsSSSSSSSSSS..", 7: "ggghsSSSSSSSSSs." }) }
 };
+// 2.3: причёски и головные уборы для людей живого склада и для должностей игрока
+const FT_CAP = { 0: "....kkkkkk......", 1: "..kkKKKKkkkk....", 2: ".kkKKkkkkkkkk...", 3: ".kkkkkkkkkkkkk..", 4: "kkkkkkkkkkkkkk.." };
+const FT_STYLE = {
+  santa: { 0: "ww..kkkkkk......", 1: "wwkkKKKKkkkk....", 2: ".kkKKkkkkkkkk...", 3: ".kkkkkkkkkkkkk..", 4: "wwwwwwwwwwwwwww.", 5: "wwwwwwwwwwwwwww." },
+  short: {}, helmet: { ...FT_CAP, 5: "qqqqqqqqqqqqqqq." }, beanie: { ...FT_CAP, 5: "qqqqqqqqqqqqqq.." }, cap: { ...FT_CAP, 5: "qqqqqqqqqqqqqqqq" },
+  bald: { 0: "....sSSSSSs.....", 1: "..sSSSSSSSSs....", 2: ".sSSSSSSSSSSs...", 3: ".sSSSSSSSSSSSs..", 4: "zsSSSSSSSSSSSs..", 5: "gsSSSSSSSSSSSS..", 6: "gggsSSSSSSSSSS.." },
+  buzz: { 0: "................", 1: "...ggggggggg....", 2: "..gggggggggggg..", 3: ".gggggggggggggg.", 4: "gggggggggggggS..", 5: "gggggSSSSSSSSS..", 6: "gggsSSSSSSSSSS.." },
+  bun: { 2: "hhhHhhhhhhhhh...", 3: "hhhhhhhhhhhhhh..", 4: "hhhhhhhhhhhhhh.." },
+  mid: { 7: "gghhhSSSSSSSSSs.", 8: "gghhzSSSSSSSSSs.", 9: "gghhzSSSSSSSSSs.", 10: "ghhhsSSSSSSSSss.", 11: "ghhhsSSSSSSSss..", 12: "ghhhsssSSSSss..." },
+  curly: { 0: "...hHh.hHh.h....", 1: "..hHhhhHhhhHh...", 2: ".hhhghhhghhHhh..", 3: "hHhhhHHhhhghhh..", 4: "ghhghhhhgHHhhhh.", 5: "gghhghHhghSghS..", 6: "gghhhSSSSSSSSS.." }
+};
+const ftPal = (look, c) => { const k = look.cap ? ftHx(look.cap) : c.hair; return { h: c.hair, H: ftK(c.hair, 1.4), g: ftK(c.hair, 0.72), s: c.skin, S: ftK(c.skin, 1.09), z: ftK(c.skin, 0.8), k, K: ftK(k, 1.22), q: ftK(k, 0.68), w: [240, 241, 237], y: c.streak || c.hair, Y: c.streak || c.hair }; };
 const ftHx = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const ftK = (c, k) => [Math.min(255, c[0] * k), Math.min(255, c[1] * k), Math.min(255, c[2] * k)];
 const FT_INK = [17, 16, 24];
@@ -52,23 +64,26 @@ const FT_KEYS = Object.keys(FT_BASE);
 const FT_W = 136, FT_H = 128, FT_FLOOR = 120, FT_CX = 66;
 function ftRaster(img, look, P, face, item, flash) {
   const D = img.data, W = FT_W, H = FT_H, R = Math.PI / 180; D.fill(0);
-  const w = look.wide, c = look.c || (look.c = Object.fromEntries(["hair", "skin", "eye", "shirt", "sleeve", "pants", "boot", "vest", "glove", "lanyard", "collar"].map(k => [k, look[k] ? ftHx(look[k]) : null])));
+  const w = look.wide, c = look.c || (look.c = Object.fromEntries(["hair", "skin", "eye", "shirt", "sleeve", "pants", "boot", "vest", "glove", "lanyard", "collar", "hood", "scarf", "zip", "streak", "pin", "band", "seam", "print", "cans", "sole"].map(k => [k, look[k] ? ftHx(look[k]) : null])));
   const TH = 19 + look.tall / 2, SH = 18 + look.tall / 2, TL = 26 + look.tall / 3;
   const ln = P.ln * R, up = [Math.sin(ln), -Math.cos(ln)], at = (p, a, l) => [p[0] + Math.sin(a * R) * l, p[1] + Math.cos(a * R) * l], on = (k, dx = 0) => [up[0] * TL * k + dx, up[1] * TL * k];
   const leg = (dx, a, k) => { const h = [dx, 0], kn = at(h, a, TH), an = at(kn, a - k, SH), tilt = Math.max(-30, Math.min(60, (k - a) * 0.6 - 8)); return { h, kn, an, toe: at(an, 90 - Math.max(0, tilt) * 0.5, 6.5) }; };
   const nl = leg(-2, P.fl, P.fk), fl = leg(2, P.bl, P.bk);
   const arm = (s, a, e) => { const el = at(s, a, 13), hn = at(el, a + e, 12.5), t = at(hn, a + e, 2); return { s, el, hn, t, a: a + e }; };
-  const na = arm(on(0.84, -3 * w), P.fa, P.fe), fa = arm(on(0.86, 4), P.ba, P.be);
-  const chest = on(0.82), neck = on(1.0, 1.5), hc = on(1.0, 2.5); hc[1] -= 6.5; hc[0] += Math.sin((P.ln * 0.5 + P.hd) * R) * 5;
+  const na = arm(on(0.77, -1.6 * w), P.fa, P.fe), fa = arm(on(0.79, 2.6), P.ba, P.be);
+  const chest = on(0.76), neck = on(1.0, 0.6), hc = on(1.0, 1.4); hc[1] -= 10; hc[0] += Math.sin((P.ln * 0.5 + P.hd) * R) * 6;
   let pts = [nl.h, nl.kn, nl.an, nl.toe, fl.h, fl.kn, fl.an, fl.toe, na.s, na.el, na.hn, na.t, fa.s, fa.el, fa.hn, fa.t, chest, neck, hc];
-  const O = [0, 0]; pts.push(O);
+  const O = [0, 0], b0 = on(0.26, 2.6), b1 = on(0.55, 1.4); pts.push(O); if (look.belly) pts.push(b0, b1);
   if (P.rot) { const cr = Math.cos(-P.rot * R), sr = Math.sin(-P.rot * R); pts.forEach(p => { const x = p[0], y = p[1]; p[0] = x * cr - y * sr; p[1] = x * sr + y * cr; }); }
   let low = -1e9;
-  (P.rot > 30 ? [O, chest, hc, nl.an, fl.an] : [nl.an, fl.an]).forEach(p => { low = Math.max(low, p[1] + (p === hc ? 7 : p === O || p === chest ? 6 : 3.2)); });
+  // ботинок: пятка под щиколоткой, подошва ниже штанины
+  const shoe = l => { const dx = l.an[0] - l.kn[0], dy = l.an[1] - l.kn[1], n = Math.hypot(dx, dy) || 1, ux = dx / n * 3.1, uy = dy / n * 3.1, fx = l.toe[0] - l.an[0], fy = l.toe[1] - l.an[1], m = Math.hypot(fx, fy) || 1; return [[l.an[0] + ux - fx / m * 1.2, l.an[1] + uy - fy / m * 1.2], [l.an[0] + ux + fx / m * 5.4, l.an[1] + uy + fy / m * 5.4]]; };
+  if (P.rot > 30) [O, chest, hc, nl.an, fl.an].forEach(p => { low = Math.max(low, p[1] + (p === hc ? 7 : p === O || p === chest ? 6 : 3.2)); });
+  else [nl, fl].forEach(l => { const [h, e] = shoe(l); low = Math.max(low, h[1] + 3.1, e[1] + 2.7); });
   pts = [...new Set(pts)]; pts.forEach(p => { p[0] += FT_CX; p[1] += FT_FLOOR - low - P.dy; });
   const px = (x, y, col) => { const i = (y * W + x) * 4; if (flash) { D[i] = D[i + 1] = D[i + 2] = 255; } else { D[i] = col[0]; D[i + 1] = col[1]; D[i + 2] = col[2]; } D[i + 3] = 255; };
   // часть тела: набор «капсул» с общей обводкой; col(t, s, k) — цвет по длине и поперёк
-  const part = (segs, col) => {
+  const part = (segs, col, soft) => {
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     segs.forEach(([a, b, r0, r1]) => { const r = Math.max(r0, r1) + 1.5; x0 = Math.min(x0, a[0] - r, b[0] - r); y0 = Math.min(y0, a[1] - r, b[1] - r); x1 = Math.max(x1, a[0] + r, b[0] + r); y1 = Math.max(y1, a[1] + r, b[1] + r); });
     x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(W - 1, Math.ceil(x1)); y1 = Math.min(H - 1, Math.ceil(y1));
@@ -80,7 +95,7 @@ function ftRaster(img, look, P, face, item, flash) {
         if (d < best) { best = d; bi = i; bt = t; bs = (qx * dy - qy * dx) / Math.sqrt(ll) / r; nx = ex / r; ny = ey / r; }
       }
       if (best <= 0) { let q = col(bt, bs, bi); if (!q.flat) { const l = -(nx * 0.55 + ny * 0.7); q = l > 0.5 ? ftK(q, 1.24) : l < -0.42 ? ftK(q, 0.72) : q; } px(x, y, q); }
-      else if (best <= 1.05) px(x, y, FT_INK);
+      else if (best <= 1.05 && !soft) px(x, y, FT_INK);
     }
   };
   const flat = q => { const z = q.slice(); z.flat = 1; return z; };
@@ -93,14 +108,15 @@ function ftRaster(img, look, P, face, item, flash) {
     }
   };
   const drawLeg = (l, k) => {
-    const pc = ftK(c.pants, k), bc = ftK(c.boot, k), sole = flat(ftK(c.boot, k * 1.7)), rf = flat([206 * k, 210 * k, 204 * k]);
-    part([[l.an, l.toe, 3.3, 2.8]], (t, s) => bc); part([[[l.an[0], l.an[1] + 2.6], [l.toe[0], l.toe[1] + 2.6], 0.8, 0.8]], () => sole);
-    part([[l.h, l.kn, 6 * w, 4.7], [l.kn, l.an, 4.6, 3.6]], (t, s, i) => (i === 1 && t > 0.44 && t < 0.62 && look.legRefl ? rf : i === 0 && t > 0.5 && t < 0.8 && s > 0.1 && !look.suit ? ftK(pc, 0.86) : pc));
+    const pc = ftK(c.pants, k), bc = ftK(c.boot, k), sole = flat(ftK(c.sole || c.boot, c.sole ? k : k * 1.7)), rf = flat([206 * k, 210 * k, 204 * k]);
+    const [he, te] = shoe(l), vx = l.an[0] - l.kn[0], vy = l.an[1] - l.kn[1], vn = Math.hypot(vx, vy) || 1, ce = [l.an[0] - vx / vn * 1.2, l.an[1] - vy / vn * 1.2]; part([[l.an, he, 2.5, 2.7], [he, te, 2.8, 2.3]], (t, s, i) => (i === 1 && s < -0.42 ? sole : bc));
+    part([[l.h, l.kn, 5.5 * w, 4.3], [l.kn, ce, look.flare ? 5.4 : 4.2, look.flare ? 5.8 : 3.4]], (t, s, i) => (look.shorts && (i === 1 || t > 0.86) ? ftK(c.skin, k) : c.seam && Math.abs(s + 0.05) < 0.14 ? flat(ftK(c.seam, k)) : c.pin && Math.abs(Math.abs(s) - 0.42) < 0.13 ? flat(ftK(c.pin, k)) : i === 1 && t > 0.44 && t < 0.62 && look.legRefl ? rf : i === 0 && t > 0.5 && t < 0.8 && s > 0.1 && !look.suit ? ftK(pc, 0.86) : pc));
   };
   const drawArm = (a, k, near) => {
+    if (look.bare) { const sc = ftK(c.sleeve, k), sk = ftK(c.skin, k); part([[a.hn, a.t, 3.2, 2.9]], () => (c.glove ? ftK(c.glove, k) : sk)); part([[a.s, a.el, 4.3 * w, 3.4], [a.el, a.hn, 3.1, 2.5]], (t, s, i) => (i === 0 && t < 0.78 ? sc : sk)); return; }
     const sc = ftK(c.sleeve, k), hc2 = ftK(c.glove || c.skin, k), cuff = flat(ftK(look.suit ? [238, 240, 236] : c.sleeve, look.suit ? k : k * 0.7));
-    part([[a.hn, a.t, 3.4, 3.1]], () => hc2);
-    part([[a.s, a.el, 4.6 * w, 3.9], [a.el, a.hn, 3.8, 3.2]], (t, s, i) => (i === 1 && t > 0.86 ? cuff : sc));
+    part([[a.hn, a.t, 3, 2.7]], (t) => (look.ring && t > 0.2 ? flat([247, 192, 29]) : hc2));
+    const ar = look.arm || 1; part([[a.s, a.el, 4.3 * w * ar, 3.5 * ar], [a.el, a.hn, 3.4 * ar, 2.8 * ar]], (t, s, i) => (i === 1 && t > 0.86 ? cuff : sc));
     void near;
   };
   const drawItem = (a, it) => {
@@ -120,18 +136,27 @@ function ftRaster(img, look, P, face, item, flash) {
   drawLeg(fl, 0.8); drawLeg(nl, 1);
   // корпус
   const refl = flat([214, 217, 212]), vest = c.vest, vd = vest && flat(ftK(vest, 0.76)), white = flat([240, 242, 238]);
-  part([[O, chest, 6.4 * w, 8.6 * w]], (t, s) => {
+  part([[O, chest, 6 * w * (look.hips || 1), 7.6 * w], [chest, neck, 5.4 * w, 2.6]].concat(look.belly ? [[b0, b1, look.belly, look.belly - 1]] : []), (t, back, bi) => { if (bi === 1) return look.vest && !look.open && back > -0.2 ? vest : look.collar && t > 0.45 ? flat(c.collar) : look.suit && back < 0 ? white : c.shirt; if (bi === 2) return look.pocket && t < 0.55 ? ftK(c.shirt, 0.9) : c.shirt; const s = -back;        // s > 0 — грудь, s < 0 — спина
     if (t < 0.06) return look.belt ? (s > 0.35 && s < 0.8 ? flat([214, 200, 130]) : flat([28, 27, 32])) : c.pants;
+    if (vest && look.open && s > 0.42) { if (s < 0.5) return vd; if (look.zip && s < 0.62) return flat(c.zip); if (look.chain && ((t > 0.62 && Math.abs(s - 0.76) < 0.05) || (t > 0.5 && t < 0.63 && Math.abs(s - 0.76) < 0.12))) return flat([196, 204, 196]); if (c.print && t > 0.4 && t < 0.86 && s > 0.56 && s < 0.94 && Math.sin(t * 34) + Math.sin(s * 21 + t * 9) > 0.15) return flat(c.print); if (look.pocket && t > 0.12 && t < 0.4) return ftK(c.shirt, 0.86); return c.shirt; }
+    if (vest && c.band) { const q = Math.min(Math.abs(t - 0.3), Math.abs(t - 0.62)); if (q < 0.075) return q < 0.035 ? refl : flat(c.band); if (s > 0.5 && s < 0.6) return vd; if (t > 0.95 && s > 0.1) return c.shirt; return vest; }
+    if (!vest && look.zip && Math.abs(s - 0.62) < 0.07) return flat(c.zip);
+    if (look.badge) { if (t > 0.45 && Math.abs(s - 0.45 - (t - 0.45) * 0.4) < 0.07) return flat(c.lanyard); if (t > 0.22 && t < 0.45 && s > 0.28 && s < 0.66) return t < 0.29 ? flat([211, 32, 47]) : white; }
     if (vest) { if (Math.abs(t - 0.3) < 0.055 || Math.abs(t - 0.58) < 0.055) return refl; if (s > 0.5 && s < 0.62) return vd; if (t > 0.95 && s > 0.1) return c.shirt; return vest; }
     if (look.suit) { const v = 0.38 + (1 - t) * 0.75; if (t > 0.5 && s > v) return s < v + 0.14 ? flat(c.lanyard) : white; if (t > 0.5 && s > v - 0.2) return flat(ftK(c.shirt, 0.7)); if (t > 0.34 && t < 0.5 && s > 0.46 && s < 0.86) return t > 0.46 ? flat(c.lanyard) : white; }
     if (look.collar && t > 0.9) return flat(c.collar);
     if (s > 0.6 && s < 0.7) return flat(ftK(c.shirt, 0.72));
     return c.shirt;
   });
+  const hairQ = (t, q) => (Math.sin(t * 10 + q * 3.2) > 0.5 ? ftK(c.hair, 1.28) : Math.sin(t * 7 - q * 4) < -0.7 ? ftK(c.hair, 0.66) : ftK(c.hair, 0.92));
+  if (look.mane === "tail") part([[[hc[0] - 7, hc[1] + 1], [hc[0] - 9.5, hc[1] + 4], 2.2, 2.6], [[hc[0] - 9.5, hc[1] + 4], [neck[0] - 7.5, neck[1] + 8], 2.8, 1.8]], hairQ);   // собраны в хвост
+  if (look.mane === "loose") part([[[hc[0] - 3.5, hc[1] - 1], [neck[0] - 4.5, neck[1] + 4], 7.2, 5.2], [[neck[0] - 4.5, neck[1] + 4], [neck[0] - 5.5, neck[1] + 9], 5, 3]], hairQ);      // распущены
+  if (c.hood) part([[[neck[0] - 6 * w, neck[1] + 3], [neck[0] + 4.5, neck[1] + 4.5], 3.6, 2.6]], () => c.hood);
   // голова: точечный рисунок 16×17, лицо отдельно по настроению
-  part([[neck, [neck[0] + (hc[0] - neck[0]) * 0.4, neck[1] + (hc[1] - neck[1]) * 0.5], 3.6, 3.4]], () => ftK(c.skin, 0.8));
+  part([[[neck[0], neck[1] + 1], [neck[0] + (hc[0] - neck[0]) * 0.5, neck[1] + (hc[1] - neck[1]) * 0.6], 3.3 * Math.min(1.25, w), 3.2]], () => (c.scarf ? c.scarf : ftK(c.skin, 0.8)));
+  if (look.phones === "neck") { const pk = c.cans || [34, 34, 40]; part([[[neck[0] - 5, neck[1] + 2], [neck[0] + 3, neck[1] + 3], 1.5, 1.5]], () => pk); part([[[neck[0] + 4, neck[1] + 3], [neck[0] + 4, neck[1] + 4.5], 2.7, 2.5]], (t, s) => (Math.abs(s) < 0.35 ? flat(c.cans ? ftK(c.cans, 0.72) : [78, 80, 90]) : pk)); }
   const ang = P.rot > 30 ? -P.rot * R : (Math.abs(P.ln * 0.5 + P.hd) > 13 ? (P.ln * 0.5 + P.hd) * 0.8 * R : 0), hcs = Math.cos(ang), hsn = Math.sin(ang);
-  const pal = { h: c.hair, H: ftK(c.hair, 1.4), g: ftK(c.hair, 0.72), s: c.skin, S: ftK(c.skin, 1.09), z: ftK(c.skin, 0.8) }, F = ftFace(look, c, face), hg = look.head;
+  const pal = ftPal(look, c), F = ftFace(look, c, face), hg = look.head;
   const cell = (u, v) => { if (u < 0 || v < 0 || u > 15 || v > 16) return null; return F[v * 16 + u] || pal[hg[v][u]] || null; };
   const hx0 = hc[0], hy0 = hc[1];
   for (let y = Math.max(0, Math.floor(hy0 - 13)); y < Math.min(H, hy0 + 13); y++) for (let x = Math.max(0, Math.floor(hx0 - 13)); x < Math.min(W, hx0 + 13); x++) {
@@ -140,22 +165,33 @@ function ftRaster(img, look, P, face, item, flash) {
   }
   if (twoH) drawItem(na, item); else if (item && item.near) drawItem(na, item.near);
   drawArm(na, 1, true);
+  if (look.mane === "loose") part([[[hc[0] - 4.8, hc[1] + 1], [neck[0] - 3.4, neck[1] + 5], 3.4, 2.8], [[neck[0] - 3.4, neck[1] + 5], [neck[0] - 4, neck[1] + 8.5], 2.6, 1.2]], hairQ, true);   // прядь поверх плеча
   return { hand: na.t, head: hc };
 }
 const FT_FACES = {};
 function ftFace(look, c, mood) {
-  const k = look.hair + look.skin + mood; if (FT_FACES[k]) return FT_FACES[k];
-  const F = {}, set = (x, y, q) => { F[y * 16 + x] = q; }, br = ftK(c.hair, 0.62), W = [250, 250, 246], dk = ftK(c.skin, 0.5), z = ftK(c.skin, 0.86), red = [122, 26, 34];
+  const k = look.hair + look.skin + mood + (look.id || ""); if (FT_FACES[k]) return FT_FACES[k];
+  const F = {}, set = (x, y, q) => { F[y * 16 + x] = q; }, br = look.brow ? ftHx(look.brow) : ftK(c.hair, 0.62), W = [250, 250, 246], dk = ftK(c.skin, 0.5), z = ftK(c.skin, 0.86), red = [122, 26, 34];
+  if (look.beard) for (let y = 11; y < 17; y++) for (let x = 4; x < 14; x++) if ("sSz".includes(look.head[y][x]) && (y > 13 || x < 8 || y === 12)) set(x, y, c.skin.map((v, i) => v * (1 - look.beard) + c.hair[i] * look.beard * 1.1));
+  if (look.freckles) [[9, 10], [11, 11], [13, 10], [8, 11]].forEach(p => set(...p, [206, 142, 104]));
+  if (look.smile) [[8, 11], [9, 11], [13, 11]].forEach(p => set(...p, [240, 164, 140]));
+  if (look.pierce) { set(10, 15, [28, 28, 34]); set(13, 15, [28, 28, 34]); }
+  if (look.pod) { set(4, 9, [244, 245, 241]); set(5, 9, [244, 245, 241]); set(5, 10, [244, 245, 241]); set(5, 11, [226, 228, 224]); }
+  if (look.phones === "head") { const q = [30, 30, 36], q2 = [70, 72, 82]; for (let y = 6; y < 13; y++) for (let x = 2; x < 7; x++) if (!((y === 6 || y === 12) && (x === 2 || x === 6))) set(x, y, x > 3 && x < 6 && y > 7 && y < 11 ? q2 : q); [[4, 5], [4, 4], [4, 3], [5, 2], [5, 1], [6, 0]].forEach(([x, y]) => { set(x, y, q); set(x + 1, y, q); }); }
+  if (look.phones === "brow") { const q = [30, 30, 36]; for (let x = 6; x < 15; x++) { set(x, 5, q); } [[8, 5], [11, 5], [13, 5]].forEach(p => set(...p, c.hair)); for (let y = 5; y < 11; y++) for (let x = 2; x < 6; x++) if (!((y === 5 || y === 10) && (x === 2 || x === 5))) set(x, y, x > 2 && x < 5 && y > 6 && y < 9 ? [70, 72, 82] : q); }
   if (look.stubble) for (let y = 12; y < 17; y++) for (let x = 5; x < 14; x++) if ("sSz".includes(look.head[y][x])) set(x, y, c.skin.map((v, i) => v * 0.72 + c.hair[i] * 0.28));
   set(11, 11, z); set(12, 11, z);
   const eye = (x, y = 8) => { set(x, y, W); set(x + 1, y, c.eye); set(x, y + 1, W); set(x + 1, y + 1, c.eye); };
   if (mood === "hurt" || mood === "ko") { [[8, 8], [9, 9], [8, 10], [13, 8], [12, 9], [13, 10]].forEach(p => set(...p, dk)); }
+  else if (mood === "sleep") { [8, 9, 12, 13].forEach(x => set(x, 9, dk)); }
   else if (mood === "happy") { [[7, 9], [8, 8], [9, 9], [12, 9], [13, 8]].forEach(p => set(...p, dk)); }
+  else if (look.narrow) { [8, 12].forEach(x => { set(x, 8, dk); set(x + 1, 8, dk); set(x, 9, W); set(x + 1, 9, c.eye); }); }
   else { eye(8); eye(12); if (mood === "tired") { set(8, 8, z); set(9, 8, z); set(12, 8, z); set(13, 8, z); } }
-  if (mood === "angry") [[7, 6], [8, 6], [9, 7], [12, 7], [13, 6]].forEach(p => set(...p, br)); else if (mood === "hurt") [[7, 7], [8, 6], [9, 6], [12, 6], [13, 7]].forEach(p => set(...p, br)); else [[7, 6], [8, 6], [9, 6], [12, 6], [13, 6]].forEach(p => set(...p, br));
+  if (mood === "angry") [[7, 6], [8, 6], [9, 7], [12, 7], [13, 6]].forEach(p => set(...p, br)); else if (mood === "hurt") [[7, 7], [8, 6], [9, 6], [12, 6], [13, 7]].forEach(p => set(...p, br)); else if (look.phones === "brow") [[7, 6], [8, 6], [9, 6], [12, 6], [13, 6]].forEach(p => set(...p, br)); else [[7, 6], [8, 6], [9, 6], [12, 6], [13, 6]].forEach(p => set(...p, br));
   if (look.mustache) { for (let x = 8; x < 15; x++) set(x, 12, br); [8, 9, 13, 14].forEach(x => set(x, 13, br)); if (mood === "hurt" || mood === "angry" || mood === "ko") { set(10, 14, red); set(11, 14, red); set(12, 14, red); } else for (let x = 10; x < 13; x++) set(x, 14, dk); }
   else if (mood === "hurt" || mood === "ko") { for (const x of [10, 11, 12]) { set(x, 13, red); set(x, 14, red); } }
   else if (look.braces || mood === "happy" || mood === "angry") { for (let x = 9; x < 14; x++) { set(x, 13, W); if (mood !== "angry") set(x, 14, x > 9 && x < 13 ? W : z); } if (look.braces) { set(10, 13, [70, 130, 220]); set(12, 13, [70, 130, 220]); } }
+  else if (look.smile) [[9, 12], [10, 13], [11, 13], [12, 13], [13, 12]].forEach(p => set(...p, dk));
   else for (let x = 10; x < 14; x++) set(x, 13, dk);
   return (FT_FACES[k] = F);
 }
@@ -225,7 +261,7 @@ function ftStage(id) {
     r(4, F - 34, 14, 34, "#111018"); r(6, F - 14, 10, 14, "#a5522c"); g.fillStyle = "#3f8f54"; [[2, 30, 8], [9, 36, 9], [5, 24, 12]].forEach(([x, y, w]) => g.fillRect(x, F - y, w, 12));
   } else if (id === "kacper") {                           // линия: мост, грады, лента едет (рисуется живьём)
     r(0, F - 150, W, 5, "#c42f2a"); r(0, F - 145, W, 2, "#8e1a1a"); for (let x = 10; x < W; x += 36) { r(x, F - 143, 3, 60, "#2c2f40"); r(x + 1, F - 143, 1, 60, "#6f7488"); }
-    [["KRAKÓW", 20], ["KATOWICE", 112], ["WROCŁAW", 206]].forEach(([s, x]) => { r(x, F - 84, 62, 70, "#111018"); r(x + 3, F - 70, 56, 53, "#3a1c22"); for (let i = 0; i < 6; i++) { const bx = x + 5 + (i % 3) * 18, by = F - 34 - (i / 3 | 0) * 17; r(bx, by, 16, 15, "#8b5f34"); r(bx + 1, by + 1, 14, 13, "#b9834c"); r(bx + 7, by + 1, 2, 13, "#e0bd86"); } for (let i = 0; i <= 7; i++) r(x + 2 + i * 8, F - 70, 2, 56, "#d9122f"); [70, 52, 34, 16].forEach(y => r(x + 2, F - y, 58, 2, "#d9122f")); sign(x + 3, F - 83, 56, s, "#f4f5f2", "#15161b"); });
+    [["BIELSKO", 20], ["CIESZYN", 112], ["PSZCZYNA", 206]].forEach(([s, x]) => { r(x, F - 84, 62, 70, "#111018"); r(x + 3, F - 70, 56, 53, "#3a1c22"); for (let i = 0; i < 6; i++) { const bx = x + 5 + (i % 3) * 18, by = F - 34 - (i / 3 | 0) * 17; r(bx, by, 16, 15, "#8b5f34"); r(bx + 1, by + 1, 14, 13, "#b9834c"); r(bx + 7, by + 1, 2, 13, "#e0bd86"); } for (let i = 0; i <= 7; i++) r(x + 2 + i * 8, F - 70, 2, 56, "#d9122f"); [70, 52, 34, 16].forEach(y => r(x + 2, F - y, 58, 2, "#d9122f")); sign(x + 3, F - 83, 56, s, "#f4f5f2", "#15161b"); });
     sign(118, F - 176, 62, "SORT", "#d9122f");
   } else {                                                // ворота: ночь, снег, прицеп
     [[18, 1], [112, 0], [206, 1]].forEach(([x, open], i) => {
@@ -253,6 +289,7 @@ function ftStart(info, demo) {
   boss.calling = false; boss.intro = true; office.on = true;
   boss.endsAt = Infinity; boss.lastTick = performance.now();
   $("bossBubble").hidden = true;
+  careerLook();
   const c = info.cycle, el = document.createElement("div");
   el.className = "ft"; el.dataset.boss = info.id;
   const btn = (k, cls, txt, kb) => `<button type="button" class="ft-b ${cls}" data-k="${k}"><b>${txt}</b>${kb ? `<kbd>${kb}</kbd>` : ""}</button>`;
@@ -284,9 +321,9 @@ function ftStart(info, demo) {
   FT.raf = requestAnimationFrame(ftFrame);
 }
 function ftFaceURL(id) {
-  const k = "ftface|" + id; if (HM.url.has(k)) return HM.url.get(k);
+  const k = "ftface|" + id + (id === "player" ? careerLook() : ""); if (HM.url.has(k)) return HM.url.get(k);
   const l = FT_LOOK[id], c = document.createElement("canvas"); c.width = 18; c.height = 18;
-  const g = c.getContext("2d"), col = { hair: ftHx(l.hair), skin: ftHx(l.skin), eye: ftHx(l.eye) }, pal = { h: col.hair, H: ftK(col.hair, 1.4), g: ftK(col.hair, 0.72), s: col.skin, S: ftK(col.skin, 1.09), z: ftK(col.skin, 0.8) }, F = ftFace({ ...l }, col, "");
+  const g = c.getContext("2d"), col = { hair: ftHx(l.hair), skin: ftHx(l.skin), eye: ftHx(l.eye) }, pal = ftPal(l, col), F = ftFace({ ...l }, col, "");
   l.head.forEach((r, y) => [...r].forEach((ch, x) => { const q = F[y * 16 + x] || pal[ch]; if (q) { g.fillStyle = `rgb(${q.map(Math.round)})`; g.fillRect(x + 1, y + 1, 1, 1); } }));
   const u = c.toDataURL(); HM.url.set(k, u); return u;
 }
@@ -363,7 +400,7 @@ function ftVs() {
 }
 function ftRound() {
   FT.round++; FT.phase = "talk"; FT.time = 60; FT.rage = false; FT.fury = 0; FT.shots = []; FT.pud = []; FT.belt = 0; FT.buf = [];
-  const mx = Math.round((FT.demo ? 110 : FT_BAL.hp) * (1 + 0.16 * Math.min(5, FT.c)));
+  const mx = Math.round((FT.demo ? 110 : FT_BAL.hp) * (careerOrder() === "calm" ? 0.85 : 1) * (1 + 0.16 * Math.min(5, FT.c)));
   Object.assign(FT.me, ftFighter("player", 105, 1, 100)); Object.assign(FT.bo, ftFighter(FT.info.id, 195, -1, mx));
   FT.ai = { wait: 1, n: 0, weakAt: rand(9, 14) };
   ftBars(true);

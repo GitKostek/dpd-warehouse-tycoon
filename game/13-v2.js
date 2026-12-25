@@ -6,7 +6,7 @@
   const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 
   /* ---- этикетка: город, вес, номер, штрихкод; отсканированная улетает вправо ---- */
-  const CITIES = [["KRAKÓW", "KRK"], ["KATOWICE", "KTW"], ["WROCŁAW", "WRO"]];
+  const CITIES = [["BIELSKO-BIAŁA", "BIE"], ["CIESZYN", "CIE"], ["PSZCZYNA", "PSZ"]];
   const bars = () => {
     let x = 0, d = "";
     while (x < 150) { const w = rnd(1, 3); d += `M${x} 0h${w}v10h-${w}z`; x += w + rnd(1, 3); }
@@ -42,7 +42,7 @@
   if (window.I18N) window.I18N.onChange(() => { if (kind !== "standard") el("cpTag").textContent = t("tag_" + kind); });
 
   /* ---- «Что нового»: посылка падает, вскрывается, из неё выезжает накладная ---- */
-  const SEEN = "dpd-news", VER = "2.2";
+  const SEEN = "dpd-news", VER = "2.24";
   const dlg = document.createElement("dialog");
   dlg.className = "news"; dlg.setAttribute("aria-labelledby", "newsH");
   dlg.innerHTML = `
@@ -94,8 +94,9 @@
   ["verBtn", "newsBtn"].forEach(id => el(id).addEventListener("click", () => show(false)));
   let seen = VER;
   try { seen = localStorage.getItem(SEEN); } catch (e) { /* без памяти браузера не показываем каждый раз */ }
+  window.DPDNewsBoot = () => { if (seen !== VER && window.DPDReturning) show(true); };   // 2.8: после титульного экрана
   if (seen !== VER) {
-    if (window.DPDReturning) show(true);                  // вернувшийся игрок
+    if (window.DPDReturning) { /* ждём титул */ }                  // вернувшийся игрок
     else { try { localStorage.setItem(SEEN, VER); } catch (e) { /* ignore */ } }   // новичку рассказывать не о чем
   }
 })();

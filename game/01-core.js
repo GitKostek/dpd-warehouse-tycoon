@@ -14,12 +14,12 @@ const $ = id => document.getElementById(id);
 const t = (k, v) => (window.I18N ? window.I18N.t(k, v) : k);
 const SAVE_KEY = "dpd-warehouse-tycoon-v1";
 const SAVE_VERSION = 4;
-const BUILD = "2.2.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
+const BUILD = "2.24.0";         // должен совпадать с version.json — по нему открытая старая вкладка понимает, что вышло обновление
 const CODE_PREFIX = "DPDWT2:";
 const SHIFT_LEN = 480;          // игровых минут в смене; 1 реальная секунда = 1 игровая минута
 const SHIFT_START = 0;          // смена начинается в 00:00 и идёт до 08:00
 const BREAK_AT = 240, BREAK_LEN = 30;   // перерыв 04:00–04:30 (игровые минуты от начала смены)
-const TUT_FULL = 3;                     // сколько шагов обучения (после 3-й смены открыто всё)
+const TUT_FULL = 1;                     // сколько шагов обучения (после 3-й смены открыто всё)
 const PAY = 0.5;                        // 1.29: доход в 2 раза меньше (посылок столько же, денег за них — половина)
 const DEV_HOST = location.protocol === "file:" || /^(127\.0\.0\.1|localhost)$/.test(location.hostname);   // тестовые крючки — только на своём компьютере
 const RESTED_MULT = 1.15;               // досидели перерыв — бригада быстрее до конца смены
@@ -282,7 +282,7 @@ const RG_HEAD = {
 function rgHeadFront(o) {
   const st = o.style;
   let g = RG_HEAD[0].slice(), top = "........";
-  if (st === "fringe") {                        // как Norbid до 1.54: каштановые до ушей, пряди чёлки на лоб, тёмные брови, голубые глаза
+  if (st === "fringe") {                        // как Norbert до 1.54: каштановые до ушей, пряди чёлки на лоб, тёмные брови, голубые глаза
     top = "..hhhh.."; g = [".hHHhHh.", "hHhhhhhh", "hhShhShh", "hSDssDsh", "hSesseSh", "aSsszsza", ".Ssmmsz.", "..zssz.."];
   }
   if (st === "midpart") {                       // ровный пробор посередине, пряди на обе стороны до ушей, лоб «V»
@@ -609,7 +609,7 @@ function workerSVG({ hair = "#3a2a20", style = "short", phones = "", top = "#3a4
 // Внешность начальства. id остаются прежними (совместимость), меняются только вид и имена.
 // 1.54: начальники собраны из человечка с макета (sprites/p2.png, первый кадр): костюм своего цвета, рубашка,
 // галстук или шнурок с пропуском. Перекраска — на холсте, как у людей в зале (hmURL); с file:// — в исходных цветах.
-// kx — ширина (Norbid худощавый, Marcin плотнее), tall — насколько выше остальных (Kacper).
+// kx — ширина (Norbert худощавый, Marcin плотнее), tall — насколько выше остальных (Kacper).
 const BOSS_LOOKS = {
   norbid: { skin: "#f2d3bb", hair: "#7d5f3e", suit: "#434c55", pants: "#2c3237", shirt: "#eef0ee", lanyard: "#c62535", kx: 0.9, tall: 0 },
   kacper: { skin: "#ecc3a2", hair: "#ad883f", suit: "#30507a", pants: "#233149", shirt: "#d3e3ef", tie: "#e0832a", mouth: "braces", hold: "clipboard", kx: 1, tall: 10 },   // 1.54: волосы ещё чуть темнее
@@ -699,10 +699,10 @@ function bossFace(L) {
 }
 // 1.77: начальники на «скелете» (как люди склада, сетка 2×2) и подробный портрет 24×24 из game/00-boss-art.js.
 // Внешность — по описанию: Kacper — высокий, худой, короткие взлохмаченные тёмно-русые, голубые глаза, синие брекеты;
-// Norbid — среднего сложения, каштановые до ушей с пробором посередине, усы и густая бородка. Оба — начальники смены:
+// Norbert — среднего сложения, каштановые до ушей с пробором посередине, усы и густая бородка. Оба — начальники смены:
 // лаймовый светоотражающий жилет (у работников оранжевый, у тебя жёлтый). Слои и классы прежние (b-body, b-leg-*, b-arm-*,
 // b-hold, b-phone, b-rage, b-headset, m-*) — на них держатся движения в бою и на брифинге (styles.css).
-// 1.77: по рисунку до 1.54 (анфас, по частям), улучшенному: Norbid — тёмный костюм, белая рубашка, красный шнурок с пропуском,
+// 1.77: по рисунку до 1.54 (анфас, по частям), улучшенному: Norbert — тёмный костюм, белая рубашка, красный шнурок с пропуском,
 // пробор посередине, голубые глаза, усы с бородкой; Kacper — оранжевый жилет поверх серой куртки, планшет, стиснутые зубы
 // с брекетами; Marcin — лысый, пышные усы, тёмная куртка с красным воротником, ручка в кармане, ремень, кружка.
 const BOSS_RIG = {
@@ -1256,12 +1256,12 @@ const lvlOf = id => state.upgrades[upgradeIndex(id)] || 0;
    • Бонусы склада (SYNERGY): набор улучшений на нужном уровне умножает весь доход. */
 const L2 = a => (window.I18N && I18N.lang === "pl" ? a[1] : a[0]);
 const EQUIP = [
-  { id: "cage1", icon: "cage", cost: 45, name: ["Града KRAKÓW", "Grada KRAKÓW"], desc: ["Первая града: посылки не лежат на полу — полная оплата за скан. Открывает сканер", "Pierwsza grada: paczki nie leżą na podłodze — pełna stawka za skan. Odblokowuje skaner"] },
-  { id: "cage2", icon: "cage", cost: 400, name: ["Града KATOWICE", "Grada KATOWICE"], desc: ["Второе направление: +20% за скан. Открывает энергетики", "Drugi kierunek: +20% za skan. Odblokowuje energetyki"] },
-  { id: "belt", icon: "line", cost: 2500, name: ["Включить ленту", "Włącz taśmę"], desc: ["Лента сама возит посылки: +1 посылка/сек. Открывает ленту, сотрудников и бригадира", "Taśma sama wozi paczki: +1 paczka/s. Odblokowuje taśmę, pracowników i brygadzistę"] },
-  { id: "cage3", icon: "cage", cost: 25000, name: ["Града WROCŁAW", "Grada WROCŁAW"], desc: ["Третье направление: +20% за скан и +10% к автоматике", "Trzeci kierunek: +20% za skan i +10% do automatyki"] },
-  { id: "gate", icon: "barcode", cost: 150000, name: ["Ворота сканера", "Bramka skanera"], desc: ["Сканируешь на ходу: ×1,25 за скан. Открывает сортировщик и кольцевой сканер", "Skanujesz w biegu: ×1,25 za skan. Odblokowuje sorter i skaner pierścieniowy"] },
-  { id: "pallet", icon: "pallet", cost: 800000, name: ["Паллета у линии", "Paleta przy linii"], desc: ["Крупные посылки — на паллету: +15% к автоматике. Открывает погрузчик и робота", "Duże paczki na paletę: +15% do automatyki. Odblokowuje wózek i robota"] }
+  { id: "cage1", icon: "cage", cost: 45, name: ["Града BIELSKO-BIAŁA", "Grada BIELSKO-BIAŁA"], desc: ["Первая града: посылки не лежат на полу — полная оплата за скан. Открывает сканер", "Pierwsza grada: paczki nie leżą na podłodze — pełna stawka za skan. Odblokowuje skaner"] },
+  { id: "cage2", icon: "cage", cost: 700, name: ["Града CIESZYN", "Grada CIESZYN"], desc: ["Второе направление: +20% за скан. Открывает энергетики", "Drugi kierunek: +20% za skan. Odblokowuje energetyki"] },
+  { id: "belt", icon: "line", cost: 6000, name: ["Включить ленту", "Włącz taśmę"], desc: ["Лента сама возит посылки: +1 посылка/сек. Открывает ленту, сотрудников и бригадира", "Taśma sama wozi paczki: +1 paczka/s. Odblokowuje taśmę, pracowników i brygadzistę"] },
+  { id: "cage3", icon: "cage", cost: 70000, name: ["Града PSZCZYNA", "Grada PSZCZYNA"], desc: ["Третье направление: +20% за скан и +10% к автоматике", "Trzeci kierunek: +20% za skan i +10% do automatyki"] },
+  { id: "gate", icon: "barcode", cost: 600000, name: ["Ворота сканера", "Bramka skanera"], desc: ["Сканируешь на ходу: ×1,25 за скан. Открывает сортировщик и кольцевой сканер", "Skanujesz w biegu: ×1,25 za skan. Odblokowuje sorter i skaner pierścieniowy"] },
+  { id: "pallet", icon: "pallet", cost: 4000000, name: ["Паллета у линии", "Paleta przy linii"], desc: ["Крупные посылки — на паллету: +15% к автоматике. Открывает погрузчик и робота", "Duże paczki na paletę: +15% do automatyki. Odblokowuje wózek i robota"] }
 ];
 const eqHas = id => !!(state.equip && state.equip.includes(id));
 const eqNext = () => EQUIP.find(e => !eqHas(e.id)) || null;
@@ -1291,7 +1291,7 @@ const EVENTS = [
 // Начальство. Реплики: польские словечки + русский, как на настоящем складе.
 const BOSSES = [
   {
-    id: "norbid", name: "Norbid", title: "Начальник смены",
+    id: "norbid", name: "Norbert", title: "Начальник смены",
     trait: "Давит темпом и придирается к каждой коробке.",
     lines: {
       intro: ["Szybciej, {name}! Это что за темп?", "Так, {name}. Посмотрим на твои цифры."],
@@ -1365,9 +1365,9 @@ const ACHIEVEMENTS = [
   { id: "p1k", name: "Поток не остановить", desc: "Обработать 1 000 посылок", icon: "express", goal: 1000, value: s => s.parcels },
   { id: "m10k", name: "Маленький бизнес", desc: "Заработать 10 000 zł", icon: "coins", goal: 10000, value: s => s.totalEarned },
   { id: "shift1", name: "Первая смена", desc: "Отработать полную смену", icon: "moon", goal: 1, value: s => s.shiftsDone },
-  { id: "boss1", name: "Norbid доволен", desc: "Пройти проверку Norbid", icon: "idcard", goal: 1, value: s => s.bossWins },
+  { id: "boss1", name: "Norbert доволен", desc: "Пройти проверку Norbert", icon: "idcard", goal: 1, value: s => s.bossWins },
   { id: "spare", name: "Без драки", desc: "Пощадить начальника", icon: "idcard", goal: 1, value: s => s.bossSpares || 0 },
-  { id: "boss3", name: "Вся верхушка", desc: "Победить Norbid, Kacper и Marcin", icon: "trophy", goal: 3, value: s => s.bossWins },
+  { id: "boss3", name: "Вся верхушка", desc: "Победить Norbert, Kacper и Marcin", icon: "trophy", goal: 3, value: s => s.bossWins },
   { id: "combo", name: "В потоке", desc: "Набрать комбо 50", icon: "flame", goal: 50, value: s => s.bestCombo },
   { id: "rush10", name: "Ловкие руки", desc: "Поймать 10 срочных посылок", icon: "siren", goal: 10, value: s => s.rushCaught },
   { id: "sort500", name: "Сортировщик года", desc: "Бригада рассортировала 500 посылок", icon: "sorter", goal: 500, value: s => s.sorted },
@@ -1424,7 +1424,7 @@ const fresh = () => ({
   breakDone: false, rested: false, couriersSent: 0, energyBuff: false, bunBuff: false, giftDone: false, fixes: 0, complaints: 0, ambience: true, volume: 0.8,
   ach: [], sound: false, buyMode: "1", lastSaved: Date.now(),
   playerName: "", introDone: false, lbOff: false,
-  role: "scan", shortRole: "", rolesSeen: false, scanSeen: [], demoDone: false, tut: 0, tutNew: 0, roleXp: { scan: 0, sort: 0, unload: 0, truck: 0 }, trailers: 0, deliveries: 0, bumps: 0,
+  role: "scan", shortRole: "", rolesSeen: false, scanSeen: [], demoDone: false, career: 0, careerShift: -1, stamps: 0, stampDay: "", walkParcels: 0, walkGradas: 0, walkBest: 0, tour: 0, fin: { on: false, line: 0, truck: 0, unload: 0, done: false }, hired: [], frTalk: {}, frAt: -1, selfie: false, crewV: 3, crew: [0, 1, 2, 3].map(() => ({ t: 0, l: 0, n: "" })), order: "", orderShift: -1, tut: 0, tutNew: 0, roleXp: { scan: 0, sort: 0, unload: 0, truck: 0 }, trailers: 0, deliveries: 0, bumps: 0,
   roleHelp: {}, sortDone: 0, bestStreak: 0, goldTrailers: 0, cleanRun: 0, bestClean: 0, shiftSort: 0, shiftSortBad: 0, shiftTrailers: 0, shiftTrips: 0
 });
 
@@ -1468,7 +1468,7 @@ function fmtDuration(sec) {
   const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60);
   return h > 0 ? t("dur_h", { h, m }) : m > 0 ? t("dur_m", { m }) : t("dur_s", { s: sec });
 }
-const nm = () => state.playerName || t("intern_name");
+const nm = () => state.playerName || (state.career ? rank() : t("intern_name"));
 const fillName = text => String(text).replace(/\{name\}/g, nm());
 const restartClass = (el, cls) => { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 
@@ -1478,7 +1478,7 @@ const autoPaused = () => !!currentEvent()?.paused;
 const comboMult = () => 1 + Math.min(Math.max(combo - 1, 0), COMBO_CAP) / 100;
 const ENERGY_MULT = 1.25, BUN_COMBO = 1.6;
 const comboWindow = () => COMBO_WINDOW * (state.bunBuff ? BUN_COMBO : 1);   // булочка: комбо держится дольше
-const rank = () => t(state.level >= 20 ? "rank_dir" : state.level >= 12 ? "rank_boss" : state.level >= 7 ? "rank_brig" : state.level >= 3 ? "rank_senior" : "rank_intern");
+const rank = () => t("career_" + (state.career || 0));   // 2.3: должность — это карьера (16-career.js), а не уровень
 
 function recompute() {
   let click = 1, auto = 0, workers = 0, mult = 1;
@@ -1497,6 +1497,13 @@ function recompute() {
   if (eqHas("pallet")) am *= 1.15;
   if (eqHas("belt")) auto += 1; else auto = 0;                  // лента не включена — автоматика стоит
   const syn = SYNERGY.reduce((g, s) => g * (synOn(s) ? s.mult : 1), 1);
+  // 2.3: должность и приказ на смену
+  const cr = state.career || 0, ord = cr >= 3 && state.orderShift === state.shiftsDone ? state.order : "";
+  if (cr >= 1) cm *= 1.1;
+  if (cr >= 2) am *= 1.15;
+  if (cr >= 5) { cm *= 1.25; am *= 1.25; }
+  const br = 1 + 0.1 * (state.crew || []).reduce((a, c) => a + c.l, 0); cm *= br; am *= br;      // 2.6: обученная бригада (20-crew.js)
+  if (ord === "speed") { cm *= 1.3; am *= 0.9; } else if (ord === "belt") { cm *= 0.85; am *= 1.25; }
   D = { clickPower: click * cm * syn, auto: auto * mult * am * syn, autoMult: mult, workers, syn };
 }
 

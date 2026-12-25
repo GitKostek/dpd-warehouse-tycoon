@@ -338,7 +338,7 @@ function ambTick(now) {
   if (!a) return;
   if (!amb.L || amb.a !== a) { ambDestroy(); amb.a = a; amb.L = ambBuild(a); }
   const L = amb.L;
-  const kitchenOn = brk && !$("kitchen").hidden;
+  const kitchenOn = !!brk;
   const place = outro ? "outside" : kitchenOn ? "kitchen" : "hall";
   const beltOn = place === "hall" && D.auto > 0 && !autoPaused() && !brk && !briefing;
   ambSet(L.hall, place === "hall" ? AMB.hall : place === "kitchen" ? AMB.hall * 0.25 : 0);
@@ -469,7 +469,7 @@ function runOutro(done) {
   const box = $("oCrew");
   box.innerHTML = "";
   const list = [{ look: casualLook({ ...PLAYER_LOOK, top: "#2b2e32", coat: "zip" }, 0), me: true }];
-  FRIEND_LOOKS.forEach(l => list.push({ look: casualLook(l, 0) }));
+  FRIEND_LOOKS.forEach((l, i) => list.push({ look: casualLook(state.hired.includes(l.fr) ? l : JACK_LOOKS[i % JACK_LOOKS.length], i) }));
   if (crew.foreman) list.push({ look: casualLook(FOREMAN_LOOK, 1) });
   crew.bots.forEach((b, i) => list.push({ look: casualLook(b.look, i + 2) }));
   crew.extras.forEach((e, i) => list.push({ look: casualLook(e.look, i + 5) }));
@@ -834,7 +834,7 @@ function courierTick() {
   if (!couriersOn() || !docks.length) return;
   const now = state.shiftSeconds;
   if (!courierPlan) {
-    // по очереди: Краков, Катовице, Вроцлав, снова Краков…
+    // по очереди: Бельско, Цешин, Пщина, снова Бельско…
     courierPlan = Array.from({ length: COURIERS }, (_, k) => ({ d: k % docks.length, at: COURIER_AT + k * COURIER_GAP + Math.floor(rand(0, 3)), done: k < state.couriersSent }));
     if (now < COURIER_AT + 2) { toast(t("toast_couriers")); log(t("toast_couriers"), "EVENT"); sfx("event"); }
   }

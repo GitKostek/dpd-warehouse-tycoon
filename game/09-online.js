@@ -195,6 +195,7 @@ function applyCloud(next, c, uid) {
   next.lastSaved = Date.now();
   applyState(next);
   restartShift(state);
+  bootBriefing();                  // 2.2.1: новая смена — снова планёрка и выбор участка
   requestRender();
   save(false);
   writeJSON(CLOUD_STORE, { uid, updateTime: c.updateTime, at: c.atMs });

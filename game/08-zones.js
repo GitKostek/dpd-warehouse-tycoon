@@ -142,7 +142,7 @@ function loaderThink(m) {
       if (m.dead || !(sl.n > 0)) { sl.worker = null; return; }
       const from = fkBoxRect(sl, sl.n - 1);
       fkCargoSet(sl, sl.n - 1); sl.worker = null;
-      flyParcel("standard", from, handsRect(m.el), 300);
+      flyParcel("standard", from, handsRect(m.el), 300, null, zone);
     }, 110);
     botBend(m, () => {
       m.el.classList.add("carrying");
@@ -216,7 +216,7 @@ function unloaderThink(m) {
         if (m.dead) { sl.worker = null; return; }
         const from = handsRect(m.el), to = fkBoxRect(sl, sl.n);
         m.el.classList.remove("carrying");
-        flyParcel("standard", from, to, 260, () => { if (sl.n !== null && sl.n < FK_FULL) fkCargoSet(sl, sl.n + 1); sl.worker = null; });
+        flyParcel("standard", from, to, 260, () => { if (sl.n !== null && sl.n < FK_FULL) fkCargoSet(sl, sl.n + 1); sl.worker = null; }, zone);
       }, 120);
       botBend(m, () => botWait(m, rand(300, 900), again));
     }, rand(0, 0.08));

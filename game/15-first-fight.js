@@ -1,6 +1,6 @@
 "use strict";
 /* 2.2: 1) кнопки и этикетка для разных посылок (логика — SC и scan*() в 03-gameplay.js);
-        2) короткая стычка с Norbid в первую смену — чтобы новичок сразу увидел бой;
+        2) короткая стычка с Norbert в первую смену — чтобы новичок сразу увидел бой;
         3) метка «REC» на вкладке «Начальство»: сколько твоих промахов записали камеры. */
 
 /* ---- посылки ---- */
@@ -14,7 +14,7 @@ function scanUi(fx) {
 }
 (() => {
   const S = id => document.getElementById(id);
-  const row = () => { const d = document.createElement("div"); d.className = "city-row"; d.innerHTML = `<b class="ci"></b>` + SCAN_CITY.map((c, i) => `<button type="button" data-c="${i}"><b>${c[0]}</b><small>${c[2].length > 1 ? `${c[2][0]}–${c[2][c[2].length - 1]}` : c[2][0]}</small></button>`).join(""); d.addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (b && e.isTrusted) { scanCity(+b.dataset.c, e); } }); return d; };
+  const row = () => { const d = document.createElement("div"); d.className = "city-row"; d.innerHTML = `<b class="ci"></b>` + SCAN_CITY.map((c, i) => `<button type="button" data-c="${i}"><b>${c[3]}</b><small>${c[2][0]}xx</small></button>`).join(""); d.addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (b && e.isTrusted) { scanCity(+b.dataset.c, e); } }); return d; };
   S("workBtn").after(row()); S("mobileBar").appendChild(row());
   // удержание: палец или мышь
   for (const id of ["workBtn", "mbScan"]) {
@@ -70,7 +70,7 @@ setInterval(() => {
   const n = (state.slips || []).filter(s => !s.used).length, b = document.querySelector('[data-tab-btn="boss"]');
   let r = b.querySelector(".rec-badge"); if (!r) { r = document.createElement("i"); r.className = "nav-badge rec-badge"; b.appendChild(r); }
   r.hidden = !n; r.textContent = `● ${n}`; r.title = t("sc_rec_n", { n });
-  if (state.demoDone || state.shiftsDone > 0 || state.shiftSeconds < 100 || state.shiftSeconds > 225 || !scanFree() || !eqHas("cage1") || document.hidden || SC.hold) return;
-  if (mobileTabs() && document.body.dataset.tab !== "floor") return;
+  if (state.demoDone || state.shiftsDone > 0 || state.shiftSeconds < 100 || state.shiftSeconds > 225 || !scanFree() || !eqHas("cage1") || document.hidden || SC.hold || tourOn()) return;
+  if (!WK && mobileTabs() && document.body.dataset.tab !== "floor") return;
   startDemoFight();
 }, 1000);

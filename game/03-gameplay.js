@@ -39,9 +39,10 @@ const SCAN_PAY = { standard: 4, fragile: 10, heavy: 17, express: 24, lost: 42 };
 const SCAN_ODDS = { standard: 50, fragile: 15, heavy: 13, express: 13, lost: 9 };
 const SCAN_INTRO = { fragile: 10, express: 22, heavy: 36, lost: 52 };
 const SCAN_HOLD = 550, SCAN_LIFE = 2600, SCAN_LIFTS = 3;
-const SCAN_CITY = [["KRAKÓW", "KRK", ["30", "31"]], ["KATOWICE", "KTW", ["40"]], ["WROCŁAW", "WRO", ["50", "51", "52", "53", "54"]]];
+const SCAN_CITY = [["BIELSKO-BIAŁA", "BIE", ["43-3"], "BIELSKO"], ["CIESZYN", "CIE", ["43-4"], "CIESZYN"], ["PSZCZYNA", "PSZ", ["43-2"], "PSZCZYNA"]];   // 2.7.1: город, код, начало индекса, короткое имя для табличек
+const cityIndex = i => `${pick(SCAN_CITY[i][2])}${10 + Math.floor(Math.random() * 90)}`;
 const SC = { queue: [], hold: 0, taps: 0, crack: 0, life: SCAN_LIFE, late: false, city: 0, index: "", swallow: -1e9 };
-const scanFree = () => state.role === "scan" && !boss.active && !boss.exiting && !brk && !briefing && !rolePick && !outro && !introActive && !modal.open && !window.DPDNewsOpen;
+const scanFree = () => !document.body.classList.contains("room-on") && state.role === "scan" && !boss.active && !boss.exiting && !brk && !briefing && !rolePick && !outro && !introActive && !modal.open && !window.DPDNewsOpen;
 const scanKind = () => (scanFree() ? currentParcel.id : "");
 function scanNext() {
   const seen = state.scanSeen || (state.scanSeen = []), last = SC.queue[SC.queue.length - 1];
@@ -56,7 +57,7 @@ function chooseParcel() {
   currentParcel = PARCELS.find(p => p.id === SC.queue[0]) || PARCELS[0];
   SC.queue.shift(); SC.queue.push(scanNext());
   SC.hold = 0; SC.taps = 0; SC.crack = 0; SC.life = SCAN_LIFE; SC.late = false;
-  SC.city = Math.floor(Math.random() * 3); SC.index = `${pick(SCAN_CITY[SC.city][2])}-${100 + Math.floor(Math.random() * 899)}`;
+  SC.city = Math.floor(Math.random() * 3); SC.index = cityIndex(SC.city);
   const ic = $("parcelIcon");
   ic.innerHTML = icon(currentParcel.icon);
   ic.dataset.type = currentParcel.id;
@@ -72,7 +73,7 @@ const clickReward = () => SCAN_PAY[currentParcel.id] * (SC.late ? 0.3 : 1) * D.c
    • нажатия, сделанные скриптом (не человеком), не считаются;
    • больше 15 нажатий в секунду не считается;
    • если нажатия идут как у машины (одинаковые промежутки, точка в точку на экране) или без передышки 7 минут,
-     Norbid устраивает проверку: нажать посылку со звёздочкой. Пока проверка не пройдена — сканер не платит,
+     Norbert устраивает проверку: нажать посылку со звёздочкой. Пока проверка не пройдена — сканер не платит,
      а линия работает как без тебя (5%). Автокликер её не пройдёт: посылки каждый раз в другом месте. */
 const AC = { recent: [], hist: [], streakStart: 0, lastAt: 0, check: null, lockUntil: 0, fastToastAt: 0, px: null, same: 0 };
 const AC_CPS = 15, AC_STREAK = 7 * 60 * 1000, AC_GAP = 20000, AC_TIME = 10000;
@@ -217,10 +218,10 @@ function acKey(e) {
 function scan(e) {
   if (outro) return;
   if (rolePick) { chooseRole(state.role); return; }          // «Остаться на своём участке»
-  if (briefing) return;                                       // планёрку не пропустить: Norbid говорит
+  if (briefing) return;                                       // планёрку не пропустить: Norbert говорит
   if (brk) { restartClass($("breakSkip"), "nudge"); return; }   // на перерыве сканер лежит; вернуться можно кнопкой
   if (e && e.type === "click" && performance.now() - SC.swallow < 400) return;   // 2.2: это отпустили кнопку после удержания
-  if (!acGate(e)) return;                                     // автокликер, скрипт или проверка Норбида
+  if (!acGate(e)) return;                                     // автокликер, скрипт или проверка Норберта
   if (boss.active) { if (state.role === "scan" || office.on) attackBoss(); else if (roleGame) restartClass(roleGame.root, "nudge"); return; }
   if (boss.exiting) return;
   if (state.role !== "scan") { if (roleGame) restartClass(roleGame.root, "nudge"); return; }   // руки заняты на другом участке
@@ -405,7 +406,7 @@ function repair() {
 }
 
 /* ======================================================================
- * Boss fight: Norbid, Kacper, Marcin
+ * Boss fight: Norbert, Kacper, Marcin
  * ==================================================================== */
 const bossDamage = () => Math.max(1, D.clickPower * 3);
 let actorBossId = null;
@@ -583,7 +584,7 @@ function bossTask(info) {
     sfx("fail");
   }, TASK_LIFETIME);
 }
-// У каждого начальника свои реплики; если для приёма их нет (Norbid II кидает задания) — общие.
+// У каждого начальника свои реплики; если для приёма их нет (Norbert II кидает задания) — общие.
 function bossLine(info, kind) {
   const own = info.lines && info.lines[kind];
   return own && own.length ? pick(own) : pick(t("gen_" + kind).split("|"));
