@@ -2311,7 +2311,7 @@ body.role-on .role-stage { position: relative; }
 .rs-fight.shield .rf-name::after { content: " · ☕"; }
 @media (max-width: 600px) { .rf-name { font-size: 12px; } .rs-fight small { font-size: 11px; } }
 
-/* 1.20.2: на планёрке кнопка не торопит — Norbid говорит */
+/* 1.20.2: на планёрке кнопка не торопит — Norbert говорит */
 .work-btn.listen, .mobile-bar.listen button { background: #3a3d40; color: #c9ccc6; border-color: var(--ink); box-shadow: 0 2px 0 var(--ink); cursor: default; }
 .work-btn.listen .wb-reward, .mobile-bar.listen .mb-reward { opacity: .7; }
 /* свой вузек может заехать за ленту — тогда он среди людей, а не на переднем плане */
@@ -2871,7 +2871,7 @@ html.lite .k-status i span, html.lite .tb-xp span { transition: none; }
 .warehouse-scene.offscreen *, .warehouse-scene.offscreen *::before, .warehouse-scene.offscreen *::after { animation-play-state: paused !important; }
 html.lite .cm-inner, html.lite .crew-member.walking .cm-inner { animation-timing-function: steps(2, jump-none) !important; }
 
-/* 1.32: проверка Норбида (защита от автокликера) */
+/* 1.32: проверка Норберта (защита от автокликера) */
 .ac-check { position: fixed; z-index: 900; width: min(300px, calc(100vw - 16px)); box-sizing: border-box; padding: 10px 12px 12px; background: #1d2326; color: #eef1f0; border: 2px solid var(--yellow); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, .45); text-align: center; }
 .ac-check > b { display: block; font: 800 14px/1.2 var(--sans); color: var(--yellow); }
 .ac-check > p { margin: 4px 0 8px; font: 600 13px/1.3 var(--sans); }

@@ -445,3 +445,13 @@ body:is([data-parcel="fragile"], [data-parcel="heavy"], [data-parcel="express"])
 @media (max-width: 800px) { body[data-tab="floor"] .mobile-bar .city-row .ci { display: none; } .mobile-bar .city-row button { min-height: 66px; } }
 @media (max-width: 800px) and (max-height: 720px) { .mobile-bar .city-row button { min-height: 56px; } }
 .tabbar button .rec-badge { background: var(--px-red) !important; color: #fff !important; }
+
+/* ================= 2.2.1 ================= */
+/* летящие посылки видны только в своей зоне и не поверх кухни, улицы, бюро и выбора участка */
+#scene[data-zone="unload"] .fly-parcel:not([data-z="unload"]), #scene[data-zone="out"] .fly-parcel:not([data-z="out"]), #scene[data-zone="line"] .fly-parcel:not([data-z="line"]), #scene:is(.on-break, .outro-on, .office-on, .picking) .fly-parcel { visibility: hidden; }
+/* планёрка, выбор участка, перерыв, дорога домой: панель участка уходит, иначе она закрывала карточки выбора */
+body.role-on:has(#scene:is(.briefing, .picking, .on-break, .outro-on)) #roleStage { display: none; }
+@media (min-width: 801px) {
+  body.role-on:has(#scene:is(.briefing, .picking, .on-break, .outro-on)) #production .work-controls { position: relative; }
+  body.role-on:has(#scene:is(.briefing, .picking, .on-break, .outro-on)) #scene.warehouse-scene { width: 100%; }
+}

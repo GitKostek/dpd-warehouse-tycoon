@@ -7,6 +7,10 @@
   <meta name="color-scheme" content="dark">
   <meta name="description" content="DPD Warehouse Tycoon — фанатский кликер про ночную смену на складе: сортируй посылки, нанимай бригаду, проходи проверки начальника.">
   <meta property="og:type" content="website">
+  <meta property="og:image" content="https://raw.githubusercontent.com/GitKostek/dpd-warehouse-tycoon/main/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <meta property="og:title" content="DPD Warehouse Tycoon — ночная смена">
   <meta property="og:description" content="Сортируй посылки, нанимай бригаду и переживи проверку начальника. Фанатская браузерная игра.">
   <title>DPD Warehouse Tycoon</title>
@@ -16,12 +20,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="DPD Tycoon">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=2.2.0">
+  <link rel="stylesheet" href="styles.css?v=2.24.0">
   <link rel="stylesheet" href="pixel.css?v=1.84.1">
 <link rel="stylesheet" href="newyear.css?v=4">
-  <link rel="stylesheet" href="mobile.css?v=2.2.0">
-  <link rel="stylesheet" href="v2.css?v=2.2.0">
-  <link rel="stylesheet" href="fight.css?v=2.2.0">
+  <link rel="stylesheet" href="mobile.css?v=2.24.0">
+  <link rel="stylesheet" href="v2.css?v=2.24.0">
+  <link rel="stylesheet" href="fight.css?v=2.24.0">
+  <link rel="stylesheet" href="walk.css?v=2.24.0">
 </head>
 <body data-tab="floor">
   <a class="skip-link" href="#production" data-i18n="skip_link">К сортировочной линии</a>
@@ -68,12 +73,13 @@
         <h1>DPD Warehouse Tycoon</h1>
         <p data-i18n="hero_tag">Ночная смена. Сотни посылок. Один очень уставший начальник.</p>
       </div>
-      <small class="build" id="buildLabel">v2.2.0</small>
+      <small class="build" id="buildLabel">v2.24.0</small>
     </section>
 
 
     <div class="main-grid">
       <section class="left-column">
+        <section class="room" id="room" data-tab="floor" hidden></section>
         <article class="panel shift-panel" id="production" data-tab="floor">
           <div class="panel-heading">
             <div><div class="eyebrow" id="zoneEyebrow" data-i18n="main_zone">ОСНОВНАЯ ЗОНА / A-01</div><h2 id="zoneTitle" data-i18n="sort_line">Сортировочная линия</h2></div>
@@ -196,7 +202,7 @@
               <button type="button" role="tab" data-zone="out"><b data-i18n="zone_out">Отгрузка</b><small>22–26</small><em class="zt-badge" hidden></em></button>
             </div>
             <div class="boss-actor" id="bossActor" hidden>
-              <div class="boss-hud"><b id="actorName">Norbid</b><i><span id="actorBar"></span></i></div>
+              <div class="boss-hud"><b id="actorName">Norbert</b><i><span id="actorBar"></span></i></div>
               <div class="boss-bubble" id="bossBubble" hidden></div>
               <button type="button" class="boss-body" id="bossBody" aria-label="Отчитаться начальнику" data-i18n-attr="aria-label:report_aria"></button>
               <i class="boss-shield" id="bossShield" data-i18n="coffee">КОФЕ-ПАУЗА</i>
@@ -360,6 +366,7 @@
             <div class="role-pick" id="rolePick" hidden role="dialog" aria-labelledby="rpTitle">
               <div class="rp-head"><b id="rpTitle">Кто сегодня на чём?</b><small id="rpSub"></small></div>
               <div class="rp-cards" id="rpCards"></div>
+              <button type="button" class="rp-office" id="rpOffice" data-i18n="rp_office">Остаться в офисе</button>
             </div>
             <div class="scene-chips">
               <button type="button" class="brief-skip" id="briefSkip" hidden data-i18n="brief_skip">ПРОПУСТИТЬ ПЛАНЁРКУ →</button>
@@ -383,7 +390,7 @@
               <div class="inc-actions" id="incActions"></div>
             </div>
             <div class="current-parcel">
-              <div class="cp-route" aria-hidden="true"><i>PL-BB</i><b id="cpCity">KRAKÓW</b><em id="cpKg">2,4 kg</em></div>
+              <div class="cp-route" aria-hidden="true"><i>PL-BB</i><b id="cpCity">BIELSKO-BIAŁA</b><em id="cpKg">2,4 kg</em></div>
               <div class="parcel-icon" id="parcelIcon"></div>
               <div><small data-i18n="current_task">ТЕКУЩЕЕ ЗАДАНИЕ</small><b id="parcelName">Стандартная посылка</b><span id="parcelInfo">Сканируй и отправляй дальше</span></div>
               <div class="cp-code" aria-hidden="true"><svg id="cpBars" preserveAspectRatio="none" shape-rendering="crispEdges"></svg><i id="cpNum"></i></div>
@@ -438,15 +445,18 @@
 
         <article class="panel achievement-panel" id="goals" data-tab="goals">
           <div class="panel-heading"><div><div class="eyebrow" data-i18n="goals_eyebrow">ЦЕЛИ И ДОСТИЖЕНИЯ</div><h2 data-i18n="goals_h">План на смену</h2></div><span class="tiny-status neutral" id="achCount">0 / 0</span></div>
-          <div class="shift-tasks"><div class="st-head" data-i18n="tasks_h">ЗАДАНИЯ СМЕНЫ</div><div id="taskList"></div></div>
-          <div id="achievementList" class="achievement-list"></div>
+          <div id="careerBox"></div>
+          <details class="gl" id="glCrew"><summary data-i18n="br_h">Твоя бригада</summary><div id="crewBox"></div></details>
+          <details class="gl" id="glTab"><summary data-i18n="cr_tab">Табель</summary><div id="tabelBox"></div></details>
+          <details class="gl" id="glTask"><summary data-i18n="tasks_h">Задания смены</summary><div class="shift-tasks"><div id="taskList"></div></div></details>
+          <details class="gl" id="glAch"><summary data-i18n="gl_ach">Достижения</summary><div id="achievementList" class="achievement-list"></div></details>
         </article>
 
         <article class="panel boss-panel" id="bossPanel" data-tab="boss">
           <div class="panel-heading"><div><div class="eyebrow" data-i18n="check_perf">ПРОВЕРКА ПРОИЗВОДИТЕЛЬНОСТИ</div><h2 data-i18n="bosses_h">Начальство</h2></div><span class="tiny-status neutral" id="bossLevelTag">ПРОВЕРКА 1</span></div>
           <div class="boss-card">
             <div class="boss-portrait" id="bossPortrait"></div>
-            <div class="boss-info"><b id="bossName">Norbid</b><small id="bossTitle">Начальник смены</small><div class="boss-trait" id="bossTrait"></div></div>
+            <div class="boss-info"><b id="bossName">Norbert</b><small id="bossTitle">Начальник смены</small><div class="boss-trait" id="bossTrait"></div></div>
           </div>
           <div class="boss-name"><span data-i18n="boss_patience">Терпение начальника</span><span id="bossHp">100 / 100 HP</span></div>
           <div class="boss-bar"><span id="bossBar"></span></div>
@@ -521,6 +531,7 @@
     <div class="modal-actions" id="modalActions"></div>
   </dialog>
 
+  <button type="button" class="go-walk" id="goWalk" data-i18n="gl_go" hidden>На склад</button>
   <nav class="tabbar" aria-label="Навигация по складу" data-i18n-attr="aria-label:nav_aria">
     <button type="button" data-tab-btn="floor" class="active" aria-current="page"><span data-icon="warehouse"></span><em data-i18n="tab_floor">Склад</em></button>
     <button type="button" data-tab-btn="upg"><span data-icon="trend"></span><em data-i18n="tab_upg">Улучшения</em><i class="nav-badge" id="tabUpgBadge" hidden></i></button>
@@ -532,25 +543,36 @@
   <div class="float-layer" id="floatLayer" aria-hidden="true"></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <div class="rotate-note" aria-hidden="true"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="15" y="6" width="18" height="32" rx="3" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M22 33h4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M38 20a14 14 0 0 1-4 14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M31 33l3 1.5 1.5-3.5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><b data-i18n="rot_title">Поверни телефон</b><small data-i18n="rot_text">Игра сделана под вертикальный экран</small></div>
-  <script src="i18n.js?v=2.2.0"></script>
-  <script src="intro.js?v=2.2.0"></script>
+  <script src="i18n.js?v=2.24.0"></script>
+  <script src="intro.js?v=2.24.0"></script>
   <!-- логика игры: обычные скрипты, строго по порядку (см. DEV_NOTES.md) -->
-  <script src="game/00-boss-art.js?v=2.2.0"></script>
-  <script src="game/01-core.js?v=2.2.0"></script>
-  <script src="game/02-scene.js?v=2.2.0"></script>
-  <script src="game/03-gameplay.js?v=2.2.0"></script>
-  <script src="game/04-shift.js?v=2.2.0"></script>
-  <script src="game/05-roles.js?v=2.2.0"></script>
-  <script src="game/06-truck-kitchen.js?v=2.2.0"></script>
-  <script src="game/07-sound-outro.js?v=2.2.0"></script>
-  <script src="game/08-zones.js?v=2.2.0"></script>
-  <script src="game/09-online.js?v=2.2.0"></script>
-  <script src="game/10-main.js?v=2.2.0"></script>
-  <script src="game/11-bossfight.js?v=2.2.0"></script>
+  <script src="game/00-boss-art.js?v=2.24.0"></script>
+  <script src="game/01-core.js?v=2.24.0"></script>
+  <script src="game/02-scene.js?v=2.24.0"></script>
+  <script src="game/03-gameplay.js?v=2.24.0"></script>
+  <script src="game/04-shift.js?v=2.24.0"></script>
+  <script src="game/05-roles.js?v=2.24.0"></script>
+  <script src="game/06-truck-kitchen.js?v=2.24.0"></script>
+  <script src="game/07-sound-outro.js?v=2.24.0"></script>
+  <script src="game/08-zones.js?v=2.24.0"></script>
+  <script src="game/09-online.js?v=2.24.0"></script>
+  <script src="game/10-main.js?v=2.24.0"></script>
+  <script src="game/11-bossfight.js?v=2.24.0"></script>
   <script src="game/12-newyear.js?v=4"></script>
-  <script src="game/13-v2.js?v=2.2.0"></script>
-  <script src="game/14-fight.js?v=2.2.0"></script>
-  <script src="game/15-first-fight.js?v=2.2.0"></script>
-<script src="mobile.js?v=2.2.0"></script>
+  <script src="game/13-v2.js?v=2.24.0"></script>
+  <script src="game/14-fight.js?v=2.24.0"></script>
+  <script src="game/15-first-fight.js?v=2.24.0"></script>
+  <script src="game/16-career.js?v=2.24.0"></script>
+  <script src="game/17-friends.js?v=2.24.0"></script>
+  <script src="game/17-portraits.js?v=2.24.0"></script>
+  <script src="game/17-walk.js?v=2.24.0"></script>
+  <script src="game/18-walk-events.js?v=2.24.0"></script>
+  <script src="game/19-walk-docks.js?v=2.24.0"></script>
+  <script src="game/20-crew.js?v=2.24.0"></script>
+  <script src="game/21-first-night.js?v=2.24.0"></script>
+  <script src="game/22-rooms.js?v=2.24.0"></script>
+  <script src="game/23-title.js?v=2.24.0"></script>
+  <script src="game/24-final.js?v=2.24.0"></script>
+<script src="mobile.js?v=2.24.0"></script>
 </body>
 </html>

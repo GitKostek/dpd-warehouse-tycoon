@@ -1278,7 +1278,7 @@ html.lite #scene .forklifts { --fkw: 14.733cqw; }
 #scene #palletStack > i.pbox-fragile { background-image: url(sprites/pc-fragile.png) !important; } #scene #palletStack > i.pbox-express { background-image: url(sprites/pc-express.png) !important; }
 #scene #palletStack > i:nth-child(3n+1) { left: 0; } #scene #palletStack > i:nth-child(3n+2) { left: 33.5%; } #scene #palletStack > i:nth-child(3n) { left: 67%; }
 #scene #palletStack > i:nth-child(-n+3) { bottom: 0; } #scene #palletStack > i:nth-child(n+4):nth-child(-n+6) { bottom: 30%; } #scene #palletStack > i:nth-child(n+7) { bottom: 60%; }
-/* в роли «Сортировка» ты стоишь у дальней ветки кольца, между местами KRAKÓW и KATOWICE */
+/* в роли «Сортировка» ты стоишь у дальней ветки кольца, между местами BIELSKO и CIESZYN */
 #scene .crew-member.player.r-sort:not(.at-briefing):not(.to-kitchen) { left: 34%; bottom: 33%; scale: 1; }
 
 /* ---------- 1.76: выгрузка и отгрузка в масштабе линии (сетка 2×2: человек 22 точки = 4.05 % ширины) ----------
@@ -1326,7 +1326,7 @@ html.lite #scene .forklifts { --fkw: 14.733cqw; }
 #scene .boss-actor:has(.boss2) .boss-body { width: 150%; padding: 0 25%; margin: 0 -25%; }   /* фигура на всю ширину слота, зона попадания шире */
 #scene .crew-member.briefer:has(.boss2) { width: 4.05%; margin-left: -2.025%; }
 
-/* ===== 1.79: новый бой в бюро (Norbid) ===== */
+/* ===== 1.79: новый бой в бюро (Norbert) ===== */
 body.bf2-on #sceneChip, .office.bf2 .boss-hud { display: none !important; }
 .office.bf2 { --bf-ink: #0d0f12; }
 .office.bf2.bf-shake { animation: bfShake .32s; }
@@ -1446,7 +1446,7 @@ body.in-office .belt-off-sign { display: none !important; }
 .syn-done { display: flex; flex-wrap: wrap; gap: 4px; }
 .syn-done em { font-style: normal; font-size: 11px; font-weight: 800; color: #5ee07a; background: #1f2a22; padding: 2px 6px; box-shadow: 0 0 0 1px #0d0f12; }
 
-/* ===== 1.82: начало смены — заставка, свисток, жесты Norbid, галочки ===== */
+/* ===== 1.82: начало смены — заставка, свисток, жесты Norbert, галочки ===== */
 #scene.briefing .belt-off-sign { display: none !important; }
 .shift-card { position: absolute; z-index: 20; left: 50%; top: 22%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px;
   padding: 10px 26px 9px; background: #17191b; color: #f2f2ee; box-shadow: 0 0 0 3px #0d0f12, inset 0 4px 0 #dc0032, 0 6px 0 rgba(0, 0, 0, .35); pointer-events: none;
@@ -1591,7 +1591,7 @@ body.in-office .belt-off-sign { display: none !important; }
 @media (min-width: 801px) and (max-width: 1400px) { .topbar .top-status { display: none; } }   /* время смены и так есть в плашке денег */
 /* 1.93: на планёрке ты стоишь в кругу со всеми, а не остаёшься на месте сканера (на ленте-кольце) */
 #scene .crew-member.player.at-briefing { left: 31% !important; bottom: 37.5% !important; scale: .97 !important; z-index: 30; }
-#scene .crew-member.briefer { bottom: 35.5% !important; z-index: 29; }   /* 1.93: Norbid стоит в кругу, а не на краю ленты-кольца */
+#scene .crew-member.briefer { bottom: 35.5% !important; z-index: 29; }   /* 1.93: Norbert стоит в кругу, а не на краю ленты-кольца */
 /* 1.94: вузек на линии вне паллеты едет за кадром; ёлка справа ушла с места разворота вузека */
 #scene .forklift.fk-js.fk-ghost { opacity: 0 !important; pointer-events: none; }
 .ny[data-loc="line"] .s-line .ny-tree.r { right: auto; left: 61%; width: 4.5%; max-width: 40px; }

@@ -121,3 +121,66 @@ python3 tools/smoke.py     # телефон 390×780: ошибки JS, все ф
 - Пробный бой: `startDemoFight()` → `ftStart(info, true)` (`FT.demo`: один раунд, слабее, без записи с камеры) → `ftDemoEnd()`. Один раз, `state.demoDone`; `bossLevel` не меняет.
 - `TUT_BOSS = 1` — с какой ступени обучения открыт начальник.
 
+## 2.3.0
+- `game/16-career.js`: `CAREER[n].need` — `[ключ i18n cr_n_*, счётчик, сколько]`; одно повышение за смену (`careerShift`). Бонусы должностей — в `recompute()` (01-core.js), внешность — `careerLook()`.
+- `game/17-walk.js`: `WK` — состояние прогулки, `null` вне её. Координаты станций — `WK_AT`, цена ходки — `WK_PAY`, позы — `WKP`, кадры людей кэширует `wkFrame()`. На перерыве закрывается сам и открывается после.
+- Поля сохранения: `career, careerShift, stamps, stampDay, walkParcels, walkGradas, order, orderShift` (белый список в `normalize()`).
+
+## 2.4.0
+- `game/18-walk-events.js`: происшествия (`WKE` — длительность, `wkeStart` — выбор), серия (`WK.run`, `wkMult`), повадки (`wkeBoss`). Рекорд серии — `state.walkBest`.
+
+## 2.5.0
+- `game/19-walk-docks.js`: `WK.tr` — фура (`cols` — колонны коробок, `st`: open, empty, out, in), `WK.fk` — вузек, `WK.or` — заказ, `WK.rk` — полки, `WK.fb` — посылки на полу, `WK.job` — участок игрока. Оплата: `WD_LAY` (коробка), `WD_TRIP` (рейс).
+- `wkStart("line" | "truck" | "unload")` открывает склад сразу на участке. После перерыва игрок возвращается на свой.
+
+## 2.6.0
+- `game/20-crew.js`: бригада. `state.crew[i] = { t, l, n }` — доверие, обучение, своё имя. Цена — `brCost`, порог помощи — `BR_PERK`. Множитель дохода — в `recompute()`.
+- Баланс: цены `EQUIP` в 01-core.js, оплата участков — `WK_PAY`, `WD_LAY`, `WD_TRIP`.
+
+## 2.7.0
+- `game/21-first-night.js`: первая ночь (`state.tour` 0…3, 9 — пройдена), особые ночи (`nightKind`, `NIGHT_PAY`), строка цели (`wkGoalUi`), `wkGo(at)` — вход на склад, когда сцена свободна.
+- `chooseRole(id, office)`: без `office` игрок попадает на живой склад. `TUT_FULL = 1`: со второй смены открыты все участки.
+
+## 2.8.0
+- `game/23-title.js`: титул. Пока `window.DPDTitle`, часы стоят. Старт игры — `bootStart()` в 10-main.js, его зовёт `titleGo()`. Фон — `wkStart("line", true)` (`WK.attract`).
+- `og:image` смотрит на `og.png` в ветке main репозитория.
+
+## 2.9.0
+- `game/22-rooms.js`: комната. `RM_SPOT` — предметы (проценты от холста 300×208), `roomBg(career)` — рисунок по должности, `roomCan()` — когда комната видна, `RM.line` — игрок ушёл к старой ленте. Класс `body.room-on` прячет `#production`.
+
+## 2.10.0
+- `game/22-rooms.js`: `ROOMS` — комнаты и предметы, `ROOM_BG` — неподвижный рисунок, `ROOM_LIVE` / `ROOM_MID` / `ROOM_FRONT` — живое, за игроком и перед ним. `RM.room` — где игрок, `RM.can` — номер смены с купленной банкой, `kacperHere()` — с 04:00.
+
+## 2.11.0
+- `game/24-final.js`: финал, `state.fin`, дела — `FIN_NEED`, сцена — `finScene`, картинка-итог — `finCard`.
+- Перерыв: `startBreak()` зовёт `roomBreak()` (22-rooms.js). Старая кухня (`showKitchen`) больше не открывается. `bossAway()` — Кацпера ещё нет.
+
+## 2.12.0
+- `game/17-friends.js`: внешность (`FR_LOOKS`), фразы (`FR_SAY`), новенькие (`FR_NEW`, `FR_AT`), карточка выхода, тележка Миши, вузек Богдана, селфи. `WK_CREW` теперь здесь: 0–3 бригада, 4–7 новенькие, 8–11 случайные рабочие.
+- Фразы друзей не переводятся: каждый говорит на своём языке. Мат только значками.
+- `state.pals` — сколько новеньких вышло (0–4), `state.crewV = 2` — старые клички бригады сброшены один раз, доверие и обучение сохранены.
+- Новые поля внешности в `ftRaster`/`ftFace`: open, zip, bare, band, pin, shorts, phones (neck/head), hood, scarf, mane, beard, pierce, pod, ring, chain, freckles, streak, narrow, badge. На корпусе `s > 0` — грудь.
+- Фотографии друзей в проект не класть.
+
+## 2.13.0
+- `state.hired` — id позванных корешей (вместо `state.pals`), цены в `FR_COST`, покупка `frHire`, магазин `#frShop` (`frShop`). Кого нет, того в сценах заменяет `frSlot(i)` → `WK_CREW[8 + i]`.
+- `state.crewV = 3`: при переходе остаются только те из четверых, кого обучали за деньги; доверие сохраняется и вернётся вместе с человеком.
+
+## 2.14.0
+- Магазин из 2.13 удалён: людям цену не ставим. `frGuest` ставит новенького, `frTalkOpen/frAnswer/frTalkEnd` ведут разговор (`WK.dlg`, склад на это время замирает), тексты в `FR_DLG`.
+- `state.hired` — с кем знаком, `state.frTalk[id] = { n: номер следующего разговора, s: смена последнего }`, `state.frAt` — когда вышел последний новенький.
+- `brCost/brNeed` теперь общие для бригады, уровни лежат по-прежнему в `state.crew[i].l`.
+
+## 2.15.0
+- `game/17-portraits.js`: портреты 64×64 по описанию `PT[id]`, `ptURL(id, mood)`. Фотографий нет.
+- Рост задаёт `frTall(см)` в `17-friends.js`. Новые поля тела: `belly`, `hips`, `arm`, `flare`, `mane` (длина волос).
+
+## 2.16.0
+- `ftRaster`: плечи на 0.77 корпуса, отдельный отрезок «плечи → шея», голова выше на 3,5 точки; ботинок считает `shoe(l)`, штанина кончается у щиколотки (`ce`). Опора на пол — по подошве.
+
+## 2.17.0
+- `mane`: "loose" — распущены (рисуются и поверх плеча), "tail" — хвост. Новые поля: `seam` (лампас), `print` (рисунок на груди), `cans` (цвет наушников), `sole`.
+
+## 2.24.0
+- `FR_DUO` — разговоры друзей между собой, ведёт `frDuoStep` (`WK.duo`), встрять — `frJoin`, в комнатах — `frRoomDuo`.
+- После друзей в `WK_CREW` идут случайные рабочие, начиная с `FR_N`. Новый друг: `FR_LOOKS`, `PT`, `FR_SAY`, `FR_DLG`, `FR_NEW`, `FR_ORDER`, i18n `fr_id` и `fr_p_id`, список `all` в `normalize`.
