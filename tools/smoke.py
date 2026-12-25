@@ -18,6 +18,15 @@ with sync_playwright() as p:
     if fonts.exists(): pg.add_style_tag(content=fonts.read_text())
     pg.wait_for_timeout(1200)
     assert pg.evaluate("typeof BUILD") == "string", "game/ не запустилась (нет BUILD)"
+    assert pg.evaluate("window.DPDTitle && !!WK"), "нет титульного экрана"   # 2.8
+    pg.screenshot(path=str(out/"title.png")); pg.evaluate("titleGo()")
+    # 2.7: новый игрок сразу попадает на живой склад; проверяем это и уходим в офис
+    pg.wait_for_timeout(1500)
+    if pg.evaluate("!introActive"):
+        assert pg.evaluate("!!WK"), "живой склад не открылся сам"
+        pg.screenshot(path=str(out/"walk.png")); pg.evaluate("tourEnd(); wkStop()"); pg.wait_for_timeout(600)
+        assert pg.evaluate("RM.on"), "офис не открылся"   # 2.9
+        pg.screenshot(path=str(out/"office.png")); pg.evaluate("RM.line = true; roomSync()"); pg.wait_for_timeout(300)
     pg.screenshot(path=str(out/"floor.png"))
     for tab in ["upg", "boss", "goals", "log", "floor"]:
         pg.click(f'[data-tab-btn="{tab}"]'); pg.wait_for_timeout(250)
